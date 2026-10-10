@@ -159,6 +159,16 @@ const SEQUENCE_OPTIONS = new Set([
     "cmdlist",
 ])
 
+/** An SMD's name as $body and $lod give it, to compare them */
+const smdKey = (file) => {
+    const name = file.replace(/\\/g, "/").toLowerCase()
+    return /\.(smd|dmx)$/.test(name) ? name : `${name}.smd`
+}
+
+/** A material's name as the SMDs' triangles give it */
+const materialKey = (name) =>
+    name.replace(/\\/g, "/").replace(IMAGE_EXTENSION, "").toLowerCase()
+
 /**
  * Parse the parts of a (Crowbar-written) QC that the converter needs
  * @param {string} text
@@ -170,6 +180,9 @@ function parseQc(text) {
         cdmaterials: [],
         sequences: [],
         textureGroups: [],
+        // Lower-detail versions: each with what it replaces the reference
+        // SMDs with (null: left out) and its material swaps
+        lods: [],
         staticProp: false,
     }
     const animations = new Map()
@@ -211,6 +224,40 @@ function parseQc(text) {
                     }
                 }
                 qc.bodies.push({ name: args[0], options })
+                break
+            }
+            case "$lod": {
+                const threshold = Number.parseFloat(args[0])
+                const lod = {
+                    threshold: Number.isFinite(threshold) ? threshold : 0,
+                    models: new Map(),
+                    materials: new Map(),
+                }
+                const items = topLevel(block).map((token) => token.value)
+                for (let i = 0; i < items.length; i++) {
+                    const word = items[i].toLowerCase()
+                    const [first, second] = [items[i + 1], items[i + 2]]
+                    if (word === "replacemodel" && second !== undefined) {
+                        lod.models.set(
+                            smdKey(first),
+                            second.replace(/\\/g, "/"),
+                        )
+                        i += 2
+                    } else if (word === "removemodel" && first !== undefined) {
+                        lod.models.set(smdKey(first), null)
+                        i += 1
+                    } else if (
+                        word === "replacematerial" &&
+                        second !== undefined
+                    ) {
+                        lod.materials.set(
+                            materialKey(first),
+                            materialKey(second),
+                        )
+                        i += 2
+                    }
+                }
+                qc.lods.push(lod)
                 break
             }
             case "$texturegroup": {
@@ -479,7 +526,8 @@ async function findQc(modelDir, baseName) {
 
 /**
  * Extract a model's files from the resources and decompile it
- * @returns {Promise<{qc: Object, qcDir: string, references: Array}>}
+ * @returns {Promise<{qc: Object, qcDir: string, references: Array, lowDetail: Array|null, missing: string[]}>}
+ *   see readMeshes
  */
 async function loadModel({ resources, tempDir, crowbarPath }, modelPath) {
     if (!resources.has(modelPath)) {
@@ -515,31 +563,80 @@ async function loadModel({ resources, tempDir, crowbarPath }, modelPath) {
 
     const qc = parseQc(await fs.promises.readFile(qcPath, "utf8"))
     const qcDir = path.dirname(qcPath)
+    const { references, lowDetail, missing } = await readMeshes(qc, qcDir)
+    if (references.length === 0) {
+        throw new Error(`No reference SMD found for ${modelPath}`)
+    }
+    return { qc, qcDir, references, lowDetail, missing }
+}
+
+/**
+ * A decompiled model's meshes: the reference SMD of each body (its default
+ * option), and what the furthest $lod has instead of each, its lowest
+ * detail (for editor models)
+ * @param {Object} qc - parseQc's
+ * @param {string} qcDir - Where the QC and its SMDs are
+ * @returns {Promise<{references: Object[], lowDetail: Object[]|null, missing: string[]}>}
+ *   lowDetail: null when it has no $lod; missing: SMDs that couldn't be read
+ */
+async function readMeshes(qc, qcDir) {
+    const readSmd = async (file) =>
+        parseSmd(await fs.promises.readFile(path.join(qcDir, file), "utf8"))
     const references = []
     const missing = []
+    const lods = [...qc.lods].sort((a, b) => b.threshold - a.threshold)
+    const lowDetail = lods.length > 0 ? [] : null
     for (const body of qc.bodies) {
         // Default body: the first option of every body group
         const file = body.options[0]
         if (!file) continue
-        const smdPath = path.join(qcDir, file)
+        let reference
         try {
-            references.push(
-                parseSmd(await fs.promises.readFile(smdPath, "utf8")),
-            )
+            reference = await readSmd(file)
         } catch {
             missing.push(file)
+            continue
         }
+        references.push(reference)
+        if (!lowDetail) continue
+
+        // A part the furthest ones leave out (to vanish far away) comes from
+        // the furthest that keeps it, since the editor shows all of it
+        const lod = lods.find((l) => l.models.get(smdKey(file)) !== null)
+        const replacement = lod?.models.get(smdKey(file))
+        let smd = reference
+        if (replacement) {
+            try {
+                smd = await readSmd(
+                    /\.(smd|dmx)$/i.test(replacement)
+                        ? replacement
+                        : `${replacement}.smd`,
+                )
+            } catch {}
+        }
+        lowDetail.push(withLodMaterials(smd, lod ?? lods[0]))
     }
-    if (references.length === 0) {
-        throw new Error(`No reference SMD found for ${modelPath}`)
+    return { references, lowDetail, missing }
+}
+
+/** An SMD with a $lod's material swaps */
+function withLodMaterials(smd, lod) {
+    if (lod.materials.size === 0) return smd
+    return {
+        ...smd,
+        triangles: smd.triangles.map((tri) =>
+            lod.materials.has(tri.material)
+                ? { ...tri, material: lod.materials.get(tri.material) }
+                : tri,
+        ),
     }
-    return { qc, qcDir, references, missing }
 }
 
 /**
  * Model-space triangles for a model, optionally posed with a sequence
  * @param {Object} model - Result of loadModel
- * @param {{pose: boolean, sequence?: string, lastFrame?: boolean, readAnimation: (file: string) => Promise<Object>}} options
+ * @param {{pose: boolean, sequence?: string, lastFrame?: boolean, lowDetail?: boolean, readAnimation: (file: string) => Promise<Object>}} options
+ *   lowDetail: its lowest detail version, when it has one
  * @returns {Promise<{triangles: Array, warning: string|null}>}
  */
 async function buildModelGeometry(model, options) {
@@ -567,7 +664,11 @@ async function buildModelGeometry(model, options) {
     }
 
     const triangles = []
-    for (const reference of model.references) {
+    const meshes =
+        options.lowDetail && model.lowDetail
+            ? model.lowDetail
+            : model.references
+    for (const reference of meshes) {
         let skinByBone = null
         if (animation) {
             const bindLocal = localMatricesByName(reference)
@@ -653,6 +754,7 @@ module.exports = {
     parseSmd,
     resolveSequence,
     loadModel,
+    readMeshes,
     buildModelGeometry,
     skinMapper,
 }

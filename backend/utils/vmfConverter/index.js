@@ -391,9 +391,13 @@ class VmfConverter {
      * Convert one VMF file
      * @param {string} vmfPath
      * @param {string} outputBase - Output path without extension (".obj"/".mtl" are added)
+     * @param {{lowDetail?: boolean, outputKey?: string}} [options]
+     *   lowDetail: props in their lowest detail, as editor models have them;
+     *   outputKey: names the textures baked for it (outputBase's name by
+     *   default), so converting a VMF again can reuse them
      * @returns {Promise<{objPath: string, mtlPath: string, warnings: string[], stats: Object}>}
      */
-    async convert(vmfPath, outputBase) {
+    async convert(vmfPath, outputBase, options = {}) {
         const firstWarning = this.warnings.length
         const vmf = parseVmf(await fs.promises.readFile(vmfPath, "utf8"))
         const objPath = `${outputBase}.obj`
@@ -402,10 +406,10 @@ class VmfConverter {
             outDir: path.dirname(outputBase),
             // Names baked textures, which must not clash between the
             // instances of one item
-            outputKey: path
-                .basename(outputBase)
+            outputKey: (options.outputKey ?? path.basename(outputBase))
                 .toLowerCase()
                 .replace(/[^a-z0-9_]+/g, "_"),
+            lowDetail: !!options.lowDetail,
             obj: [HEADER, "", `mtllib ${path.basename(mtlPath)}`],
             mtl: [HEADER, ""],
             v: 1,
@@ -427,6 +431,8 @@ class VmfConverter {
                 modelEntities: 0,
                 toolFaces: 0,
                 skippedModels: 0,
+                // Props whose model has a lower-detail version
+                lowDetailProps: 0,
                 // Entities not drawn because they can't be seen at the start
                 hiddenEntities: 0,
                 // Faces whose material can't be seen (see INVISIBLE)
@@ -1101,14 +1107,15 @@ class VmfConverter {
         return this.animations.get(file)
     }
 
-    getGeometry(modelPath, model, pose, sequence) {
-        const key = `${modelPath}|${pose}|${(sequence || "").toLowerCase()}`
+    getGeometry(modelPath, model, pose, sequence, lowDetail) {
+        const key = `${modelPath}|${pose}|${(sequence || "").toLowerCase()}|${lowDetail}`
         if (!this.geometry.has(key)) {
             this.geometry.set(
                 key,
                 buildModelGeometry(model, {
                     pose,
                     sequence,
+                    lowDetail,
                     lastFrame: this.useLastAnimFrame,
                     readAnimation: (file) => this.readAnimation(file),
                 }),
@@ -1149,6 +1156,8 @@ class VmfConverter {
             )
         }
 
+        if (model.lowDetail) state.stats.lowDetailProps++
+
         // Static props render in their reference pose; others show a sequence
         const pose = !/^prop_(static|detail)/i.test(entity.classname)
         const sequence = pose ? entity.get("defaultanim") || null : null
@@ -1157,6 +1166,7 @@ class VmfConverter {
             model,
             pose,
             sequence,
+            state.lowDetail,
         )
         if (geometry.warning) {
             this.warnOnce(

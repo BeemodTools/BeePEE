@@ -5,6 +5,7 @@ const { findPortal2Resources } = require("../data")
 const { VmfConverter, assertHasGeometry } = require("./vmfConverter")
 const { cartoonify } = require("./cartoonFilter")
 const { logger } = require("./logger")
+const { LOW_DETAIL_SUFFIX, EDITOR_SUFFIX } = require("./editorModel")
 
 /** Warnings shown per converted VMF (the rest are counted) */
 const MAX_WARNINGS = 15
@@ -378,10 +379,45 @@ function describeVmf(vmfPath) {
 }
 
 /**
+ * The files an OBJ's conversion and Make Model write for it: the OBJ and MTL,
+ * their low-detail versions and the editor model's preview
+ */
+function outputsOf(base) {
+    return [
+        base,
+        `${base}${LOW_DETAIL_SUFFIX}`,
+        `${base}${EDITOR_SUFFIX}`,
+    ].flatMap((name) => [`${name}.obj`, `${name}.mtl`])
+}
+
+/**
+ * Convert a VMF again with its props at their lowest detail, for the editor
+ * model, when it has props that have one (in the same session, so nothing is
+ * decompiled or written twice)
+ * @param {Object} result - The VMF's conversion
+ * @returns {Promise<Object|null>} the conversion, or null when it has none
+ */
+async function convertLowDetail(converter, vmfPath, outputBase, result) {
+    if (!result.stats.lowDetailProps) return null
+    const lowDetail = await converter.convert(
+        vmfPath,
+        `${outputBase}${LOW_DETAIL_SUFFIX}`,
+        // Its baked textures are the first conversion's
+        { lowDetail: true, outputKey: path.basename(outputBase) },
+    )
+    console.log(
+        `Converted again with ${plural(result.stats.lowDetailProps, "prop")} at their lowest detail, for the editor model`,
+    )
+    return lowDetail
+}
+
+/**
  * Convert a VMF file to OBJ (+ MTL and PNG textures in outputDir/materials)
  * @param {string} vmfPath - Full path to the VMF file
- * @param {{outputDir?: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean}} options
- * @returns {Promise<{objPath?: string, mtlPath?: string, resourcePaths: string[], warnings: string[]}>}
+ * @param {{outputDir?: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean}} options
+ *   lowDetail: also convert it with its props at their lowest detail (see
+ *   convertLowDetail), for the editor model
+ * @returns {Promise<{objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, resourcePaths: string[], warnings: string[]}>}
  */
 async function convertVmfToObj(vmfPath, options = {}) {
     if (!vmfPath || !fs.existsSync(vmfPath)) {
@@ -398,9 +434,9 @@ async function convertOneVmf(vmfPath, options) {
     await mkdirWithRetry(outputDir)
 
     // Remove existing outputs to ensure clean run
-    for (const ext of [".obj", ".mtl"]) {
+    for (const file of outputsOf(baseName)) {
         try {
-            fs.rmSync(path.join(outputDir, baseName + ext), { force: true })
+            fs.rmSync(path.join(outputDir, file), { force: true })
         } catch {}
     }
 
@@ -414,22 +450,34 @@ async function convertOneVmf(vmfPath, options) {
     })
 
     let result
+    let lowDetail = null
     try {
-        result = await converter.convert(
-            vmfPath,
-            path.join(outputDir, baseName),
-        )
+        const outputBase = path.join(outputDir, baseName)
+        result = await converter.convert(vmfPath, outputBase)
+        logConversion(result)
+        assertHasGeometry(result, vmfPath)
+        if (options.lowDetail) {
+            lowDetail = await convertLowDetail(
+                converter,
+                vmfPath,
+                outputBase,
+                result,
+            )
+        }
     } finally {
         await converter.dispose()
     }
-    logConversion(result)
-    assertHasGeometry(result, vmfPath)
 
-    await postProcessOutputs([result.objPath], outputDir, options)
+    await postProcessOutputs(
+        [result.objPath, lowDetail?.objPath].filter(Boolean),
+        outputDir,
+        options,
+    )
 
     return {
         objPath: result.objPath,
         mtlPath: result.mtlPath,
+        lowDetailObjPath: lowDetail?.objPath ?? null,
         resourcePaths,
         warnings: result.warnings,
     }
@@ -440,8 +488,9 @@ async function convertOneVmf(vmfPath, options) {
  * resource index, decompiled models and textures). Every MTL lists the
  * materials of all variants, so they can share one converted material set.
  * @param {Array<{vmfPath: string, outputName: string}>} jobs
- * @param {{outputDir: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean}} options
- * @returns {Promise<Array<{vmfPath: string, outputName: string, objPath?: string, mtlPath?: string, warnings?: string[], error?: string}>>}
+ * @param {{outputDir: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean}} options
+ *   lowDetail: as convertVmfToObj's
+ * @returns {Promise<Array<{vmfPath: string, outputName: string, objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, lowDetailMtlPath?: string|null, warnings?: string[], error?: string}>>}
  */
 async function convertVmfsToObj(jobs, options) {
     return logger.section(
@@ -471,13 +520,31 @@ async function convertVmfs(jobs, options) {
                         if (vmf.includes("NaN")) {
                             throw new Error("VMF contains NaN values")
                         }
+                        for (const file of outputsOf(job.outputName)) {
+                            fs.rmSync(path.join(outputDir, file), {
+                                force: true,
+                            })
+                        }
+                        const outputBase = path.join(outputDir, job.outputName)
                         const result = await converter.convert(
                             job.vmfPath,
-                            path.join(outputDir, job.outputName),
+                            outputBase,
                         )
                         logConversion(result)
                         assertHasGeometry(result, job.vmfPath)
-                        return result
+                        const lowDetail = options.lowDetail
+                            ? await convertLowDetail(
+                                  converter,
+                                  job.vmfPath,
+                                  outputBase,
+                                  result,
+                              )
+                            : null
+                        return {
+                            ...result,
+                            lowDetailObjPath: lowDetail?.objPath ?? null,
+                            lowDetailMtlPath: lowDetail?.mtlPath ?? null,
+                        }
                     },
                 )
                 results.push({ ...job, ...result })
@@ -493,23 +560,28 @@ async function convertVmfs(jobs, options) {
     const converted = results.filter((r) => r.objPath)
 
     // Share one MTL across the variants (materials are converted once for all)
+    const mtlPaths = converted.flatMap((r) =>
+        [r.mtlPath, r.lowDetailMtlPath].filter(Boolean),
+    )
     const blocks = new Map()
-    for (const { mtlPath } of converted) {
+    for (const mtlPath of mtlPaths) {
         const content = fs.readFileSync(mtlPath, "utf8")
         for (const block of content.split(/\n(?=newmtl )/).slice(1)) {
             const name = block.slice("newmtl ".length).split("\n")[0].trim()
             if (!blocks.has(name)) blocks.set(name, block.trimEnd())
         }
     }
-    if (converted.length > 1) {
+    if (mtlPaths.length > 1) {
         const header = "# Materials shared by all variants\n"
         const shared =
             header + [...blocks.values()].map((b) => `\n${b}\n`).join("")
-        for (const { mtlPath } of converted) fs.writeFileSync(mtlPath, shared)
+        for (const mtlPath of mtlPaths) fs.writeFileSync(mtlPath, shared)
     }
 
     await postProcessOutputs(
-        converted.map((r) => r.objPath),
+        converted.flatMap((r) =>
+            [r.objPath, r.lowDetailObjPath].filter(Boolean),
+        ),
         outputDir,
         options,
     )

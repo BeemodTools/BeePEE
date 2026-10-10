@@ -155,6 +155,7 @@
         "7zip-bin": "^5.2.0",
         "adm-zip": "^0.5.16",
         "electron-updater": "^6.6.2",
+        "meshoptimizer": "^0.25.0",
         "node-7z": "^3.0.0",
         "p-limit": "^7.2.0",
         "pica": "^8.0.0",

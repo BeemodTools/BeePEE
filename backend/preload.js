@@ -399,6 +399,14 @@ contextBridge.exposeInMainWorld("package", {
             )
         }
     },
+    // Fired at the MAIN window after an export: what the package's editor
+    // models take of Portal 2's model cache (for the toast)
+    onPackageExported: (callback) => {
+        ipcRenderer.removeAllListeners("package-exported")
+        if (callback) {
+            ipcRenderer.on("package-exported", (event, data) => callback(data))
+        }
+    },
 
     // ========================================
     // PACKAGE LOADING PROGRESS

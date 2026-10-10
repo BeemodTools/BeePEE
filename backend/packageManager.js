@@ -10,6 +10,11 @@ const { logger } = require("./utils/logger")
 const { vmfStatsCache } = require("./utils/vmfParser")
 const { getPackagesDir, ensurePackagesDir } = require("./utils/packagesDir")
 const {
+    packageEditorModels,
+    MAX_VERTICES,
+    MODEL_CACHE_BYTES,
+} = require("./utils/editorModel")
+const {
     GENERATED_HEADER,
     beepeeVersionOf,
     toObject,
@@ -1512,6 +1517,44 @@ function savePackageAsBpee(packageDir, outputBpeePath) {
 const HAMMER_BACKUP = /\.vmx$/i
 
 /**
+ * Say how much of Portal 2's model cache the package's editor models take
+ * (the Puzzle Maker loads every exported item's editor model into its 256
+ * MB), and which are over the vertex cap of editor models. The main window
+ * shows it after an export.
+ */
+function reportEditorModels(packageDir) {
+    try {
+        const { models, bytes } = packageEditorModels(packageDir)
+        const over = models.filter((model) => model.vertices > MAX_VERTICES)
+        const megabytes = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`
+        console.log(
+            `Editor models: ${models.length}, ${megabytes(bytes)} of the ${MODEL_CACHE_BYTES / 1024 / 1024} MB Portal 2 has for all of them`,
+        )
+        for (const model of over) {
+            console.warn(
+                `${model.path} (${model.items.join(", ")}) has ${model.vertices.toLocaleString("en-US")} vertices, over the ${MAX_VERTICES.toLocaleString("en-US")} cap`,
+            )
+        }
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("package-exported", {
+                models: models.length,
+                bytes,
+                cacheBytes: MODEL_CACHE_BYTES,
+                cap: MAX_VERTICES,
+                overCap: over.map((model) => ({
+                    vertices: model.vertices,
+                    items: model.items,
+                })),
+            })
+        }
+    } catch (error) {
+        console.warn(
+            `Couldn't measure the package's editor models: ${error.message}`,
+        )
+    }
+}
+
+/**
  * Exports a package directory as a .bee_pack file using 7zip.
  * Converts all JSON files back to VDF format before archiving.
  * @param {string} packageDir - The directory to export.
@@ -1648,6 +1691,7 @@ async function exportPackageAsBeePack(packageDir, outputBeePackPath) {
             await cleanupWithRetry(tempExportDir)
 
             sendProgressUpdate(100, "Package exported successfully!")
+            reportEditorModels(packageDir)
         } catch (error) {
             console.error("Failed to export package:", error)
 

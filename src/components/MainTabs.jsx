@@ -27,6 +27,28 @@ function MainTabs() {
     const [activeTab, setActiveTab] = useState(0)
     const [packageEmpty, setPackageEmpty] = useState(false)
     const [importToast, setImportToast] = useState(null)
+    // { severity, text } after an export
+    const [exportToast, setExportToast] = useState(null)
+
+    // Toast after an export: what the package's editor models take of the
+    // 256 MB Portal 2 loads every exported item's editor model into
+    useEffect(() => {
+        window.package.onPackageExported?.((data) => {
+            if (!data?.models) return
+            const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
+            let text = `Exported. Editor models: ${data.models}, ${mb(data.bytes)} MB of the ${Math.round(data.cacheBytes / 1024 / 1024)} MB Portal 2 has for all of them.`
+            const over = data.overCap ?? []
+            if (over.length) {
+                const names = [...new Set(over.flatMap((model) => model.items))]
+                text += ` Over the ${data.cap.toLocaleString("en-US")}-vertex cap: ${names.join(", ")}.`
+            }
+            setExportToast({
+                severity: over.length ? "warning" : "success",
+                text,
+            })
+        })
+        return () => window.package.onPackageExported?.(null)
+    }, [])
 
     // Toast when the Item Importer window finishes an import
     useEffect(() => {
@@ -141,6 +163,25 @@ function MainTabs() {
                     onClose={() => setImportToast(null)}
                     sx={{ boxShadow: 4 }}>
                     {importToast}
+                </Alert>
+            </Snackbar>
+
+            {/* Export result toast */}
+            <Snackbar
+                open={!!exportToast}
+                autoHideDuration={
+                    exportToast?.severity === "warning" ? 12000 : 6000
+                }
+                onClose={(e, reason) => {
+                    if (reason !== "clickaway") setExportToast(null)
+                }}
+                anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+                <Alert
+                    severity={exportToast?.severity ?? "success"}
+                    variant="filled"
+                    onClose={() => setExportToast(null)}
+                    sx={{ boxShadow: 4 }}>
+                    {exportToast?.text}
                 </Alert>
             </Snackbar>
 

@@ -16,6 +16,12 @@ const { createIconPreviewWindow, loadOriginalItemJSON } = require("./shared")
 const { logger } = require("../utils/logger")
 
 /**
+ * The OBJs in a models folder that Make Model writes for another one: its
+ * editor model, props at their lowest detail, studiomdl's input
+ */
+const MADE_FROM_OBJ = /_(sourcecoords|combined|lowdetail|editor)\.obj$/i
+
+/**
  * Convert a file path to a beep:// URL for secure protocol
  */
 function toBeepUrl(p) {
@@ -182,13 +188,20 @@ function register(ipcMain, mainWindow) {
 
                 const files = fs.readdirSync(modelsDir)
                 const objFiles = files
-                    .filter(f => f.endsWith('.obj') && !f.includes('_sourcecoords') && !f.includes('_combined'))
+                    .filter((f) => f.endsWith(".obj") && !MADE_FROM_OBJ.test(f))
                     .map(f => {
                         // Parse segment index from filename: itemName_X.obj
                         const match = f.match(/_(\d+)\.obj$/i)
                         const index = match ? parseInt(match[1], 10) : 0
-                        const objPath = path.join(modelsDir, f)
-                        const mtlPath = path.join(modelsDir, f.replace('.obj', '.mtl'))
+                        // Its editor model (what the Puzzle Maker shows),
+                        // when Make Model made one
+                        const editor = f.replace(/\.obj$/i, "_editor.obj")
+                        const shown = files.includes(editor) ? editor : f
+                        const objPath = path.join(modelsDir, shown)
+                        const mtlPath = path.join(
+                            modelsDir,
+                            shown.replace(".obj", ".mtl"),
+                        )
                         return {
                             name: f,
                             path: objPath,
@@ -239,7 +252,8 @@ function register(ipcMain, mainWindow) {
                         objFile = files.find(
                             (f) =>
                                 f.endsWith(".obj") &&
-                                !f.includes("_sourcecoords"),
+                                !f.includes("_sourcecoords") &&
+                                !f.includes("_lowdetail"),
                         )
                     }
 

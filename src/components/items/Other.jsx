@@ -53,6 +53,38 @@ function iconModelOption({ instanceKey, name }, canMakeModels) {
     }
 }
 
+/**
+ * What a made model's notice says: what was made, with its vertices and MB,
+ * and a warning when a model is still over the vertex cap of editor models
+ * (Portal 2 loads every exported item's editor model into 256 MB)
+ * @param {string} made - "Model generated"
+ * @param {({vertices: number, bytes: number, cap: number}|null)[]} sizes -
+ *   The models' (null: unknown)
+ * @returns {{severity: string, text: string}}
+ */
+function madeNotice(made, sizes) {
+    const several = sizes.length > 1
+    const apply = `Save the item to apply ${several ? "them" : "it"}.`
+    const known = sizes.filter(Boolean)
+    if (known.length === 0)
+        return { severity: "success", text: `${made}. ${apply}` }
+
+    const vertices = known.reduce((sum, size) => sum + size.vertices, 0)
+    const bytes = known.reduce((sum, size) => sum + size.bytes, 0)
+    const amount = `${vertices.toLocaleString("en-US")} vertices, ${(bytes / 1024 / 1024).toFixed(1)} MB${several ? " in all" : ""}`
+    const over = known.filter((size) => size.vertices > size.cap)
+    if (over.length === 0) {
+        return { severity: "success", text: `${made} (${amount}). ${apply}` }
+    }
+    const which = several
+        ? `${over.length} of them ${over.length === 1 ? "is" : "are"}`
+        : "it's"
+    return {
+        severity: "warning",
+        text: `${made} (${amount}), but ${which} over the ${over[0].cap.toLocaleString("en-US")}-vertex cap for editor models: simplifying more would change ${several ? "their" : "its"} shape. ${apply}`,
+    }
+}
+
 function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart, onModelGenerationComplete, onBeforeMakeModel }) {
     const [selectedInstanceKey, setSelectedInstanceKey] = useState("")
     const [isConverting, setIsConverting] = useState(false)
@@ -336,8 +368,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                     )
                     setNotice({
                         place: "generator",
-                        severity: "success",
-                        text: "Model generated. Save the item to apply it.",
+                        ...madeNotice("Model generated", [
+                            result.mdlResult.size ?? null,
+                        ]),
                     })
                 } else if (result.mdlResult?.error) {
                     console.warn(
@@ -354,17 +387,34 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                 } else {
                     // One model per variant (the log says how many)
                     console.log(`Generated the models of item "${item.name}"`)
+                    const made = (result.results ?? []).filter(
+                        (r) => r.modelPath,
+                    )
                     setNotice({
                         place: "generator",
-                        severity: "success",
-                        text: "Models generated. Save the item to apply them.",
+                        ...(made.length > 0
+                            ? madeNotice(
+                                  made.length === 1
+                                      ? "Model generated"
+                                      : `${made.length} models generated`,
+                                  made.map((r) => r.size ?? null),
+                              )
+                            : {
+                                  severity: "success",
+                                  text: "Models generated. Save the item to apply them.",
+                              }),
                     })
                 }
 
-                // Show what was made (the OBJ also when the MDL failed)
+                // Show what was made: the editor model, or the OBJ when
+                // the MDL failed
                 const title = `${getInstanceDisplayName() || "Instance"} - ${item.name}`
                 if (result.objPath) {
-                    await openModelPreview(result.objPath, result.mtlPath, title)
+                    await openModelPreview(
+                        result.mdlResult?.editorObjPath ?? result.objPath,
+                        result.mdlResult?.editorMtlPath ?? result.mtlPath,
+                        title,
+                    )
                 } else if (!(await previewGeneratorModels(title))) {
                     console.warn(
                         `Item "${item.name}" has no generated model to preview`,
@@ -434,13 +484,15 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
             onUpdate("modelName", relativeModelPath, "other")
             setNotice({
                 place: "chooser",
-                severity: "success",
-                text: `Made the model from the icon maker's model of instance ${instanceKey}. Save the item to apply it.`,
+                ...madeNotice(
+                    `Made the model from the icon maker's model of instance ${instanceKey}`,
+                    [result.mdlResult.size ?? null],
+                ),
             })
 
             await openModelPreview(
-                result.objPath,
-                result.mtlPath,
+                result.mdlResult.editorObjPath ?? result.objPath,
+                result.mdlResult.editorMtlPath ?? result.mtlPath,
                 `${label} - ${item.name}`,
             )
         } catch (error) {

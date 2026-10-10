@@ -14,6 +14,7 @@ const {
     parseQc,
     parseSmd,
     resolveSequence,
+    readMeshes,
     buildModelGeometry,
     skinMapper,
 } = require("../utils/vmfConverter/models")
@@ -233,6 +234,129 @@ $sequence "flinch" {
             found: false,
             sequence: { name: "BindPose" },
         })
+    })
+})
+
+describe("Lower-detail meshes ($lod)", () => {
+    /** An SMD with one triangle in a material, at x */
+    const smd = (material, x) => `version 1
+nodes
+  0 "root" -1
+end
+skeleton
+time 0
+  0 0 0 0 0 0 0
+end
+triangles
+${material}
+  0 ${x} 0 0 0 0 1 0 0
+  0 ${x + 1} 0 0 0 0 1 1 0
+  0 ${x} 1 0 0 0 1 0 1
+end
+`
+    const qc = parseQc(`$modelname "props/lamp.mdl"
+$body "body" "body.smd"
+$bodygroup "bolts"
+{
+	studio "bolt.smd"
+}
+$bodygroup "glass"
+{
+	studio "glass.smd"
+}
+$lod 30
+{
+	replacemodel "body.smd" "body_lod1.smd"
+	replacematerial "metal" "metal_far"
+}
+$lod 60
+{
+	replacemodel "body" "body_lod2"
+	removemodel "bolt.smd"
+}
+$shadowlod
+{
+	replacemodel "body.smd" "body_shadow.smd"
+}
+`)
+
+    test("reads each $lod's replacements, but not the shadow's", () => {
+        expect(
+            qc.lods.map((lod) => [
+                lod.threshold,
+                [...lod.models],
+                [...lod.materials],
+            ]),
+        ).toEqual([
+            [30, [["body.smd", "body_lod1.smd"]], [["metal", "metal_far"]]],
+            [
+                60,
+                [
+                    ["body.smd", "body_lod2"],
+                    ["bolt.smd", null],
+                ],
+                [],
+            ],
+        ])
+    })
+
+    test("gives the furthest $lod's meshes, and what it leaves out as a nearer one has it", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "beepee-lod-"))
+        try {
+            fs.writeFileSync(path.join(dir, "body.smd"), smd("metal", 0))
+            fs.writeFileSync(path.join(dir, "body_lod2.smd"), smd("metal", 20))
+            fs.writeFileSync(path.join(dir, "bolt.smd"), smd("metal", 40))
+            fs.writeFileSync(path.join(dir, "glass.smd"), smd("glass", 60))
+            const { references, lowDetail, missing } = await readMeshes(qc, dir)
+            const xs = (meshes) =>
+                meshes.map((m) => m.triangles[0].verts[0].pos[0])
+            expect(missing).toEqual([])
+            expect(xs(references)).toEqual([0, 40, 60])
+            // The bolt, which $lod 60 leaves out, as $lod 30 has it: with its
+            // material swap
+            expect(xs(lowDetail)).toEqual([20, 40, 60])
+            expect(lowDetail.map((m) => m.triangles[0].material)).toEqual([
+                "metal",
+                "metal_far",
+                "glass",
+            ])
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true })
+        }
+    })
+
+    test("a model without $lod has no lower detail, and draws its reference", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "beepee-lod-"))
+        try {
+            fs.writeFileSync(path.join(dir, "body.smd"), smd("metal", 0))
+            const plain = parseQc(`$body "body" "body.smd"\n`)
+            const meshes = await readMeshes(plain, dir)
+            expect(meshes.lowDetail).toBeNull()
+            const { triangles } = await buildModelGeometry(
+                { qc: plain, qcDir: dir, ...meshes },
+                { pose: false, lowDetail: true },
+            )
+            close(triangles[0].verts[1].pos, [0, 1, 0])
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true })
+        }
+    })
+
+    test("draws the lower detail when asked", async () => {
+        const reference = parseSmd(smd("metal", 0))
+        const far = parseSmd(smd("metal", 20))
+        const model = {
+            qc: { staticProp: true, sequences: [] },
+            qcDir: "",
+            references: [reference],
+            lowDetail: [far],
+        }
+        const x = async (lowDetail) =>
+            (await buildModelGeometry(model, { pose: false, lowDetail }))
+                .triangles[0].verts[0].pos
+        // Crowbar's frame turned 90 degrees: x becomes y
+        close(await x(false), [0, 0, 0])
+        close(await x(true), [0, 20, 0])
     })
 })
 

@@ -12,6 +12,7 @@ const { fixInstancePath } = require("./instanceHandlers")
 const { closeAllModelPreviewWindows } = require("../items/itemEditor")
 const { instanceModel, keepMadeModels, findItem } = require("./iconHandlers")
 const { logger } = require("../utils/logger")
+const { itemFrame } = require("../utils/behindSurface")
 
 /** "1 model", "3 models" */
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -188,6 +189,7 @@ async function convertInstance(event, item, instanceKey, options) {
     const result = await convertVmfToObj(vmfPath, {
         outputDir: tempDir,
         textureStyle: options.textureStyle || "cartoon",
+        lowDetail: true,
     })
 
     const fileBase = path.basename(vmfPath, path.extname(vmfPath))
@@ -201,7 +203,10 @@ async function convertInstance(event, item, instanceKey, options) {
     )
 
     // Convert OBJ to MDL
-    const mdlResult = await makeModel(item, objPath, options)
+    const mdlResult = await makeModel(item, objPath, {
+        ...options,
+        lowDetailObjPath: result.lowDetailObjPath,
+    })
 
     return {
         success: true,
@@ -215,8 +220,24 @@ async function convertInstance(event, item, instanceKey, options) {
 }
 
 /**
+ * Where the item's instances are measured from (behindSurface.js's
+ * itemFrame), for its editor model to leave out what's behind its surface;
+ * null when it can't tell
+ */
+function frameOf(item) {
+    try {
+        return itemFrame(item.getEditorItems().Item)
+    } catch {
+        return null
+    }
+}
+
+/**
  * Compile the item's OBJ to an MDL and stage it as the item's model (applied
  * when the item is saved)
+ * @param {{scale?: number, lowDetailObjPath?: string|null}} options
+ *   lowDetailObjPath: the OBJ with its props at their lowest detail, to make
+ *   the editor model of
  * @returns {Promise<Object>} convertAndInstallMDL's result with
  *   stagedEditorItems, or { success: false, error }
  */
@@ -225,9 +246,18 @@ async function makeModel(item, objPath, options) {
     try {
         const { convertAndInstallMDL } = require("../utils/mdlConverter")
         const itemName = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
-        mdlResult = await convertAndInstallMDL(objPath, item.packagePath, itemName, {
-            scale: options.scale || 1.0,
-        })
+        mdlResult = await convertAndInstallMDL(
+            objPath,
+            item.packagePath,
+            itemName,
+            {
+                scale: options.scale || 1.0,
+                frame: frameOf(item),
+                ...(options.lowDetailObjPath
+                    ? { sourceObjPath: options.lowDetailObjPath }
+                    : {}),
+            },
+        )
     } catch (mdlError) {
         // Logged as the failed "Making ....mdl" step
         return { success: false, error: mdlError.message }
@@ -330,6 +360,7 @@ async function handleDefaultConversion(event, item, options) {
     const result = await convertVmfToObj(vmfPath, {
         outputDir: tempDir,
         textureStyle: options.textureStyle || "cartoon",
+        lowDetail: true,
     })
 
     const fileBase = path.basename(vmfPath, path.extname(vmfPath))
@@ -342,7 +373,10 @@ async function handleDefaultConversion(event, item, options) {
         options.textureStyle || "cartoon",
     )
 
-    const mdlResult = await makeModel(item, objPath, options)
+    const mdlResult = await makeModel(item, objPath, {
+        ...options,
+        lowDetailObjPath: result.lowDetailObjPath,
+    })
 
     return {
         success: true,
@@ -407,6 +441,7 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
             outputDir: tempDir,
             textureStyle: options.textureStyle || "cartoon",
             timeoutMs: 600000,
+            lowDetail: true,
         },
     )
 
@@ -424,7 +459,12 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         if (result.error) {
             objFailures.push({ instancePath, error: result.error })
         } else {
-            variantResults.push({ name: result.outputName, objPath: result.objPath, instancePath })
+            variantResults.push({
+                name: result.outputName,
+                objPath: result.objPath,
+                lowDetailObjPath: result.lowDetailObjPath,
+                instancePath,
+            })
         }
     })
 
@@ -456,6 +496,7 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         message: `Converting ${variantResults.length} models to MDL format...`,
     })
 
+    const frame = frameOf(item)
     const compileModel = async (variant) => {
         const { instancePath } = variant
 
@@ -472,6 +513,10 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
                     sharedModelFolder: sharedFolderName,
                     // Compiled alongside the other variants
                     logBuffered: true,
+                    frame,
+                    ...(variant.lowDetailObjPath
+                        ? { sourceObjPath: variant.lowDetailObjPath }
+                        : {}),
                 },
             )
 
@@ -479,6 +524,7 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
                 instancePath,
                 modelPath: mdlResult.relativeModelPath,
                 value: instancePath,
+                size: mdlResult.size ?? null,
             }
         } catch (error) {
             // Logged as the variant's failed "Making ....mdl" step

@@ -11,6 +11,12 @@ const { convertImageToVTF } = require("./vtfConverter")
 const { isDev } = require("./isDev.js")
 const { logger } = require("./logger")
 const { runConditions } = require("./vbspEvaluator")
+const {
+    makeEditorModel,
+    modelSize,
+    MAX_VERTICES,
+    EDITOR_SUFFIX,
+} = require("./editorModel")
 
 const execAsync = promisify(exec)
 
@@ -98,83 +104,72 @@ $sequence idle "${objFileName}" fps 30
     return outputPath
 }
 
+/** "12,345" */
+const grouped = (n) => n.toLocaleString("en-US")
+
+/** "0.7 MB" */
+const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
 /**
- * Reverse the rotation that was applied for Three.js viewing
- * Converts from Three.js coordinates back to Source Engine coordinates
- * @param {string} objPath - Path to the rotated OBJ file
- * @param {string} outputPath - Path for the un-rotated OBJ file
+ * Make the editor model of a converted OBJ (see editorModel.js) and write it
+ * next to the OBJ "x.obj": for studiomdl, in Source's axes
+ * ("x_sourcecoords.obj"), and for previews ("x_editor.obj" and its MTL)
+ * @param {string} objPath - BeePEE's OBJ (Three.js frame)
+ * @param {{sourceObjPath?: string, frame?: Object|null}} options
+ *   sourceObjPath: an OBJ to make it of instead (the VMF's props at their
+ *   lowest detail); frame: the item's (behindSurface.js's itemFrame)
+ * @returns {Promise<string>} the path of the OBJ for studiomdl
  */
-function reverseSourceEngineRotation(objPath, outputPath) {
+async function writeEditorModel(objPath, options) {
+    const sourcePath = options.sourceObjPath ?? objPath
+    const base = objPath.replace(/\.obj$/i, "")
+    const editorMtlPath = `${base}${EDITOR_SUFFIX}.mtl`
+    const source = fs.readFileSync(sourcePath, "utf8")
 
-    const objContent = fs.readFileSync(objPath, "utf-8")
-    const lines = objContent.split("\n")
-    const reversedLines = []
+    // Its MTL is the source's: the same textures, in the same folder
+    const mtllib = source.match(/^mtllib\s+(.+?)\s*$/m)?.[1]
+    const sourceMtl = mtllib && path.join(path.dirname(sourcePath), mtllib)
+    const hasMtl = !!sourceMtl && fs.existsSync(sourceMtl)
+    if (hasMtl) fs.copyFileSync(sourceMtl, editorMtlPath)
 
-    let vertexCount = 0
-    let normalCount = 0
+    const made = await makeEditorModel(source, {
+        frame: options.frame ?? null,
+        mtllib: hasMtl ? path.basename(editorMtlPath) : undefined,
+    })
+    const studiomdlObjPath = `${base}_sourcecoords.obj`
+    fs.writeFileSync(studiomdlObjPath, made.studiomdlObj)
+    fs.writeFileSync(`${base}${EDITOR_SUFFIX}.obj`, made.previewObj)
 
-    for (const line of lines) {
-        if (line.startsWith("v ")) {
-            // Vertex line: v x y z [w]
-            const parts = line.trim().split(/\s+/)
-            if (parts.length >= 4) {
-                const x = parseFloat(parts[1])
-                const y = parseFloat(parts[2])
-                const z = parseFloat(parts[3])
-
-                // Apply Y -90° rotation first
-                let rotatedX = -z
-                let rotatedY = y
-                let rotatedZ = x
-
-                // Then apply X +90° rotation
-                const originalX = rotatedX
-                const originalY = -rotatedZ
-                const originalZ = rotatedY
-
-                let reversedLine = `v ${originalX} ${originalY} ${originalZ}`
-                if (parts.length > 4) {
-                    reversedLine += ` ${parts[4]}`
-                }
-                reversedLines.push(reversedLine)
-                vertexCount++
-            } else {
-                reversedLines.push(line)
-            }
-        } else if (line.startsWith("vn ")) {
-            // Normal line: vn x y z
-            const parts = line.trim().split(/\s+/)
-            if (parts.length >= 4) {
-                const nx = parseFloat(parts[1])
-                const ny = parseFloat(parts[2])
-                const nz = parseFloat(parts[3])
-
-                // Apply Y -90° rotation only (same as vertices)
-                const originalNx = nz
-                const originalNy = ny
-                const originalNz = -nx
-
-                reversedLines.push(
-                    `vn ${originalNx} ${originalNy} ${originalNz}`,
-                )
-                normalCount++
-            } else {
-                reversedLines.push(line)
-            }
-        } else {
-            reversedLines.push(line)
-        }
+    const { counts } = made
+    const steps = [
+        `${grouped(counts.source)} vertices as converted${options.sourceObjPath ? " (props at their lowest detail)" : ""}`,
+    ]
+    if (counts.merged < counts.source) {
+        steps.push(
+            `${grouped(counts.merged)} with the corners that are the same shared`,
+        )
     }
-
-    fs.writeFileSync(outputPath, reversedLines.join("\n"), "utf-8")
+    if (counts.inFront < counts.merged) {
+        steps.push(
+            `${grouped(counts.inFront)} without what's behind the surface it's on`,
+        )
+    }
+    if (counts.vertices < counts.inFront) {
+        steps.push(`${grouped(counts.vertices)} simplified`)
+    }
+    console.log(`Editor model: ${steps.join(", ")}`)
+    return studiomdlObjPath
 }
 
 /**
- * Converts an OBJ file to MDL format using STUDIOMDL
+ * Converts an OBJ file to MDL format using STUDIOMDL: its editor model (see
+ * writeEditorModel)
  * @param {string} objPath - Path to the source OBJ file (rotated for Three.js viewing)
  * @param {string} outputDir - Directory where MDL files should be created (temp location)
  * @param {Object} options - Conversion options
  * @param {string} options.packageMaterialsDir - Directory containing the VTF/VMT materials for this model
+ * @param {string} [options.sourceObjPath] - Make the editor model of this OBJ instead (writeEditorModel's)
+ * @param {Object} [options.frame] - The item's frame (writeEditorModel's)
  * @returns {Promise<{mdlPath: string, vvdPath: string, vtxPath: string}>}
  */
 async function convertObjToMDL(objPath, outputDir, options = {}) {
@@ -193,10 +188,8 @@ async function convertObjToMDL(objPath, outputDir, options = {}) {
     const modelName =
         options.modelName || path.basename(objPath, path.extname(objPath))
 
-    // Create a copy of the OBJ with REVERSED rotation for STUDIOMDL
-    // The original OBJ is rotated for Three.js viewing, but Source Engine needs original coordinates
-    const unrotatedObjPath = objPath.replace(".obj", "_sourcecoords.obj")
-    reverseSourceEngineRotation(objPath, unrotatedObjPath)
+    // The editor model, lighter than the OBJ and in Source's axes
+    const unrotatedObjPath = await writeEditorModel(objPath, options)
 
     // Generate QC file pointing to the UN-ROTATED OBJ (Source Engine coordinates)
     const qcPath = path.join(path.dirname(unrotatedObjPath), `${modelName}.qc`)
@@ -718,6 +711,8 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         packageMaterialsDir: materialTargetDir, // Pass the materials location
         materialsFolder: materialsFolderName, // Use shared folder name for $cdmaterials
         modelFolder: modelFolderName, // Use shared folder for all model variants
+        sourceObjPath: options.sourceObjPath,
+        frame: options.frame,
     })
 
     // Step 3: Copy MDL files to package
@@ -732,6 +727,24 @@ async function makeMDL(objPath, packagePath, itemName, options) {
 
     console.log(`Model: ${result.relativeModelPath}`)
 
+    // What it takes of the 256 MB all editor models share
+    const measured = modelSize(result.copiedFiles.mdlPath ?? "")
+    const size = measured && { ...measured, cap: MAX_VERTICES }
+    if (size) {
+        console.log(
+            `${itemName}.mdl: ${grouped(size.vertices)} vertices, ${megabytes(size.bytes)}`,
+        )
+        if (size.vertices > MAX_VERTICES) {
+            console.warn(
+                `${itemName}.mdl has more than the ${grouped(MAX_VERTICES)} vertices editor models should have: simplifying it more would change its shape`,
+            )
+        }
+    }
+
+    // The editor model for previews, and the collision model made of it
+    const editorObjPath = objPath.replace(/\.obj$/i, `${EDITOR_SUFFIX}.obj`)
+    const editorMtlPath = objPath.replace(/\.obj$/i, `${EDITOR_SUFFIX}.mtl`)
+
     // Step 4: Generate 3DS collision model
     let threeDSResult = null
     try {
@@ -745,7 +758,7 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         const collisionPitch = options.collisionPitch || 0
         const collisionYaw = options.collisionYaw || 0
         await convertObjTo3DS(
-            objPath,
+            editorObjPath,
             threeDSPath,
             collisionScale,
             collisionRoll,
@@ -776,6 +789,10 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         ...result,
         compiledFiles,
         threeDSResult,
+        // Its vertices and bytes, and the vertex cap (null: unknown)
+        size,
+        editorObjPath,
+        editorMtlPath: fs.existsSync(editorMtlPath) ? editorMtlPath : null,
         // Staging information
         isStaged: useStaging,
         stagingPaths: useStaging ? {
