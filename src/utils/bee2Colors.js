@@ -20,7 +20,7 @@ export const PRESET_COLORS = [
     "25 25 128",
     "25 128 25",
     "25 128 128",
-    "2 114 210", // Portal 1: #0272d2, the blue portal
+    "64 160 255", // The blue portal: #40a0ff
     "25 230 128",
     "128 25 25",
     "128 25 128",
@@ -31,7 +31,7 @@ export const PRESET_COLORS = [
     "128 230 128",
     "128 230 230",
     "230 25 128",
-    "252 131 0", // Portal 2: #fc8300, the orange portal
+    "255 160 32", // The orange portal: #ffa020
     "230 128 128",
     "230 128 230",
     "230 230 128",
