@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import {
     Box,
     Typography,
@@ -7,46 +7,100 @@ import {
     DialogTitle,
     DialogContent,
     DialogActions,
+    IconButton,
     List,
     ListItem,
     ListItemText,
     ListItemButton,
     Chip,
     Stack,
-    Paper,
+    Tab,
+    Tabs,
     Alert,
 } from "@mui/material"
 import {
     Add,
-    Info,
+    AltRoute,
+    Close,
     Error,
     Warning,
-    AccountTree,
-    PlayArrow,
-    FileCopy,
+    LibraryAdd,
 } from "@mui/icons-material"
 import {
     DndContext,
-    closestCenter,
-    pointerWithin,
-    rectIntersection,
     KeyboardSensor,
+    MeasuringStrategy,
     PointerSensor,
     useSensor,
     useSensors,
     DragOverlay,
 } from "@dnd-kit/core"
-import {
-    arrayMove,
-    SortableContext,
-    sortableKeyboardCoordinates,
-    verticalListSortingStrategy,
-} from "@dnd-kit/sortable"
 import { everyBlock, fallbackOf, getAllBlockErrors } from "./blocks/validation"
 import { BLOCK_DEFINITIONS } from "./blocks/definitions"
-import SortableBlock from "./blocks/SortableBlock"
+import SortableBlock, { BlockView } from "./blocks/SortableBlock"
+import { TestCardView } from "./blocks/TestSlot"
+import { TypeTile } from "./blocks/card"
+import { BlockWell } from "./blocks/wells"
+import {
+    DragState,
+    dropReason,
+    innermostWell,
+    placement,
+} from "./blocks/dragging"
+import {
+    findBlock,
+    insertAfter,
+    moveBlock,
+    removeBlock,
+    updateBlock,
+} from "./blocks/blockTree"
+import { BORDER, DIM, EMPTY, FAINT } from "./blocks/look"
 import { newRandomOption } from "./blocks/RandomBlock"
-import { newSeed, withNewSeeds } from "./blocks/tests"
+import {
+    conditionOf,
+    insertTestAt,
+    newSeed,
+    pathWithout,
+    removeTestAt,
+    setTestAt,
+    testAt,
+    withCondition,
+    withNewSeeds,
+} from "./blocks/tests"
+
+/** The Add Block dialog's tabs, and the sections of Actions' list */
+const ADD_TABS = ["Logic", "Actions"]
+const addable = (category) =>
+    Object.entries(BLOCK_DEFINITIONS).filter(
+        ([, definition]) =>
+            definition.category === category && !definition.hidden,
+    )
+
+/**
+ * A dragged test moved to a well of tests: an If's slot, an And's or Or's
+ * tests (at an index), or a Not's. In the same If, the wells after it in
+ * its And or Or move up once it's out.
+ */
+function moveTest(blocks, from, to, index) {
+    const source = findBlock(blocks, from.ifId)
+    const test = testAt(conditionOf(source), from.path)
+    const put = (root, path) =>
+        to.single
+            ? setTestAt(root, path, test)
+            : insertTestAt(root, path, index, test)
+    if (from.ifId === to.ifId) {
+        const rest = removeTestAt(conditionOf(source), from.path)
+        return updateBlock(blocks, from.ifId, (block) =>
+            withCondition(block, put(rest, pathWithout(to.path, from.path))),
+        )
+    }
+    const taken = updateBlock(blocks, from.ifId, (block) =>
+        withCondition(block, removeTestAt(conditionOf(block), from.path)),
+    )
+    return updateBlock(taken, to.ifId, (block) =>
+        withCondition(block, put(conditionOf(block), to.path)),
+    )
+}
 
 function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
     const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -192,7 +246,10 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
         onUpdateConditions(updated)
     }, [blocks, configGroups])
     const [selectedCategory, setSelectedCategory] = useState("Logic")
-    const [activeId, setActiveId] = useState(null)
+    // What's dragged, and where it would land (see blocks/dragging.js)
+    const [drag, setDrag] = useState({ active: null, target: null })
+    const dragTarget = useRef(null)
+    const dragStart = useRef(null)
 
     // Prefab state
     const [prefabDialogOpen, setPrefabDialogOpen] = useState(false)
@@ -293,98 +350,19 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
         return newBlock
     }
 
-    // Helper function to find a block recursively
-    const findBlockRecursive = (blockList, blockId) => {
-        for (const block of blockList) {
-            if (block.id === blockId) {
-                return block
-            }
-
-            // Check child containers
-            if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                const childContainers =
-                    BLOCK_DEFINITIONS[block.type].childContainers || []
-                for (const container of childContainers) {
-                    if (block[container] && Array.isArray(block[container])) {
-                        const found = findBlockRecursive(
-                            block[container],
-                            blockId,
-                        )
-                        if (found) return found
-                    }
-                }
-            }
-        }
-        return null
-    }
-
-    // Helper function to delete a block recursively
-    const deleteBlockRecursive = (blockList, blockId) => {
-        return blockList.filter((block) => {
-            if (block.id === blockId) return false
-
-            // Also check child containers
-            if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                const childContainers =
-                    BLOCK_DEFINITIONS[block.type].childContainers || []
-                for (const container of childContainers) {
-                    if (block[container]) {
-                        block[container] = deleteBlockRecursive(
-                            block[container],
-                            blockId,
-                        )
-                    }
-                }
-            }
-            return true
-        })
-    }
-
-    // Duplicate block
-    const handleDuplicateBlock = (blockId) => {
-        const blockToDuplicate = findBlockRecursive(blocks, blockId)
-        if (!blockToDuplicate) return
-
-        const clonedBlock = cloneBlockWithNewIds(blockToDuplicate)
-
-        // Add the duplicated block right after the original block
-        const addDuplicateToSameLevel = (blockList) => {
-            const newBlockList = []
-            for (let i = 0; i < blockList.length; i++) {
-                const block = blockList[i]
-                newBlockList.push(block)
-
-                // If this is the block we want to duplicate, add the clone after it
-                if (block.id === blockId) {
-                    newBlockList.push(clonedBlock)
-                } else if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                    // Check child containers recursively
-                    const childContainers =
-                        BLOCK_DEFINITIONS[block.type].childContainers || []
-                    for (const container of childContainers) {
-                        if (
-                            block[container] &&
-                            Array.isArray(block[container])
-                        ) {
-                            const foundInChildren = findBlockRecursive(
-                                block[container],
-                                blockId,
-                            )
-                            if (foundInChildren) {
-                                block[container] = addDuplicateToSameLevel(
-                                    block[container],
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            return newBlockList
-        }
-
-        const updatedBlocks = addDuplicateToSameLevel(blocks)
+    // The blocks, changed (and saved with the item)
+    const changeBlocks = (updatedBlocks) => {
         setBlocks(updatedBlocks)
         onUpdateConditions(updatedBlocks)
+    }
+
+    // A copy of a block (and the blocks in it), right after it
+    const handleDuplicateBlock = (blockId) => {
+        const original = findBlock(blocks, blockId)
+        if (!original) return
+        changeBlocks(
+            insertAfter(blocks, blockId, cloneBlockWithNewIds(original)),
+        )
     }
 
     // Keyboard shortcuts
@@ -418,14 +396,10 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
-            // Reduce activation delay for more responsive dragging
-            activationConstraint: {
-                distance: 8, // Only start dragging after moving 8px
-            },
+            // Only start dragging after moving 8px
+            activationConstraint: { distance: 8 },
         }),
-        useSensor(KeyboardSensor, {
-            coordinateGetter: sortableKeyboardCoordinates,
-        }),
+        useSensor(KeyboardSensor),
     )
 
     // Get available instances from formData
@@ -587,267 +561,151 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
             ...(blockType === "error" ? { message: "" } : {}),
         }
 
-        const updatedBlocks = [...blocks, newBlock]
-        setBlocks(updatedBlocks)
-        onUpdateConditions(updatedBlocks)
+        changeBlocks([...blocks, newBlock])
         setAddDialogOpen(false)
     }
 
-    const handleDeleteBlock = (blockId) => {
-        const deleteBlockRecursive = (blockList) => {
-            return blockList.filter((block) => {
-                if (block.id === blockId) return false
+    const handleDeleteBlock = (blockId) =>
+        changeBlocks(removeBlock(blocks, blockId))
 
-                // Also check child containers
-                if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                    const childContainers =
-                        BLOCK_DEFINITIONS[block.type].childContainers || []
-                    for (const container of childContainers) {
-                        if (block[container]) {
-                            block[container] = deleteBlockRecursive(
-                                block[container],
-                            )
-                        }
-                    }
-                }
-                return true
-            })
+    const handleUpdateBlock = (blockId, updatedBlock) =>
+        changeBlocks(updateBlock(blocks, blockId, () => updatedBlock))
+
+    // Dragging: where it would land is the innermost well under the cursor
+    // that takes it, at the cursor's height (see blocks/dragging.js)
+    const endDrag = () => {
+        dragTarget.current = null
+        dragStart.current = null
+        setDrag({ active: null, target: null })
+    }
+
+    const handleDragStart = ({ active, activatorEvent }) => {
+        dragStart.current =
+            activatorEvent && "clientY" in activatorEvent
+                ? activatorEvent.clientY
+                : null
+        dragTarget.current = null
+        setDrag({ active: active.data.current, target: null })
+    }
+
+    const handleDragMove = ({ active, over, delta }) => {
+        let target = null
+        if (over) {
+            const well = over.data.current
+            const y =
+                dragStart.current !== null
+                    ? dragStart.current + delta.y
+                    : (active.rect.current.translated?.top ?? 0) + 24
+            const { index, line } = placement(over.id, y, active.id)
+            target = {
+                id: over.id,
+                well,
+                index,
+                line: well.single ? null : line,
+                reason: dropReason(well, active.data.current),
+            }
         }
-
-        const updatedBlocks = deleteBlockRecursive(blocks)
-        setBlocks(updatedBlocks)
-        onUpdateConditions(updatedBlocks)
-    }
-
-    const handleUpdateBlock = (blockId, updatedBlock) => {
-        const updateBlockRecursive = (blockList) => {
-            return blockList.map((block) => {
-                if (block.id === blockId) {
-                    return updatedBlock
-                }
-
-                // Also check child containers
-                if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                    const childContainers =
-                        BLOCK_DEFINITIONS[block.type].childContainers || []
-                    childContainers.forEach((container) => {
-                        if (block[container]) {
-                            block[container] = updateBlockRecursive(
-                                block[container],
-                            )
-                        }
-                    })
-                }
-                return block
-            })
-        }
-
-        const updatedBlocks = updateBlockRecursive(blocks)
-        setBlocks(updatedBlocks)
-        onUpdateConditions(updatedBlocks)
-    }
-
-    const handleAddChildBlock = (parentBlockId, containerKey) => {
-        // This function is kept for compatibility but won't be used
-        // since we're using drag-and-drop instead of "Add Action" buttons
-    }
-
-    const handleDragStart = (event) => {
-        setActiveId(event.active.id)
-    }
-
-    const handleDragEnd = (event) => {
-        const { active, over } = event
-        setActiveId(null)
-
-        if (!over) return
-
-        // Check if we're dropping into a droppable zone (IF block, If-Else block, or Switch case container)
+        const last = dragTarget.current
         if (
-            over.id &&
-            (over.id.includes("-then") ||
-                over.id.includes("-else") ||
-                over.id.includes("-cases"))
+            last?.id === target?.id &&
+            last?.index === target?.index &&
+            last?.line === target?.line
         ) {
-            const parentBlockId = over.id
-                .replace("-then", "")
-                .replace("-else", "")
-                .replace("-cases", "")
-            const draggedBlockId = active.id
-            // A raw block is a whole condition: it stays at the top
-            const dragged = findBlockRecursive(blocks, draggedBlockId)
-            if (dragged?.type === "rawVbsp") return
-            let containerType = "then"
-            if (over.id.includes("-else")) {
-                containerType = "else"
-            } else if (over.id.includes("-cases")) {
-                containerType = "cases"
-            }
-
-            // Find and remove the dragged block from wherever it currently is
-            const findAndRemoveBlock = (blockList) => {
-                for (let i = 0; i < blockList.length; i++) {
-                    const block = blockList[i]
-
-                    // Check if this is the block we're looking for
-                    if (block.id === draggedBlockId) {
-                        const removedBlock = blockList.splice(i, 1)[0]
-                        return removedBlock
-                    }
-
-                    // Check child containers
-                    if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                        const childContainers =
-                            BLOCK_DEFINITIONS[block.type].childContainers || []
-                        for (const container of childContainers) {
-                            if (
-                                block[container] &&
-                                Array.isArray(block[container])
-                            ) {
-                                const found = findAndRemoveBlock(
-                                    block[container],
-                                )
-                                if (found) return found
-                            }
-                        }
-                    }
-                }
-                return null
-            }
-
-            // Add block to the target block
-            const addBlockToContainer = (blockList, blockToAdd) => {
-                return blockList.map((block) => {
-                    if (block.id === parentBlockId) {
-                        if (containerType === "then") {
-                            return {
-                                ...block,
-                                thenBlocks: [
-                                    ...(block.thenBlocks || []),
-                                    blockToAdd,
-                                ],
-                            }
-                        } else if (containerType === "else") {
-                            return {
-                                ...block,
-                                elseBlocks: [
-                                    ...(block.elseBlocks || []),
-                                    blockToAdd,
-                                ],
-                            }
-                        } else if (containerType === "cases") {
-                            return {
-                                ...block,
-                                cases: [...(block.cases || []), blockToAdd],
-                            }
-                        }
-                    }
-
-                    // Check child containers
-                    if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                        const childContainers =
-                            BLOCK_DEFINITIONS[block.type].childContainers || []
-                        for (const container of childContainers) {
-                            if (block[container]) {
-                                block[container] = addBlockToContainer(
-                                    block[container],
-                                    blockToAdd,
-                                )
-                            }
-                        }
-                    }
-                    return block
-                })
-            }
-
-            // First, find and remove the block from a copy
-            const blocksCopy = JSON.parse(JSON.stringify(blocks)) // Deep copy
-            const draggedBlock = findAndRemoveBlock(blocksCopy)
-
-            if (draggedBlock) {
-                // Then add it to the target block
-                const updatedBlocks = addBlockToContainer(
-                    blocksCopy,
-                    draggedBlock,
-                )
-                setBlocks(updatedBlocks)
-                onUpdateConditions(updatedBlocks)
-            }
+            return
         }
-        // Regular reordering within the same level
-        else if (active.id !== over.id) {
-            const oldIndex = blocks.findIndex((b) => b.id === active.id)
-            const newIndex = blocks.findIndex((b) => b.id === over.id)
+        dragTarget.current = target
+        setDrag({ active: active.data.current, target })
+    }
 
-            if (oldIndex !== -1 && newIndex !== -1) {
-                const updatedBlocks = arrayMove(blocks, oldIndex, newIndex)
-                setBlocks(updatedBlocks)
-                onUpdateConditions(updatedBlocks)
-            }
+    const handleDragEnd = ({ active }) => {
+        const target = dragTarget.current
+        const dragged = active.data.current
+        endDrag()
+        if (!target || target.reason) return
+        if (dragged.kind === "block") {
+            changeBlocks(
+                moveBlock(blocks, active.id, {
+                    owner: target.well.owner,
+                    container: target.well.container,
+                    index: target.index,
+                }),
+            )
+        } else if (dragged.kind === "test") {
+            changeBlocks(moveTest(blocks, dragged, target.well, target.index))
         }
     }
 
-    // Helper function to get all block IDs (including nested ones)
-    const getAllBlockIds = (blockList) => {
-        const ids = []
-        blockList.forEach((block) => {
-            ids.push(block.id)
-            // Also include child blocks
-            if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
-                const childContainers =
-                    BLOCK_DEFINITIONS[block.type].childContainers || []
-                childContainers.forEach((container) => {
-                    if (block[container]) {
-                        ids.push(...getAllBlockIds(block[container]))
-                    }
-                })
-            }
-        })
-        return ids
-    }
-
-    const categories = ["Logic", "Actions"]
-
-    const getCategoryIcon = (category) => {
-        switch (category) {
-            case "Logic":
-                return <AccountTree />
-            case "Actions":
-                return <PlayArrow />
-            default:
-                return <Info />
+    // What the dragged card's copy shows: its header
+    const lifted = (() => {
+        const active = drag.active
+        if (active?.kind === "block") {
+            return (
+                <BlockView
+                    block={findBlock(blocks, active.block.id) ?? active.block}
+                    lifted
+                    availableInstances={availableInstances}
+                    availableVariables={availableVariables}
+                    formData={blockData}
+                    editingNames={editingNames}
+                    blocks={blocks}
+                />
+            )
         }
-    }
+        if (active?.kind === "test") {
+            const owner = findBlock(blocks, active.ifId)
+            const test = owner && testAt(conditionOf(owner), active.path)
+            if (!test) return null
+            return (
+                <TestCardView
+                    slot={{
+                        ifId: active.ifId,
+                        root: conditionOf(owner),
+                        onChange: () => {},
+                        ctx: { availableVariables, formData: blockData },
+                    }}
+                    path={active.path}
+                    test={test}
+                    lifted
+                />
+            )
+        }
+        return null
+    })()
 
     return (
         <Box>
             <Box
                 sx={{
                     display: "flex",
-                    justifyContent: "space-between",
                     alignItems: "center",
+                    gap: 1,
                     mb: 2,
                 }}>
-                <Typography variant="h6">Conditions</Typography>
-                <Box sx={{ display: "flex", gap: 1 }}>
-                    <Button
-                        variant="contained"
-                        startIcon={<Add />}
-                        disabled={Boolean(formData.conditionsError)}
-                        onClick={() => setAddDialogOpen(true)}>
-                        Add Block
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<FileCopy />}
-                        disabled={Boolean(formData.conditionsError)}
-                        onClick={() => {
-                            loadPrefabs()
-                            setPrefabDialogOpen(true)
-                        }}>
-                        Add Prefab
-                    </Button>
-                </Box>
+                <Typography sx={{ flex: 1, fontSize: 20, fontWeight: 500 }}>
+                    Conditions
+                </Typography>
+                <Button
+                    variant="contained"
+                    startIcon={<Add />}
+                    disabled={Boolean(formData.conditionsError)}
+                    onClick={() => setAddDialogOpen(true)}
+                    sx={{ fontWeight: 600, color: "#1d1e1f" }}>
+                    Add Block
+                </Button>
+                <Button
+                    variant="outlined"
+                    startIcon={<LibraryAdd />}
+                    disabled={Boolean(formData.conditionsError)}
+                    onClick={() => {
+                        loadPrefabs()
+                        setPrefabDialogOpen(true)
+                    }}
+                    sx={{
+                        fontWeight: 600,
+                        borderColor: "rgba(210, 176, 25, 0.5)",
+                    }}>
+                    Add Prefab
+                </Button>
             </Box>
 
             {formData.conditionsError && (
@@ -919,8 +777,8 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
                                         ", "}
                                     {totalWarnings > 0 &&
                                         `${totalWarnings} warning${totalWarnings !== 1 ? "s" : ""}`}{" "}
-                                    detected. Click on the error badges to see
-                                    details.
+                                    detected. Hover a block's badges to see
+                                    them.
                                 </Typography>
                             </Box>
                             <Box
@@ -954,305 +812,216 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
                 )
             })()}
 
-            {/* Blocks List */}
+            {/* The blocks: dragged by their handles, to where the gold line
+                shows in the well under the cursor */}
             {blocks.length > 0 ? (
                 <DndContext
                     sensors={sensors}
-                    collisionDetection={(args) => {
-                        // First, check if we're over a droppable zone (higher priority)
-                        const pointerIntersections = pointerWithin(args)
-                        const dropZoneIntersections =
-                            pointerIntersections.filter((intersection) => {
-                                return (
-                                    intersection.id &&
-                                    (intersection.id.includes("-then") ||
-                                        intersection.id.includes("-else") ||
-                                        intersection.id.includes("-cases"))
-                                )
-                            })
-
-                        if (dropZoneIntersections.length > 0) {
-                            return dropZoneIntersections
-                        }
-
-                        // Otherwise, use rectangle intersection for better responsiveness
-                        const rectIntersections = rectIntersection(args)
-                        if (rectIntersections.length > 0) {
-                            return rectIntersections
-                        }
-
-                        // Fallback to closest center
-                        return closestCenter(args)
+                    collisionDetection={innermostWell}
+                    measuring={{
+                        droppable: { strategy: MeasuringStrategy.Always },
                     }}
                     onDragStart={handleDragStart}
-                    onDragEnd={handleDragEnd}>
-                    <SortableContext
-                        items={getAllBlockIds(blocks)}
-                        strategy={verticalListSortingStrategy}>
-                        {blocks.map((block) => (
-                            <SortableBlock
-                                key={block.id}
-                                block={block}
-                                onUpdateBlock={handleUpdateBlock}
-                                onDeleteBlock={handleDeleteBlock}
-                                onAddChildBlock={handleAddChildBlock}
-                                availableInstances={availableInstances}
-                                availableVariables={availableVariables}
-                                formData={blockData}
-                                editingNames={editingNames}
-                                blocks={blocks}
-                                depth={0}
-                                onDuplicateBlock={handleDuplicateBlock}
-                            />
-                        ))}
-                    </SortableContext>
-
-                    {/* Drag Overlay for better visual feedback */}
-                    <DragOverlay>
-                        {activeId ? (
-                            <Box
-                                sx={{
-                                    opacity: 0.8,
-                                    transform: "rotate(-2deg)",
-                                    boxShadow: "0 8px 25px rgba(0, 0, 0, 0.4)",
-                                    borderRadius: 2,
-                                    border: "2px solid #d2b019ff",
-                                    pointerEvents: "none",
-                                }}>
-                                {(() => {
-                                    // Find the active block
-                                    const findBlock = (blockList) => {
-                                        for (const block of blockList) {
-                                            if (block.id === activeId)
-                                                return block
-
-                                            // Check child containers
-                                            if (
-                                                BLOCK_DEFINITIONS[block.type]
-                                                    ?.canContainChildren
-                                            ) {
-                                                const childContainers =
-                                                    BLOCK_DEFINITIONS[
-                                                        block.type
-                                                    ].childContainers || []
-                                                for (const container of childContainers) {
-                                                    if (
-                                                        block[container] &&
-                                                        Array.isArray(
-                                                            block[container],
-                                                        )
-                                                    ) {
-                                                        const found = findBlock(
-                                                            block[container],
-                                                        )
-                                                        if (found) return found
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        return null
-                                    }
-
-                                    const activeBlock = findBlock(blocks)
-                                    return activeBlock ? (
-                                        <Paper
-                                            sx={{
-                                                p: 2,
-                                                backgroundColor: "#2a2d30",
-                                                borderLeft: `4px solid ${
-                                                    activeBlock.type === "if" ||
-                                                    activeBlock.type ===
-                                                        "ifElse" ||
-                                                    activeBlock.type ===
-                                                        "switchCase"
-                                                        ? "#FF9800"
-                                                        : activeBlock.type ===
-                                                            "case"
-                                                          ? "#E65100"
-                                                          : "#9C27B0"
-                                                }`,
-                                            }}>
-                                            <Typography
-                                                variant="body2"
-                                                sx={{ fontWeight: 600 }}>
-                                                {activeBlock.displayName ||
-                                                    activeBlock.type}
-                                            </Typography>
-                                        </Paper>
-                                    ) : null
-                                })()}
-                            </Box>
-                        ) : null}
-                    </DragOverlay>
+                    // A move's event has the well it was over before it,
+                    // so a new well's comes with onDragOver
+                    onDragMove={handleDragMove}
+                    onDragOver={handleDragMove}
+                    onDragEnd={handleDragEnd}
+                    onDragCancel={endDrag}>
+                    <DragState.Provider value={drag}>
+                        <BlockWell
+                            root
+                            owner="root"
+                            container="blocks"
+                            blocks={blocks}
+                            renderChildren={(list) =>
+                                list.map((block) => (
+                                    <SortableBlock
+                                        key={block.id}
+                                        block={block}
+                                        onUpdateBlock={handleUpdateBlock}
+                                        onDeleteBlock={handleDeleteBlock}
+                                        onDuplicateBlock={handleDuplicateBlock}
+                                        availableInstances={availableInstances}
+                                        availableVariables={availableVariables}
+                                        formData={blockData}
+                                        editingNames={editingNames}
+                                        blocks={blocks}
+                                    />
+                                ))
+                            }
+                        />
+                    </DragState.Provider>
+                    <DragOverlay dropAnimation={null}>{lifted}</DragOverlay>
                 </DndContext>
             ) : (
-                <Paper
+                <Box
                     sx={{
                         p: 4,
                         textAlign: "center",
-                        backgroundColor: "#2a2d30",
-                        borderRadius: 2,
-                        border: "2px dashed",
-                        borderColor: "#555",
+                        border: `1px dashed ${EMPTY}`,
+                        borderRadius: "8px",
                     }}>
-                    <Box sx={{ mb: 2 }}>
-                        <AccountTree
-                            sx={{
-                                fontSize: 60,
-                                color: "text.secondary",
-                                mb: 2,
-                            }}
-                        />
-                    </Box>
-                    <Typography
-                        variant="h6"
-                        color="text.secondary"
-                        gutterBottom>
-                        No blocks configured
+                    <TypeTile
+                        kind="logic"
+                        icon={AltRoute}
+                        size={32}
+                        sx={{ mx: "auto", mb: 1.5 }}
+                    />
+                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                        No blocks yet
                     </Typography>
-                    <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ mb: 3 }}>
-                        Click "Add Block" to start building your conditional
-                        logic
+                    <Typography sx={{ fontSize: 12, color: DIM, mt: 0.5 }}>
+                        Add Block adds one, like an If. Add Prefab adds a set of
+                        them for a common job.
                     </Typography>
                     <Button
                         variant="outlined"
                         startIcon={<Add />}
                         disabled={Boolean(formData.conditionsError)}
-                        onClick={() => setAddDialogOpen(true)}>
-                        Create Your First Block
+                        onClick={() => setAddDialogOpen(true)}
+                        sx={{ mt: 2 }}>
+                        Add Block
                     </Button>
-                </Paper>
+                </Box>
             )}
 
-            {/* Add Block Dialog */}
+            {/* Add Block: Logic and Actions, actions by what they change */}
             <Dialog
                 open={addDialogOpen}
                 onClose={() => setAddDialogOpen(false)}
-                maxWidth="md"
-                fullWidth
-                PaperProps={{
-                    sx: { borderRadius: 3 },
-                }}>
-                <DialogTitle sx={{ pb: 1 }}>
-                    <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                maxWidth={false}
+                PaperProps={{ sx: { width: 464, borderRadius: "12px" } }}>
+                <Box
+                    sx={{
+                        display: "flex",
+                        alignItems: "center",
+                        pt: 2,
+                        pr: 2,
+                        pb: 1,
+                        pl: 3,
+                    }}>
+                    <Typography sx={{ flex: 1, fontSize: 20, fontWeight: 500 }}>
                         Add Block
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        Choose a block type to add to your configuration
-                    </Typography>
-                </DialogTitle>
-                <DialogContent>
-                    <Box sx={{ mb: 3 }}>
-                        <Typography
-                            variant="subtitle2"
-                            gutterBottom
-                            sx={{ mb: 2 }}>
-                            Select Category
-                        </Typography>
-                        <Stack
-                            direction="row"
-                            spacing={1}
-                            sx={{ flexWrap: "wrap", gap: 1 }}>
-                            {categories.map((category) => (
-                                <Chip
-                                    key={category}
-                                    label={category}
-                                    icon={getCategoryIcon(category)}
-                                    onClick={() =>
-                                        setSelectedCategory(category)
-                                    }
-                                    color={
-                                        selectedCategory === category
-                                            ? "primary"
-                                            : "default"
-                                    }
-                                    variant={
-                                        selectedCategory === category
-                                            ? "filled"
-                                            : "outlined"
-                                    }
-                                    sx={{
-                                        borderRadius: 2,
-                                        backgroundColor:
-                                            selectedCategory === category
-                                                ? "#d2b019ff"
-                                                : "#3a3a3a",
-                                        color:
-                                            selectedCategory === category
-                                                ? "#000"
-                                                : "#c3c7c9ff",
-                                        "&:hover": {
-                                            transform: "translateY(-1px)",
-                                            boxShadow: 2,
-                                            backgroundColor:
-                                                selectedCategory === category
-                                                    ? "#e6c34d"
-                                                    : "#555",
-                                        },
-                                        transition: "all 0.2s ease-in-out",
-                                    }}
-                                />
-                            ))}
-                        </Stack>
-                    </Box>
-
-                    <List sx={{ pt: 0 }}>
-                        {Object.entries(BLOCK_DEFINITIONS)
-                            .filter(
-                                ([key, block]) =>
-                                    block.category === selectedCategory &&
-                                    !block.hidden,
-                            )
-                            .map(([key, block]) => (
-                                <ListItem
-                                    key={key}
-                                    disablePadding
-                                    sx={{ mb: 1 }}>
-                                    <ListItemButton
-                                        onClick={() => handleAddBlock(key)}
-                                        sx={{
-                                            borderRadius: 2,
-                                            border: "1px solid",
-                                            borderColor: "#555",
-                                            backgroundColor: "#2a2d30",
-                                            "&:hover": {
-                                                borderColor: "#d2b019ff",
-                                                backgroundColor:
-                                                    "rgba(210, 176, 25, 0.1)",
-                                            },
-                                            transition: "all 0.2s ease-in-out",
-                                        }}>
-                                        <ListItemText
-                                            primary={
-                                                <Box
-                                                    sx={{
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                        gap: 1,
-                                                    }}>
-                                                    {getCategoryIcon(
-                                                        block.category,
-                                                    )}
-                                                    {block.displayName}
-                                                </Box>
-                                            }
-                                            secondary={block.description}
-                                        />
-                                    </ListItemButton>
-                                </ListItem>
-                            ))}
-                    </List>
-                </DialogContent>
-                <DialogActions sx={{ p: 3, pt: 1 }}>
-                    <Button
+                    <IconButton
+                        aria-label="Close"
                         onClick={() => setAddDialogOpen(false)}
-                        variant="outlined">
+                        sx={{ color: DIM }}>
+                        <Close sx={{ fontSize: 20 }} />
+                    </IconButton>
+                </Box>
+                <Tabs
+                    value={selectedCategory}
+                    onChange={(event, next) => setSelectedCategory(next)}
+                    sx={{
+                        px: 2,
+                        minHeight: 48,
+                        borderBottom: `1px solid ${BORDER}`,
+                        "& .MuiTabs-indicator": { height: 2, borderRadius: 0 },
+                    }}>
+                    {ADD_TABS.map((tab) => (
+                        <Tab
+                            key={tab}
+                            value={tab}
+                            label={
+                                <Box sx={{ display: "flex", gap: 1 }}>
+                                    {tab}
+                                    <Box
+                                        component="span"
+                                        sx={{ fontWeight: 400, opacity: 0.7 }}>
+                                        {addable(tab).length}
+                                    </Box>
+                                </Box>
+                            }
+                            sx={{
+                                minHeight: 48,
+                                px: 2,
+                                fontSize: 14,
+                                color: DIM,
+                            }}
+                        />
+                    ))}
+                </Tabs>
+                <Box
+                    sx={{
+                        p: 1,
+                        display: "flex",
+                        flexDirection: "column",
+                        maxHeight: "60vh",
+                        overflowY: "auto",
+                    }}>
+                    {addable(selectedCategory).map(
+                        ([type, definition], i, all) => (
+                            <Box key={type}>
+                                {definition.section &&
+                                    definition.section !==
+                                        all[i - 1]?.[1].section && (
+                                        <Typography
+                                            sx={{
+                                                px: 1.5,
+                                                pt: i === 0 ? 1 : 1.5,
+                                                pb: 0.5,
+                                                fontSize: 12,
+                                                fontWeight: 600,
+                                                letterSpacing: "0.5px",
+                                                textTransform: "uppercase",
+                                                color: FAINT,
+                                            }}>
+                                            {definition.section}
+                                        </Typography>
+                                    )}
+                                <ListItemButton
+                                    onClick={() => handleAddBlock(type)}
+                                    sx={{
+                                        gap: 1.5,
+                                        py: 1,
+                                        px: 1.5,
+                                        borderRadius: "8px",
+                                        "&:hover": {
+                                            bgcolor:
+                                                "rgba(255, 255, 255, 0.06)",
+                                        },
+                                    }}>
+                                    <TypeTile
+                                        kind={definition.kind}
+                                        icon={definition.icon}
+                                        size={32}
+                                    />
+                                    <ListItemText
+                                        primary={definition.name}
+                                        secondary={definition.summary}
+                                        sx={{ my: 0 }}
+                                        slotProps={{
+                                            primary: {
+                                                fontSize: 14,
+                                                fontWeight: 600,
+                                            },
+                                            secondary: {
+                                                fontSize: 12,
+                                                lineHeight: "16px",
+                                                color: DIM,
+                                            },
+                                        }}
+                                    />
+                                </ListItemButton>
+                            </Box>
+                        ),
+                    )}
+                </Box>
+                <Box
+                    sx={{
+                        display: "flex",
+                        justifyContent: "flex-end",
+                        pt: 1,
+                        px: 2,
+                        pb: 2,
+                        borderTop: `1px solid ${BORDER}`,
+                    }}>
+                    <Button onClick={() => setAddDialogOpen(false)}>
                         Cancel
                     </Button>
-                </DialogActions>
+                </Box>
             </Dialog>
 
             {/* Add Prefab Dialog */}

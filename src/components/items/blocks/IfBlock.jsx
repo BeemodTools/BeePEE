@@ -1,11 +1,9 @@
-import { Box, FormControlLabel, Switch, Typography } from "@mui/material"
-import { Cancel, CheckCircle, Rule } from "@mui/icons-material"
-import { DroppableZone } from "./parts"
+import { Box, Switch } from "@mui/material"
+import { BlockCard, WellLabel } from "./card"
+import { FAINT } from "./look"
 import TestSlot from "./TestSlot"
 import { conditionOf, withCondition } from "./tests"
-
-/** A section's heading: If, Then, Else */
-const HEADING = { mt: 2, mb: 1, display: "flex", alignItems: "center", gap: 1 }
+import { BlockWell } from "./wells"
 
 /**
  * An If block: the test in its slot (And, Or and Not have tests in them),
@@ -14,7 +12,9 @@ const HEADING = { mt: 2, mb: 1, display: "flex", alignItems: "center", gap: 1 }
  */
 function IfBlock({
     block,
-    onUpdateBlock,
+    card,
+    update,
+    issues,
     availableVariables,
     formData,
     renderChildren,
@@ -22,7 +22,7 @@ function IfBlock({
     const hasElse = block.type === "ifElse"
     const kept = block.elseBlocks?.length ?? 0
     const setElse = (on) =>
-        onUpdateBlock({
+        update({
             ...block,
             type: on ? "ifElse" : "if",
             displayName: on ? "If Else Block" : "If Block",
@@ -30,67 +30,61 @@ function IfBlock({
         })
 
     return (
-        <Box sx={{ p: 2 }}>
-            <Typography
-                variant="subtitle2"
-                color="text.secondary"
-                sx={{ ...HEADING, mt: 0 }}>
-                <Rule fontSize="small" />
-                If
-            </Typography>
+        <BlockCard {...card}>
+            <WellLabel label="Test" />
             <TestSlot
-                test={conditionOf(block)}
+                ifId={block.id}
+                condition={conditionOf(block)}
                 ctx={{ availableVariables, formData }}
-                onChange={(next) => onUpdateBlock(withCondition(block, next))}
-            />
-
-            <Typography variant="subtitle2" color="text.secondary" sx={HEADING}>
-                <CheckCircle fontSize="small" />
-                Then ({block.thenBlocks?.length || 0})
-            </Typography>
-            <DroppableZone
-                id={`${block.id}-then`}
-                isEmpty={!block.thenBlocks?.length}
-                label="Drop the actions for when the test is true here">
-                {renderChildren(block.thenBlocks)}
-            </DroppableZone>
-
-            <FormControlLabel
-                sx={{ mt: 1.5 }}
-                control={
-                    <Switch
-                        size="small"
-                        checked={hasElse}
-                        onChange={(e) => setElse(e.target.checked)}
-                    />
-                }
-                label={
-                    <Typography variant="body2">
-                        Else: actions for when it isn't true
-                        {!hasElse && kept > 0
-                            ? ` (its ${kept} ${kept === 1 ? "action comes" : "actions come"} back when it's on)`
-                            : ""}
-                    </Typography>
+                onChange={(next) => update(withCondition(block, next))}
+                problem={
+                    issues.find((issue) => issue.field === "test")?.message
                 }
             />
+            <BlockWell
+                owner={block.id}
+                container="thenBlocks"
+                label="Then"
+                blocks={block.thenBlocks ?? []}
+                renderChildren={renderChildren}
+            />
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    pt: 0.5,
+                    pl: 0.5,
+                }}>
+                <Switch
+                    size="small"
+                    checked={hasElse}
+                    onChange={(e) => setElse(e.target.checked)}
+                    slotProps={{ input: { "aria-label": "Else" } }}
+                />
+                <WellLabel
+                    label="Else"
+                    count={hasElse ? kept : undefined}
+                    sx={{ pt: 0 }}
+                />
+                {!hasElse && (
+                    <Box sx={{ fontSize: 12, color: FAINT }}>
+                        {kept > 0
+                            ? `Off · ${kept} ${kept === 1 ? "action" : "actions"} kept for later`
+                            : "Actions for when the test isn't true"}
+                    </Box>
+                )}
+            </Box>
             {hasElse && (
-                <>
-                    <Typography
-                        variant="subtitle2"
-                        color="text.secondary"
-                        sx={{ ...HEADING, mt: 1 }}>
-                        <Cancel fontSize="small" />
-                        Else ({kept})
-                    </Typography>
-                    <DroppableZone
-                        id={`${block.id}-else`}
-                        isEmpty={kept === 0}
-                        label="Drop the actions for when the test isn't true here">
-                        {renderChildren(block.elseBlocks)}
-                    </DroppableZone>
-                </>
+                <BlockWell
+                    owner={block.id}
+                    container="elseBlocks"
+                    name="Else"
+                    blocks={block.elseBlocks ?? []}
+                    renderChildren={renderChildren}
+                />
             )}
-        </Box>
+        </BlockCard>
     )
 }
 

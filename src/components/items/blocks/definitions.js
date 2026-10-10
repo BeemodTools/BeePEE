@@ -1,8 +1,37 @@
+import {
+    AccountTreeOutlined,
+    AltRoute,
+    BugReportOutlined,
+    CalculateOutlined,
+    CasinoOutlined,
+    Code,
+    EditOutlined,
+    Functions,
+    Input,
+    LayersOutlined,
+    OpenWith,
+    PinOutlined,
+    Public,
+    ReportOutlined,
+    Shuffle,
+    SubdirectoryArrowRight,
+    SwapHoriz,
+} from "@mui/icons-material"
+
+/**
+ * The kinds of block: name is on its card, summary in the Add Block dialog
+ * (under its section, for actions), and help in its card's help tooltip.
+ * Kind is its color (see look.js). Blocks in the Add Block dialog are in the
+ * order it lists them.
+ */
 export const BLOCK_DEFINITIONS = {
     if: {
         displayName: "If Block",
-        description:
-            "Run actions when a test is true (and others when it isn't, with Else). The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
+        name: "If",
+        kind: "logic",
+        icon: AltRoute,
+        summary: "Run actions when a test is true",
+        help: "Runs its actions when its test is true. With Else on, it runs others when it isn't. The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
         category: "Logic",
         canContainChildren: true,
         childContainers: ["thenBlocks"],
@@ -10,17 +39,44 @@ export const BLOCK_DEFINITIONS = {
     // An If block with Else on (not in the Add Block list: If's switch)
     ifElse: {
         displayName: "If Else Block",
-        description:
-            "Run actions when a test is true, and others when it isn't. The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
+        name: "If",
+        kind: "logic",
+        icon: AltRoute,
+        help: "Runs its actions when its test is true, and the Else ones when it isn't. The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
         category: "Logic",
         hidden: true,
         canContainChildren: true,
         childContainers: ["thenBlocks", "elseBlocks"],
     },
+    switchCase: {
+        displayName: "Switch Case",
+        name: "Switch Case",
+        kind: "logic",
+        icon: AccountTreeOutlined,
+        summary: "Run the Case that matches a fixup's value",
+        help: "Runs the Case whose value the variable has. Run says which when more than one matches: the first, the last, a random one or all of them.",
+        category: "Logic",
+        canContainChildren: true,
+        childContainers: ["cases"],
+    },
+    case: {
+        displayName: "Case",
+        name: "Case",
+        kind: "logic",
+        icon: SubdirectoryArrowRight,
+        summary: "A value to match and its actions. Goes in a Switch Case.",
+        help: "A value to match, and the actions to run when the Switch Case's variable has it. Goes in a Switch Case.",
+        category: "Logic",
+        canContainChildren: true,
+        childContainers: ["thenBlocks"],
+    },
     random: {
         displayName: "Random",
-        description:
-            "Run one of several sets of actions, picked at random by their weights (each placement of the item gets its own pick)",
+        name: "Random",
+        kind: "logic",
+        icon: CasinoOutlined,
+        summary: "Run one of several options, picked by weight",
+        help: "Runs the actions of one of its options, picked at random by their weights. Each placement of the item gets its own pick, the same each time the map compiles.",
         category: "Logic",
         canContainChildren: true,
         childContainers: ["options"],
@@ -28,119 +84,172 @@ export const BLOCK_DEFINITIONS = {
     // One of a Random block's options (made with it)
     randomOption: {
         displayName: "Option",
-        description: "One of a Random block's options",
+        name: "Option",
+        kind: "logic",
+        icon: CasinoOutlined,
+        help: "One of a Random block's options",
         category: "Logic",
         hidden: true,
         canContainChildren: true,
         childContainers: ["thenBlocks"],
     },
-    switchCase: {
-        displayName: "Switch Case",
-        description:
-            "Compare a variable against multiple values and execute different actions for each match",
-        category: "Logic",
-        canContainChildren: true,
-        childContainers: ["cases"],
-    },
-    case: {
-        displayName: "Case",
-        description:
-            "Define a specific value to match in a switch statement and the actions to execute when matched",
-        category: "Logic",
-        canContainChildren: true,
-        childContainers: ["thenBlocks"],
-    },
     changeInstance: {
         displayName: "Change Instance",
-        description:
-            "Replace the current map instance with a different VMF file (e.g., change door.vmf to large_door.vmf)",
+        name: "Change Instance",
+        kind: "action",
+        icon: SwapHoriz,
+        section: "Instance",
+        summary: "Swap the item's instance for another",
+        help: "Swaps the item's instance for another one.",
         category: "Actions",
         canContainChildren: false,
     },
     addOverlay: {
         displayName: "Add Overlay",
-        description:
-            "Add an additional instance file on top of the current one (e.g., add another thing ontop of it)",
+        name: "Add Overlay",
+        kind: "action",
+        icon: LayersOutlined,
+        section: "Instance",
+        summary: "Add another instance on top of this one",
+        help: "Adds another instance where the item is, on top of its own. It gets the item's fixups.",
         category: "Actions",
         canContainChildren: false,
     },
     addGlobalEnt: {
         displayName: "Add Global Instance",
-        description:
-            "Add a global instance to the map that affects the entire level (e.g., add global lighting or scripts)",
+        name: "Add Global Instance",
+        kind: "action",
+        icon: Public,
+        section: "Instance",
+        summary: "Add an instance once, for the whole map",
+        help: "Adds an instance to the map once, however many of the item there are, like a manager for all of them. It doesn't get the item's fixups.",
         category: "Actions",
         canContainChildren: false,
-    },
-    mapInstVar: {
-        displayName: "Map Instance Variable",
-        description:
-            "Transform one variable into another with custom value mappings (e.g., convert number to text)",
-        category: "Variables",
-        canContainChildren: false,
-        childContainers: [],
     },
     offsetInstance: {
         displayName: "Offset Instance",
-        description:
-            "Move the instance position by X Y Z coordinates (e.g., shift 64 units up: 0 0 64)",
-        category: "Actions",
-        canContainChildren: false,
-        childContainers: [],
-    },
-    debug: {
-        displayName: "Debug Output",
-        description:
-            "Print debug messages to console with variable values for troubleshooting your conditions",
+        name: "Offset Instance",
+        kind: "action",
+        icon: OpenWith,
+        section: "Instance",
+        summary: "Move the instance by x, y and z",
+        help: "Moves the item's instance by x, y and z units, along its own axes: x forward, y left, z up.",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],
     },
     setInstVar: {
         displayName: "Change Fixup",
-        description:
-            "Set an instance variable to a new value (e.g., change $start_enabled to 1)",
+        name: "Change Fixup",
+        kind: "action",
+        icon: EditOutlined,
+        section: "Fixups",
+        summary: "Set a fixup to a new value",
+        help: "Sets a fixup of the item's instance to a new value.",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],
     },
     getConfig: {
         displayName: "Get Config",
-        description:
-            "Set a fixup to a value players set in BEE2's ItemVar menu, from the package's config groups (Edit > Package Config)",
+        name: "Get Config",
+        kind: "action",
+        icon: Input,
+        section: "Fixups",
+        summary: "Set a fixup to a value from BEE2's ItemVar menu",
+        help: "Sets a fixup to a value players set in BEE2's ItemVar menu, from the package's config groups (Edit > Package Config).",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],
     },
     randomNumber: {
         displayName: "Random Number",
-        description:
-            "Set a fixup to a random number, from one number to another (e.g., a random skin)",
+        name: "Random Number",
+        kind: "action",
+        icon: PinOutlined,
+        section: "Fixups",
+        summary: "Set a fixup to a random number",
+        help: "Sets a fixup to a random number from one number to another, both included: a whole number unless Decimals is on. Each placement of the item gets its own, the same each time the map compiles.",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],
     },
     operation: {
         displayName: "Math",
-        description: "Set a fixup to a formula of others (e.g., $speed * 2)",
+        name: "Math",
+        kind: "action",
+        icon: CalculateOutlined,
+        section: "Fixups",
+        summary: "Set a fixup to a formula, like $speed * 2",
+        help: "Sets a fixup to a formula of numbers and fixups: + - * / // (whole division) % ** and ( ). Comparisons (< > == !=) give 1 or 0. With Numbers set to whole, a fixup that isn't one stops the compile.",
+        category: "Actions",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    debug: {
+        displayName: "Debug Output",
+        name: "Debug Output",
+        kind: "action",
+        icon: BugReportOutlined,
+        section: "Messages",
+        summary: "Print a message in the compile log",
+        help: "Prints a message in the compile log, with the values of the fixups in it.",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],
     },
     error: {
         displayName: "Show Error",
-        description:
-            "Stop the compile with a message in BEE2, for when the item is set up wrong",
+        name: "Show Error",
+        kind: "action",
+        icon: ReportOutlined,
+        section: "Messages",
+        summary: "Stop the compile and show a message in BEE2",
+        help: "Stops the compile: BEE2 shows the message, with the item marked. Put it in an If, for when the item is set up wrong.",
         category: "Actions",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    // From older imports (not in the Add Block list)
+    mapInstVar: {
+        displayName: "Map Instance Variable",
+        name: "Map Fixup",
+        kind: "action",
+        icon: Functions,
+        help: "Sets a fixup by another's value, with a value for each of its values (e.g., a number to a name)",
+        category: "Variables",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    randomSelection: {
+        displayName: "Random Selection",
+        name: "Random Selection",
+        kind: "action",
+        icon: Shuffle,
+        help: "Picks one of its instances at random",
+        category: "Variables",
         canContainChildren: false,
         childContainers: [],
     },
     // Not in the Add Block list: these come from the item's VBSP config
     rawVbsp: {
         displayName: "Raw VBSP",
-        description:
-            "A condition from the item's vbsp_config.cfg that BeePEE has no blocks for. It's written back exactly as it was.",
+        name: "Raw VBSP",
+        kind: "raw",
+        icon: Code,
+        help: "A condition from the item's vbsp_config.cfg that BeePEE has no blocks for. It's written back exactly as it was, and you can move or delete it.",
         category: "Raw",
         canContainChildren: false,
         childContainers: [],
     },
 }
+
+/** A block type's definition (an unknown one's: an action with no icon of its own) */
+export const definitionOf = (type) =>
+    BLOCK_DEFINITIONS[type] ?? {
+        name: String(type),
+        kind: "action",
+        icon: Code,
+        help: `A block BeePEE doesn't know (${type})`,
+        childContainers: [],
+    }

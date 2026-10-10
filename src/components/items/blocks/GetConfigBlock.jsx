@@ -1,19 +1,9 @@
-import { Box, Typography, Stack } from "@mui/material"
-import {
-    INFINITE,
-    TIMER_VALUES,
-    defaultOf,
-    labelsItself,
-} from "../../../utils/configWidgets"
-import ConfigValueField from "../../ConfigValueField"
+import { Box, Tooltip } from "@mui/material"
+import { INFINITE, defaultOf } from "../../../utils/configWidgets"
+import { BlockCard } from "./card"
+import { ConfigValueField, configPicker } from "./configFields"
+import { ConfigValueInput, FixupField, Word } from "./fields"
 import { fallbackOf } from "./validation"
-import { FixupField } from "./parts"
-import {
-    ValuePreview,
-    configPicker,
-    ConfigWidgetFields,
-    ConfigSlotFields,
-} from "./configFields"
 
 /**
  * A Get Config block: a value players set in BEE2's ItemVar menu (a widget
@@ -22,14 +12,16 @@ import {
  */
 function GetConfigBlock({
     block,
-    onUpdateProperty,
-    onUpdateBlock,
+    card,
+    set,
+    update,
+    errors,
     availableVariables = [],
     formData,
 }) {
     const picker = configPicker({
         block,
-        onUpdateBlock,
+        onUpdateBlock: update,
         availableVariables,
         formData,
         // Its default: the widget's
@@ -37,93 +29,81 @@ function GetConfigBlock({
             default: picked ? defaultOf(picked) : (block.default ?? ""),
         }),
     })
-    const { widget, timer } = picker
+    const { widget, timer, matchName } = picker
+    // The package's own widget: its slot's default in Package Config
     const fallback = fallbackOf(block, formData)
+    const caption = [
+        timer === "match"
+            ? `Matches ${matchName}. ${
+                  block.infinite === INFINITE && widget?.inf
+                      ? "Under 3 or over 30 (an infinite timer) gets the infinite timer's slot."
+                      : "Under 3 gets slot 3."
+              }`
+            : "",
+        fallback !== null
+            ? "When BEE2 has no value, it's the default in Package Config."
+            : "When BEE2 has no value, it's the Default.",
+    ]
+        .filter(Boolean)
+        .join(" ")
 
     return (
-        <Box sx={{ p: 2 }}>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Set Fixup to a Config Value
-            </Typography>
-
-            <Stack spacing={2}>
-                <ConfigWidgetFields
-                    block={block}
-                    picker={picker}
-                    onUpdateProperty={onUpdateProperty}
-                />
-
-                <FixupField
-                    label="Fixup to Set"
-                    placeholder="$item_speed"
-                    value={block.variable}
-                    fixups={formData?.instanceFixups}
-                    onChange={(value) => onUpdateProperty("variable", value)}
-                />
-
-                <ConfigSlotFields
-                    block={block}
-                    picker={picker}
-                    onUpdateProperty={onUpdateProperty}
-                />
-
-                {fallback !== null ? (
-                    // The package's own widget: its slot's default
-                    <Box
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1.5,
-                        }}>
-                        <Typography variant="body2" color="text.secondary">
-                            Default
-                        </Typography>
-                        <ValuePreview widget={widget} value={fallback} />
-                        <Typography variant="caption" color="text.secondary">
-                            {widget.timer
-                                ? `Slot ${timer === INFINITE ? "for an infinite timer" : TIMER_VALUES.includes(timer) ? timer : 3}'s default in Package Config`
-                                : "Its default in Package Config"}
-                        </Typography>
-                    </Box>
-                ) : (
-                    <Box
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1.5,
-                        }}>
-                        {!labelsItself(widget?.type ?? "string") && (
-                            <Typography variant="body2" color="text.secondary">
-                                Default
-                            </Typography>
-                        )}
-                        <ConfigValueField
-                            widget={widget ?? { type: "string" }}
+        <BlockCard
+            {...card}
+            fields={
+                <>
+                    <ConfigValueField
+                        block={block}
+                        picker={picker}
+                        onUpdateProperty={set}
+                        width={288}
+                        error={[
+                            "group",
+                            "widget",
+                            "timer",
+                            "matchVariable",
+                        ].some((field) => errors.has(field))}
+                        caption={caption}
+                    />
+                    <Word>into</Word>
+                    <FixupField
+                        value={block.variable}
+                        fixups={formData?.instanceFixups}
+                        onChange={(value) => set("variable", value)}
+                        error={errors.has("variable")}
+                    />
+                    {fallback !== null ? (
+                        <Tooltip
+                            title={
+                                widget.timer
+                                    ? "The slot's default in Package Config"
+                                    : "Its default in Package Config"
+                            }>
+                            <Box
+                                component="span"
+                                sx={{ display: "flex", maxWidth: "100%" }}>
+                                <ConfigValueInput
+                                    label="Default"
+                                    widget={widget}
+                                    value={fallback}
+                                    width={80}
+                                    readOnly
+                                />
+                            </Box>
+                        </Tooltip>
+                    ) : (
+                        <ConfigValueInput
                             label="Default"
+                            widget={widget ?? { type: "string" }}
                             value={block.default}
-                            onChange={(value) =>
-                                onUpdateProperty("default", value)
-                            }
+                            onChange={(value) => set("default", value)}
+                            width={80}
+                            error={errors.has("default")}
                         />
-                    </Box>
-                )}
-            </Stack>
-
-            <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 2 }}>
-                {timer === "match"
-                    ? `Players set each slot in BEE2's ItemVar menu: this is the one whose number is the fixup's value, like the item's timer. ${
-                          block.infinite === INFINITE && widget?.inf
-                              ? "Under 3 or over 30 (an infinite timer) gets the slot for an infinite timer"
-                              : "Under 3 (an infinite timer) gets slot 3"
-                      }. The default is for when BEE2 has no value.`
-                    : timer
-                      ? "Players set each slot in BEE2's ItemVar menu. The default is for when BEE2 has no value."
-                      : "The value players set in BEE2's ItemVar menu. The default is for when BEE2 has no value."}
-            </Typography>
-        </Box>
+                    )}
+                </>
+            }
+        />
     )
 }
 

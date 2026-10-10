@@ -1,16 +1,10 @@
-import {
-    Box,
-    Button,
-    IconButton,
-    InputAdornment,
-    Stack,
-    TextField,
-    Tooltip,
-    Typography,
-} from "@mui/material"
-import { Add, Close } from "@mui/icons-material"
-import { DroppableZone } from "./parts"
+import { Box, IconButton, Tooltip } from "@mui/material"
+import { Close } from "@mui/icons-material"
+import { AddButton, BlockCard, WellLabel } from "./card"
+import { TextInput } from "./fields"
+import { DIM, ERROR, FAINT } from "./look"
 import { newSeed } from "./tests"
+import { BlockWell } from "./wells"
 
 /** A new option of a Random block: a weight, and its actions */
 export const newRandomOption = () => ({
@@ -34,11 +28,11 @@ const weightOf = (option) => {
  * their weights (BEE2's random). Each placement of the item gets a pick of
  * its own; Chance is how often one runs at all.
  */
-function RandomBlock({ block, onUpdateBlock, renderChildren }) {
+function RandomBlock({ block, card, update, errors, renderChildren }) {
     const options = block.options ?? []
-    const update = (next) => onUpdateBlock({ ...block, ...next })
+    const change = (next) => update({ ...block, ...next })
     const setOption = (id, next) =>
-        update({
+        change({
             options: options.map((option) =>
                 option.id === id ? { ...option, ...next } : option,
             ),
@@ -54,101 +48,103 @@ function RandomBlock({ block, onUpdateBlock, renderChildren }) {
             : 0
 
     return (
-        <Box sx={{ p: 2 }}>
-            <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-                Run One Option, Picked at Random
-            </Typography>
-            <TextField
-                size="small"
-                type="number"
-                label="Chance One Runs"
-                value={block.chance ?? "100"}
-                onChange={(e) => update({ chance: e.target.value })}
-                InputProps={{
-                    endAdornment: (
-                        <InputAdornment position="end">%</InputAdornment>
-                    ),
-                }}
-                inputProps={{ min: 0, max: 100 }}
-                sx={{ width: 170, mb: 2 }}
-            />
-            <Stack spacing={1.5}>
-                {options.map((option, i) => (
-                    <Box
-                        key={option.id}
-                        sx={{
-                            border: "1px solid",
-                            borderColor: "divider",
-                            borderRadius: 1,
-                            p: 1.5,
-                        }}>
+        <BlockCard
+            {...card}
+            fields={
+                <TextInput
+                    label="Chance one runs"
+                    type="number"
+                    value={block.chance ?? "100"}
+                    onChange={(value) => change({ chance: value })}
+                    end="%"
+                    width={152}
+                    error={errors.has("chance")}
+                    inputProps={{ min: 0, max: 100 }}
+                />
+            }>
+            <WellLabel label="Options" count={options.length} />
+            {options.map((option, i) => (
+                <BlockWell
+                    key={option.id}
+                    owner={option.id}
+                    container="thenBlocks"
+                    name={`Option ${i + 1}`}
+                    empty="No actions: nothing happens. Drop actions here."
+                    blocks={option.thenBlocks ?? []}
+                    renderChildren={renderChildren}
+                    header={
                         <Box
                             sx={{
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 1.5,
-                                mb: 1,
+                                pt: 1,
+                                pl: 0.5,
                             }}>
-                            <Typography
-                                variant="body2"
-                                sx={{ fontWeight: 600 }}>
+                            <Box
+                                sx={{
+                                    minWidth: 64,
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                }}>
                                 Option {i + 1}
-                            </Typography>
-                            <TextField
-                                size="small"
-                                type="number"
+                            </Box>
+                            <TextInput
                                 label="Weight"
+                                type="number"
                                 value={option.weight ?? "1"}
-                                onChange={(e) =>
-                                    setOption(option.id, {
-                                        weight: e.target.value,
-                                    })
+                                onChange={(value) =>
+                                    setOption(option.id, { weight: value })
+                                }
+                                width={80}
+                                error={
+                                    errors.has("options") &&
+                                    !/^\d+$/.test(
+                                        String(option.weight ?? "1").trim(),
+                                    )
                                 }
                                 inputProps={{ min: 0, step: 1 }}
-                                sx={{ width: 100 }}
                             />
-                            <Typography
-                                variant="caption"
-                                color="text.secondary">
+                            <Box sx={{ flex: 1, fontSize: 12, color: DIM }}>
                                 About {shareOf(option)}% of placements
-                            </Typography>
-                            <Box sx={{ flex: 1 }} />
+                            </Box>
                             {options.length > 1 && (
-                                <Tooltip title="Remove this option">
+                                <Tooltip title="Remove Option">
                                     <IconButton
-                                        size="small"
                                         onClick={() =>
-                                            update({
+                                            change({
                                                 options: options.filter(
                                                     (each) =>
                                                         each.id !== option.id,
                                                 ),
                                             })
-                                        }>
-                                        <Close fontSize="small" />
+                                        }
+                                        sx={{
+                                            width: 28,
+                                            height: 28,
+                                            borderRadius: "6px",
+                                            color: FAINT,
+                                            "&:hover": {
+                                                bgcolor:
+                                                    "rgba(244, 67, 54, 0.12)",
+                                                color: ERROR.main,
+                                            },
+                                        }}>
+                                        <Close sx={{ fontSize: 18 }} />
                                     </IconButton>
                                 </Tooltip>
                             )}
                         </Box>
-                        <DroppableZone
-                            id={`${option.id}-then`}
-                            isEmpty={!option.thenBlocks?.length}
-                            label="Drop this option's actions here (none: nothing happens)">
-                            {renderChildren(option.thenBlocks)}
-                        </DroppableZone>
-                    </Box>
-                ))}
-            </Stack>
-            <Button
-                size="small"
-                startIcon={<Add />}
+                    }
+                />
+            ))}
+            <AddButton
                 onClick={() =>
-                    update({ options: [...options, newRandomOption()] })
-                }
-                sx={{ mt: 1.5 }}>
+                    change({ options: [...options, newRandomOption()] })
+                }>
                 Add Option
-            </Button>
-        </Box>
+            </AddButton>
+        </BlockCard>
     )
 }
 

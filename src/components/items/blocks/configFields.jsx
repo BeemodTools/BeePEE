@@ -1,14 +1,13 @@
+import { useRef, useState } from "react"
 import {
-    Autocomplete,
     Box,
-    Typography,
-    TextField,
-    Select,
     MenuItem,
-    FormControl,
-    InputLabel,
+    Popover,
+    Stack,
+    TextField,
+    Typography,
 } from "@mui/material"
-import { Code } from "@mui/icons-material"
+import { ExpandLess, ExpandMore, Tune } from "@mui/icons-material"
 import {
     INFINITE,
     TIMER_VALUES,
@@ -17,15 +16,8 @@ import {
 } from "../../../utils/configWidgets"
 import { rgbToHex } from "../../../utils/bee2Colors"
 import { configWidgetOf } from "./validation"
-
-/**
- * A slot's default (Package Config), as it looks: a swatch for a color, the
- * value for the rest
- */
-export function SlotDefault({ widget, slot }) {
-    if (!widget?.timer) return null
-    return <ValuePreview widget={widget} value={widget.defaults?.[slot]} />
-}
+import { FIELD, SelectField, TextInput } from "./fields"
+import { DIM, FAINT } from "./look"
 
 /** A widget's value as it looks: a swatch for a color, the value for the rest */
 export function ValuePreview({ widget, value: given }) {
@@ -34,13 +26,12 @@ export function ValuePreview({ widget, value: given }) {
         return (
             <Box
                 sx={{
-                    width: 18,
-                    height: 18,
+                    width: 16,
+                    height: 16,
                     flexShrink: 0,
-                    borderRadius: 0.5,
+                    borderRadius: "4px",
                     bgcolor: rgbToHex(value),
-                    border: "1px solid",
-                    borderColor: "divider",
+                    border: "1px solid rgba(255, 255, 255, 0.2)",
                 }}
             />
         )
@@ -58,10 +49,9 @@ export function ValuePreview({ widget, value: given }) {
                 : value
     return (
         <Typography
-            variant="body2"
-            color="text.secondary"
+            component="span"
             noWrap
-            sx={{ maxWidth: 200 }}>
+            sx={{ fontSize: 12, color: FAINT, maxWidth: 120 }}>
             {shown}
         </Typography>
     )
@@ -117,11 +107,7 @@ export function configPicker({
         })
     }
 
-    // The package's groups; another package's is typed (BEE2's own, ...)
-    const groupOptions = groups.map((g) => ({
-        id: g.id,
-        label: g.name || g.id,
-    }))
+    // Another package's group (BEE2's own, ...) is typed
     const external =
         Array.isArray(formData?.configGroups) && Boolean(block.group) && !group
     const widgetOptions = [
@@ -129,28 +115,34 @@ export function configPicker({
             .filter((w) => w.type)
             .map((w) => ({
                 id: w.id,
-                label: `${w.label || w.id} (${WIDGET_TYPES[w.type]})`,
+                label: w.label || w.id,
+                type: WIDGET_TYPES[w.type],
             })),
         ...(block.widget && !widget
             ? [
                   {
                       id: block.widget,
-                      label: `${block.widget} (not in the group)`,
+                      label: block.widget,
+                      type: "Not in the group",
                   },
               ]
             : []),
     ]
-    // A timer widget's slots, one for each timer value: by name, with what
-    // each has by default
-    const name = widget?.label || widget?.id || block.widget || "Value"
+    // The match fixup, by its name in the Variables tab
+    const matchName =
+        fixups.find((v) => v.fixupName === block.matchVariable)?.displayName ||
+        block.matchVariable ||
+        "a fixup"
     const slotName = (slot) =>
         slot === ""
-            ? `${name} (One Value, No Slots)`
+            ? "One value, no slots"
             : slot === "match"
-              ? `${name} Slot Matching a Fixup`
+              ? block.matchVariable === "$timer_delay"
+                  ? "The timer's slot"
+                  : `The slot ${matchName} picks`
               : slot === INFINITE
-                ? `${name} Slot for an Infinite Timer`
-                : `${name} Slot ${slot}`
+                ? "The infinite timer's slot"
+                : `Slot ${slot}`
     const slotOption = (slot) => (
         <Box
             sx={{
@@ -158,11 +150,14 @@ export function configPicker({
                 alignItems: "center",
                 gap: 1.5,
                 width: "100%",
+                minWidth: 0,
             }}>
-            <Typography variant="body2" sx={{ flex: 1 }}>
+            <Box component="span" sx={{ flex: 1 }}>
                 {slotName(slot)}
-            </Typography>
-            {slot !== "match" && <SlotDefault widget={widget} slot={slot} />}
+            </Box>
+            {slot !== "match" && widget?.timer && (
+                <ValuePreview widget={widget} value={widget.defaults?.[slot]} />
+            )}
         </Box>
     )
     const timers =
@@ -173,112 +168,145 @@ export function configPicker({
             ? [timer, ...TIMER_VALUES]
             : TIMER_VALUES
 
+    // What the block reads, in short: "Bomb Options: Speed", and its slot
+    const named = Boolean(widget || (block.group && block.widget))
+    const name = widget
+        ? `${group.name || group.id}: ${widget.label || widget.id}`
+        : named
+          ? `${block.group}: ${block.widget}`
+          : ""
+    const slot = !timer
+        ? ""
+        : timer === "match"
+          ? block.matchVariable === "$timer_delay"
+              ? "Timer's slot"
+              : `${matchName}'s slot`
+          : timer === INFINITE
+            ? "Infinite timer's slot"
+            : `Slot ${timer}`
+
     return {
         group,
         widget,
         timer,
         fixups,
+        groups,
         pickWidget,
-        groupOptions,
         external,
         widgetOptions,
         slotOption,
         timers,
+        matchName,
+        name,
+        slot,
     }
 }
 
 /** A config block's group and widget (see configPicker) */
 export function ConfigWidgetFields({ block, picker, onUpdateProperty }) {
-    const { group, external, groupOptions, widgetOptions, pickWidget } = picker
+    const { group, groups, external, widgetOptions, pickWidget } = picker
+    // Another package's group: its ID and its widget's are typed
+    const [other, setOther] = useState(external)
+    const typed = other || external
     return (
         <>
-            <Autocomplete
-                freeSolo
-                openOnFocus
-                options={groupOptions}
-                value={block.group || null}
-                inputValue={block.group || ""}
-                getOptionLabel={(option) =>
-                    typeof option === "string" ? option : option.id
-                }
-                isOptionEqualToValue={(option, picked) =>
-                    option.id ===
-                    (typeof picked === "string" ? picked : picked?.id)
-                }
-                // Typed: another package's group (its widget is typed too)
-                onInputChange={(event, next, reason) => {
-                    if (reason !== "reset") onUpdateProperty("group", next)
-                }}
-                onChange={(event, picked) => {
-                    if (picked && typeof picked === "object") {
-                        pickWidget(picked.id, "")
+            <SelectField
+                label="Group"
+                value={typed ? "__other" : group ? group.id : ""}
+                placeholder="Pick a group"
+                options={[
+                    ...groups.map((g) => [g.id, g.name || g.id]),
+                    ["__other", "Another package's group"],
+                ]}
+                onChange={(picked) => {
+                    if (picked === "__other") {
+                        setOther(true)
+                        if (group) pickWidget("", "")
+                        return
                     }
+                    setOther(false)
+                    pickWidget(picked, "")
                 }}
-                renderOption={({ key, ...props }, option) => (
-                    <Box component="li" key={key} {...props}>
-                        <Box sx={{ minWidth: 0 }}>
-                            <Typography variant="body2" noWrap>
-                                {option.label}
-                            </Typography>
-                            <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                noWrap
-                                component="div">
-                                {option.id}
-                            </Typography>
-                        </Box>
-                    </Box>
-                )}
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        size="small"
-                        label="Config Group"
-                        placeholder="One of Package Config's, or another package's ID"
-                        helperText={
-                            group
-                                ? group.name
-                                : external
-                                  ? "Not in this package: players need the package that has it"
-                                  : groupOptions.length === 0
-                                    ? "Add one in Edit > Package Config, or type another package's"
-                                    : undefined
-                        }
-                    />
-                )}
+                width="100%"
             />
-
-            {external ? (
+            {groups.length === 0 && !typed && (
+                <Typography sx={{ fontSize: 12, color: FAINT, mt: -1 }}>
+                    This package has no config groups: add one in Edit &gt;
+                    Package Config
+                </Typography>
+            )}
+            {typed ? (
+                <>
+                    <TextInput
+                        label="Group ID"
+                        placeholder="Like BEE2's own, VALVE_TEST_ELEM"
+                        value={block.group}
+                        onChange={(value) => onUpdateProperty("group", value)}
+                        width="100%"
+                    />
+                    <TextInput
+                        label="Widget ID"
+                        placeholder="Its ID in the group"
+                        value={block.widget}
+                        onChange={(value) => onUpdateProperty("widget", value)}
+                        width="100%"
+                    />
+                </>
+            ) : (
                 <TextField
-                    fullWidth
+                    select
                     size="small"
                     label="Widget"
-                    placeholder="Its ID in the group"
                     value={block.widget || ""}
-                    onChange={(e) => onUpdateProperty("widget", e.target.value)}
-                />
-            ) : (
-                <FormControl fullWidth size="small" disabled={!block.group}>
-                    <InputLabel>Widget</InputLabel>
-                    <Select
-                        value={block.widget || ""}
-                        label="Widget"
-                        onChange={(e) =>
-                            pickWidget(block.group, e.target.value)
-                        }>
-                        {widgetOptions.length === 0 && (
-                            <MenuItem disabled value="__none">
-                                The group has no widgets
-                            </MenuItem>
-                        )}
-                        {widgetOptions.map((option) => (
-                            <MenuItem key={option.id} value={option.id}>
-                                {option.label}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                    disabled={!block.group}
+                    onChange={(e) => pickWidget(block.group, e.target.value)}
+                    slotProps={{
+                        inputLabel: { shrink: true },
+                        select: {
+                            displayEmpty: true,
+                            renderValue: (picked) => {
+                                const option = widgetOptions.find(
+                                    (each) => each.id === picked,
+                                )
+                                if (!picked) {
+                                    return (
+                                        <Box
+                                            component="span"
+                                            sx={{ color: FAINT }}>
+                                            Pick a widget
+                                        </Box>
+                                    )
+                                }
+                                return option ? (
+                                    <>
+                                        {option.label}
+                                        <Box
+                                            component="span"
+                                            sx={{ color: FAINT }}>
+                                            {` · ${option.type}`}
+                                        </Box>
+                                    </>
+                                ) : (
+                                    picked
+                                )
+                            },
+                        },
+                    }}
+                    sx={{ ...FIELD, width: "100%" }}>
+                    {widgetOptions.length === 0 && (
+                        <MenuItem disabled value="__none">
+                            The group has no widgets
+                        </MenuItem>
+                    )}
+                    {widgetOptions.map((option) => (
+                        <MenuItem key={option.id} value={option.id}>
+                            {option.label}
+                            <Box component="span" sx={{ color: FAINT, ml: 1 }}>
+                                {option.type}
+                            </Box>
+                        </MenuItem>
+                    ))}
+                </TextField>
             )}
         </>
     )
@@ -290,93 +318,190 @@ export function ConfigSlotFields({ block, picker, onUpdateProperty }) {
     return (
         <>
             {(widget?.timer || timer || external) && (
-                <FormControl fullWidth size="small">
-                    <InputLabel shrink>Slot</InputLabel>
-                    <Select
-                        value={timer}
-                        label="Slot"
-                        notched
-                        displayEmpty
-                        renderValue={slotOption}
-                        onChange={(e) =>
-                            onUpdateProperty("timer", e.target.value)
-                        }>
-                        {/* Another package's widget may have one value */}
-                        {(external || (!widget?.timer && !timer)) && (
-                            <MenuItem value="">{slotOption("")}</MenuItem>
-                        )}
-                        <MenuItem value="match">{slotOption("match")}</MenuItem>
-                        {/* Only a block that has it: BEE2 4.46.1 stops
-                            compiling on it (see validateGetConfigBlock) */}
-                        {timer === INFINITE && (
-                            <MenuItem value={INFINITE}>
-                                {slotOption(INFINITE)}
-                            </MenuItem>
-                        )}
-                        {timers.map((value) => (
-                            <MenuItem key={value} value={value}>
-                                {slotOption(value)}
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                <TextField
+                    select
+                    size="small"
+                    label="Slot"
+                    value={timer}
+                    onChange={(e) => onUpdateProperty("timer", e.target.value)}
+                    slotProps={{
+                        inputLabel: { shrink: true },
+                        select: { displayEmpty: true, renderValue: slotOption },
+                    }}
+                    sx={{ ...FIELD, width: "100%" }}>
+                    {/* Another package's widget may have one value */}
+                    {(external || (!widget?.timer && !timer)) && (
+                        <MenuItem value="">{slotOption("")}</MenuItem>
+                    )}
+                    <MenuItem value="match">{slotOption("match")}</MenuItem>
+                    {/* Only a block that has it: BEE2 4.46.1 stops
+                        compiling on it (see validateGetConfigBlock) */}
+                    {timer === INFINITE && (
+                        <MenuItem value={INFINITE}>
+                            {slotOption(INFINITE)}
+                        </MenuItem>
+                    )}
+                    {timers.map((value) => (
+                        <MenuItem key={value} value={value}>
+                            {slotOption(value)}
+                        </MenuItem>
+                    ))}
+                </TextField>
             )}
 
             {timer === "match" && (
-                <FormControl fullWidth size="small">
-                    <InputLabel>Fixup</InputLabel>
-                    <Select
-                        value={block.matchVariable || ""}
-                        label="Fixup"
-                        onChange={(e) =>
-                            onUpdateProperty("matchVariable", e.target.value)
-                        }>
-                        {fixups.length === 0 && (
-                            <MenuItem disabled value="__none">
-                                Add a variable in the Variables tab first
-                            </MenuItem>
-                        )}
-                        {fixups.map((variable) => (
-                            <MenuItem
-                                key={variable.fixupName}
-                                value={variable.fixupName}>
-                                <Box
-                                    sx={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        gap: 1,
-                                        py: 0.5,
-                                    }}>
-                                    <Code fontSize="small" />
-                                    <Typography variant="body2">
-                                        {variable.displayName}
-                                    </Typography>
-                                </Box>
-                            </MenuItem>
-                        ))}
-                    </Select>
-                </FormControl>
+                <SelectField
+                    label="Picked by"
+                    value={block.matchVariable || ""}
+                    options={
+                        fixups.length
+                            ? fixups.map((v) => [v.fixupName, v.displayName])
+                            : []
+                    }
+                    placeholder={
+                        fixups.length
+                            ? "Pick a fixup"
+                            : "Add a variable in the Variables tab first"
+                    }
+                    onChange={(value) =>
+                        onUpdateProperty("matchVariable", value)
+                    }
+                    width="100%"
+                />
             )}
 
             {/* Only for a block whose infinite timer gets the infinite slot,
                 to set it to slot 3 (BEE2 4.46.1 stops compiling on it) */}
             {timer === "match" && block.infinite === INFINITE && (
-                <FormControl fullWidth size="small">
-                    <InputLabel>An Infinite Timer Gets</InputLabel>
-                    <Select
-                        value={block.infinite === INFINITE ? INFINITE : "3"}
-                        label="An Infinite Timer Gets"
-                        renderValue={slotOption}
-                        onChange={(e) =>
-                            onUpdateProperty("infinite", e.target.value)
-                        }>
-                        <MenuItem value={INFINITE}>
-                            {slotOption(INFINITE)}
-                        </MenuItem>
-                        <MenuItem value="3">{slotOption("3")}</MenuItem>
-                    </Select>
-                </FormControl>
+                <TextField
+                    select
+                    size="small"
+                    label="An Infinite Timer Gets"
+                    value={INFINITE}
+                    onChange={(e) =>
+                        onUpdateProperty("infinite", e.target.value)
+                    }
+                    slotProps={{ select: { renderValue: slotOption } }}
+                    sx={{ ...FIELD, width: "100%" }}>
+                    <MenuItem value={INFINITE}>{slotOption(INFINITE)}</MenuItem>
+                    <MenuItem value="3">{slotOption("3")}</MenuItem>
+                </TextField>
             )}
+        </>
+    )
+}
+
+/**
+ * Which config value a block reads (a widget of a config group, and its
+ * slot), as a field: it opens a popover with the group, widget and slot.
+ * caption: what's under them there.
+ */
+export function ConfigValueField({
+    label = "Config value",
+    block,
+    picker,
+    onUpdateProperty,
+    width = 216,
+    error = false,
+    caption,
+}) {
+    const [open, setOpen] = useState(false)
+    const fieldRef = useRef(null)
+    const { name, slot } = picker
+    return (
+        <>
+            <TextField
+                ref={fieldRef}
+                select
+                size="small"
+                label={label}
+                value="picked"
+                error={error}
+                focused={open || undefined}
+                slotProps={{
+                    inputLabel: { shrink: true },
+                    select: {
+                        open: false,
+                        onOpen: () => setOpen(true),
+                        IconComponent: open ? ExpandLess : ExpandMore,
+                        renderValue: () => (
+                            <Box
+                                sx={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 1,
+                                    minWidth: 0,
+                                }}>
+                                <Tune sx={{ fontSize: 18, color: DIM }} />
+                                <Box
+                                    component="span"
+                                    sx={{
+                                        minWidth: 0,
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                    }}>
+                                    {name || (
+                                        <Box
+                                            component="span"
+                                            sx={{ color: FAINT }}>
+                                            Pick a config value
+                                        </Box>
+                                    )}
+                                    {slot && (
+                                        <Box
+                                            component="span"
+                                            sx={{ color: FAINT }}>
+                                            {` · ${slot}`}
+                                        </Box>
+                                    )}
+                                </Box>
+                            </Box>
+                        ),
+                    },
+                }}
+                sx={{
+                    ...FIELD,
+                    width,
+                    "&& .MuiSelect-select.MuiInputBase-input": {
+                        pl: 1,
+                        pr: "28px",
+                    },
+                    "& .MuiSelect-icon": { color: DIM, fontSize: 20, right: 4 },
+                }}>
+                <MenuItem value="picked" sx={{ display: "none" }} />
+            </TextField>
+            <Popover
+                open={open}
+                anchorEl={fieldRef.current}
+                onClose={() => setOpen(false)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+                slotProps={{
+                    paper: {
+                        sx: {
+                            mt: 0.5,
+                            borderRadius: "8px",
+                            boxShadow: "0 8px 24px rgba(0, 0, 0, 0.55)",
+                        },
+                    },
+                }}>
+                <Stack spacing={2} sx={{ p: 2, width: 320 }}>
+                    <ConfigWidgetFields
+                        block={block}
+                        picker={picker}
+                        onUpdateProperty={onUpdateProperty}
+                    />
+                    <ConfigSlotFields
+                        block={block}
+                        picker={picker}
+                        onUpdateProperty={onUpdateProperty}
+                    />
+                    {caption && (
+                        <Typography sx={{ fontSize: 12, color: DIM }}>
+                            {caption}
+                        </Typography>
+                    )}
+                </Stack>
+            </Popover>
         </>
     )
 }

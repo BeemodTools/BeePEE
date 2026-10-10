@@ -3,156 +3,348 @@ import {
     Autocomplete,
     Box,
     Button,
-    ButtonBase,
+    Divider,
     IconButton,
-    InputAdornment,
     ListItemText,
+    ListSubheader,
     Menu,
     MenuItem,
-    Popover,
-    Stack,
     TextField,
     Tooltip,
     Typography,
 } from "@mui/material"
-import { Add, Close } from "@mui/icons-material"
-import ConfigValueField from "../../ConfigValueField"
+import { ArrowDropDown, Close } from "@mui/icons-material"
+import { useDraggable, useDroppable } from "@dnd-kit/core"
 import { INFINITE, bee2Value, defaultOf } from "../../../utils/configWidgets"
+import { AddButton, BlockCard, InsertionLine, TypeTile, wellLook } from "./card"
+import { ConfigValueField, configPicker } from "./configFields"
+import { testId, testWellId, useDragState } from "./dragging"
 import {
-    ConfigSlotFields,
-    ConfigWidgetFields,
-    configPicker,
-} from "./configFields"
-import { SPACE_TYPES, TEST_TYPES, newTest } from "./tests"
+    ConfigValueInput,
+    FIELD,
+    SelectField,
+    TextInput,
+    VariableValueField,
+    Word,
+} from "./fields"
+import {
+    BORDER,
+    DIM,
+    ERROR,
+    FAINT,
+    GOLD,
+    PAGE,
+    SLOT_BORDER,
+    SLOT_DASHES,
+    TEST_BLUE,
+} from "./look"
+import {
+    SPACE_TYPES,
+    TEST_TYPES,
+    insertTestAt,
+    newTest,
+    removeTestAt,
+    setTestAt,
+    testType,
+    withCopyAt,
+} from "./tests"
+import { ownTestErrors } from "./validation"
 
-/** BeePEE's: its cards' color and border, and logic blocks' orange */
-const CARD = "#2a2d30"
-const BORDER = "#555"
-const LOGIC = "#FF9800"
+/** The comparisons of a fixup's value: [operator, as it shows] */
+const EQUALITY = [
+    ["==", "="],
+    ["!=", "!="],
+]
+const COMPARISONS = [
+    ...EQUALITY,
+    [">", ">"],
+    ["<", "<"],
+    [">=", ">="],
+    ["<=", "<="],
+]
 
-/** One test: a card, its type's name first */
-const card = {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 1,
-    px: 1.5,
-    py: 1,
-    border: "1px solid",
-    borderColor: BORDER,
-    borderRadius: 1.5,
-    bgcolor: CARD,
-}
-
-/** And, Or and Not: the tests in them, with logic's orange bar */
-const group = {
-    display: "flex",
-    flexDirection: "column",
-    gap: 1,
-    p: 1.25,
-    pl: 1.5,
-    border: "1px solid",
-    borderColor: "rgba(255, 152, 0, 0.3)",
-    borderLeft: `3px solid ${LOGIC}`,
-    borderRadius: 1.5,
-    bgcolor: "rgba(255, 152, 0, 0.04)",
-}
-
-/** A test's type, at the start of its card */
-const LABEL = {
-    minWidth: 92,
-    fontSize: "0.7rem",
-    fontWeight: 700,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: "text.secondary",
-}
-
-/** And, Or and Not, in logic's orange */
-const LOGIC_WORD = {
-    fontSize: "0.75rem",
-    fontWeight: 700,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: LOGIC,
-}
-
-/** The names of tests' types, on their cards */
-const CARD_NAMES = {
-    fixup: "Fixup",
-    config: "Config",
-    mode: "Game Mode",
-    item: "Item in Map",
-    random: "Random",
-    space: "Surroundings",
-}
-
-/** A small select, for a test's fields: options as [value, name] */
-function FieldSelect({ label, value, options, onChange, width = 120 }) {
+/**
+ * The Add a Test menu: a type's tile, name and what it tests (simple tests,
+ * then groups)
+ */
+function TestMenu({ anchor, onClose, onPick }) {
+    const item = (each) => (
+        <MenuItem
+            key={each.type}
+            onClick={() => {
+                onClose()
+                onPick(each.type)
+            }}
+            sx={{ gap: 1.5, py: 1, px: 2 }}>
+            <TypeTile kind="test" icon={each.icon} />
+            <ListItemText
+                primary={each.name}
+                secondary={each.what}
+                sx={{ my: 0 }}
+                slotProps={{
+                    primary: { fontSize: 14 },
+                    secondary: { fontSize: 12, color: DIM },
+                }}
+            />
+        </MenuItem>
+    )
     return (
-        <TextField
-            select
-            size="small"
-            label={label}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            sx={{ width }}>
-            {options.map(([option, name]) => (
-                <MenuItem key={option} value={option}>
-                    {name}
-                </MenuItem>
-            ))}
-        </TextField>
+        <Menu
+            anchorEl={anchor}
+            open={Boolean(anchor)}
+            onClose={onClose}
+            slotProps={{
+                paper: {
+                    sx: {
+                        width: 336,
+                        borderRadius: "8px",
+                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.55)",
+                    },
+                },
+            }}>
+            {TEST_TYPES.filter((each) => !each.group).map(item)}
+            <Divider sx={{ borderColor: BORDER }} />
+            <ListSubheader
+                sx={{
+                    bgcolor: "transparent",
+                    lineHeight: "24px",
+                    px: 2,
+                    pt: 0.5,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    letterSpacing: "0.5px",
+                    textTransform: "uppercase",
+                    color: FAINT,
+                }}>
+                Groups
+            </ListSubheader>
+            {TEST_TYPES.filter((each) => each.group).map(item)}
+        </Menu>
     )
 }
 
-/** A small text or number field, for a test's fields */
-function SmallField({
-    label,
-    value,
-    onChange,
-    type = "text",
-    width = 110,
-    end,
-    inputProps,
-}) {
+/**
+ * Where a test goes: an empty slot (blue dashes) with Add a Test, which a
+ * dragged test drops in too. problem: why it's red (an If's or Not's that
+ * needs a test).
+ */
+function EmptySlot({ slot, path, problem, hint, onRemove, onPick, group }) {
+    const id = testWellId(slot.ifId, path)
+    const { target } = useDragState()
+    const { setNodeRef } = useDroppable({
+        id,
+        data: { kind: "tests", ifId: slot.ifId, path, single: !group },
+    })
+    const over = target?.id === id
+    const [menu, setMenu] = useState(null)
     return (
-        <TextField
-            size="small"
-            type={type}
-            label={label}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            InputProps={
-                end
-                    ? {
-                          endAdornment: (
-                              <InputAdornment position="end">
-                                  {end}
-                              </InputAdornment>
-                          ),
-                      }
-                    : undefined
+        <Box
+            ref={setNodeRef}
+            data-well={id}
+            // A null in an And's or Or's tests is one of its places
+            data-drag-id={onRemove ? `empty:${id}` : undefined}
+            sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                p: 0.5,
+                bgcolor: over ? "#2a2715" : PAGE,
+                border: "1px dashed",
+                borderColor: problem ? "rgba(244, 67, 54, 0.7)" : SLOT_DASHES,
+                borderRadius: "6px",
+                ...(over && { border: `1px solid ${GOLD}` }),
+            }}>
+            <AddButton
+                onClick={(e) => setMenu(e.currentTarget)}
+                sx={{ alignSelf: "center" }}>
+                Add a Test
+            </AddButton>
+            <Typography
+                sx={{
+                    flex: 1,
+                    fontSize: 12,
+                    color: over ? GOLD : problem ? ERROR.text : FAINT,
+                }}>
+                {over ? "Drop to put the test here" : (problem ?? hint)}
+            </Typography>
+            {onRemove && (
+                <Tooltip title="Remove this slot">
+                    <IconButton
+                        size="small"
+                        onClick={onRemove}
+                        sx={{ color: FAINT, borderRadius: "6px" }}>
+                        <Close sx={{ fontSize: 18 }} />
+                    </IconButton>
+                </Tooltip>
+            )}
+            <TestMenu
+                anchor={menu}
+                onClose={() => setMenu(null)}
+                onPick={(type) =>
+                    onPick
+                        ? onPick(newTest(type))
+                        : slot.onChange(
+                              setTestAt(slot.root, path, newTest(type)),
+                          )
+                }
+            />
+        </Box>
+    )
+}
+
+/** And's and Or's name: switches between All of these and Any of these */
+function AllAnyButton({ type, onChange }) {
+    const [menu, setMenu] = useState(null)
+    const pick = (next) => {
+        setMenu(null)
+        if (next !== type) onChange(next)
+    }
+    return (
+        <>
+            <Button
+                onClick={(e) => setMenu(e.currentTarget)}
+                endIcon={<ArrowDropDown />}
+                sx={{
+                    flex: "none",
+                    mt: 0.5,
+                    height: 32,
+                    pl: 1,
+                    pr: 0.25,
+                    minWidth: 0,
+                    borderRadius: "6px",
+                    color: "text.primary",
+                    fontSize: 14,
+                    fontWeight: 600,
+                    "& .MuiButton-endIcon": { ml: 0, color: DIM },
+                    "&:hover": { bgcolor: "rgba(255, 255, 255, 0.06)" },
+                }}>
+                {type === "and" ? "All of these" : "Any of these"}
+            </Button>
+            <Menu
+                anchorEl={menu}
+                open={Boolean(menu)}
+                onClose={() => setMenu(null)}>
+                <MenuItem selected={type === "and"} onClick={() => pick("and")}>
+                    <ListItemText
+                        primary="All of these"
+                        secondary="And: true when all of its tests are"
+                    />
+                </MenuItem>
+                <MenuItem selected={type === "or"} onClick={() => pick("or")}>
+                    <ListItemText
+                        primary="Any of these"
+                        secondary="Or: true when any of its tests is"
+                    />
+                </MenuItem>
+            </Menu>
+        </>
+    )
+}
+
+/**
+ * An And's or Or's tests, with the word between them saying how they join,
+ * and Add Test: a well tests are dropped in. Empty, it's an empty slot.
+ */
+function GroupWell({ slot, path, test, problem }) {
+    if ((test.tests ?? []).length > 0) {
+        return <TestList slot={slot} path={path} test={test} />
+    }
+    return (
+        <EmptySlot
+            slot={slot}
+            path={path}
+            group
+            problem={problem}
+            hint="or drop a test here"
+            onPick={(next) =>
+                slot.onChange(insertTestAt(slot.root, path, 0, next))
             }
-            inputProps={inputProps}
-            sx={{ width }}
         />
     )
 }
 
-/** The button removing a test (or an And's or Or's slot) */
-function RemoveButton({ title = "Remove this test", onClick }) {
+/** An And's or Or's tests (see GroupWell) */
+function TestList({ slot, path, test }) {
+    const id = testWellId(slot.ifId, path)
+    const { target } = useDragState()
+    const tests = test.tests ?? []
+    const [menu, setMenu] = useState(null)
+    const add = (next) =>
+        slot.onChange(insertTestAt(slot.root, path, tests.length, next))
+    const { setNodeRef } = useDroppable({
+        id,
+        data: { kind: "tests", ifId: slot.ifId, path, single: false },
+    })
+    const here = target?.id === id
     return (
-        <Tooltip title={title}>
-            <IconButton size="small" onClick={onClick}>
-                <Close fontSize="small" />
-            </IconButton>
-        </Tooltip>
+        <Box
+            ref={setNodeRef}
+            data-well={id}
+            sx={{
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+                gap: 0.5,
+                p: 1,
+                bgcolor: PAGE,
+                borderRadius: "6px",
+                ...wellLook({ over: here }),
+            }}>
+            {tests.map((inner, i) => (
+                <Fragment key={i}>
+                    {i > 0 && (
+                        <Box
+                            sx={{
+                                pl: 1.5,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                letterSpacing: "0.5px",
+                                textTransform: "uppercase",
+                                lineHeight: "20px",
+                                color: TEST_BLUE,
+                            }}>
+                            {test.type}
+                        </Box>
+                    )}
+                    {inner ? (
+                        <TestCard
+                            slot={slot}
+                            path={[...path, i]}
+                            test={inner}
+                        />
+                    ) : (
+                        <EmptySlot
+                            slot={slot}
+                            path={[...path, i]}
+                            problem="Pick a test for this slot, or remove it"
+                            onRemove={() =>
+                                slot.onChange(
+                                    removeTestAt(slot.root, [...path, i]),
+                                )
+                            }
+                        />
+                    )}
+                </Fragment>
+            ))}
+            <AddButton
+                onClick={(e) => setMenu(e.currentTarget)}
+                sx={{ mt: 0.5 }}>
+                Add Test
+            </AddButton>
+            <TestMenu
+                anchor={menu}
+                onClose={() => setMenu(null)}
+                onPick={(type) => add(newTest(type))}
+            />
+            {here && target.line !== null && (
+                <InsertionLine top={target.line} />
+            )}
+        </Box>
     )
 }
 
 /** A test of a fixup's value: the fixup, how it compares, and to what */
-function FixupFields({ test, onChange, ctx }) {
+function FixupFields({ test, onChange, ctx, errors }) {
     const variables = ctx.availableVariables ?? []
     const data = variables.find((v) => v.fixupName === test.variable)
     const set = (key, value) => onChange({ ...test, [key]: value })
@@ -162,20 +354,6 @@ function FixupFields({ test, onChange, ctx }) {
     ])
     // One the item doesn't have anymore stays shown (and is an error)
     if (test.variable && !data) options.push([test.variable, test.variable])
-    const operators =
-        data?.type === "number"
-            ? [
-                  ["==", "="],
-                  ["!=", "!="],
-                  [">", ">"],
-                  ["<", "<"],
-                  [">=", ">="],
-                  ["<=", "<="],
-              ]
-            : [
-                  ["==", "="],
-                  ["!=", "!="],
-              ]
 
     // A fixup picked: its first value, and = unless it's a number
     const pick = (variable) => {
@@ -196,67 +374,39 @@ function FixupFields({ test, onChange, ctx }) {
         })
     }
 
-    let field
-    if (data?.type === "boolean") {
-        field = (
-            <FieldSelect
-                label="Value"
-                value={test.value === "0" ? "0" : "1"}
-                options={[
-                    ["1", "True"],
-                    ["0", "False"],
-                ]}
-                onChange={(value) => set("value", value)}
-                width={110}
-            />
-        )
-    } else if (data?.type === "enum" && data.enumValues) {
-        field = (
-            <FieldSelect
-                label="Value"
-                value={test.value ?? ""}
-                options={Object.entries(data.enumValues)}
-                onChange={(value) => set("value", value)}
-                width={160}
-            />
-        )
-    } else {
-        field = (
-            <SmallField
-                label="Value"
-                type={data?.type === "number" ? "number" : "text"}
-                value={test.value ?? ""}
-                onChange={(value) => set("value", value)}
-            />
-        )
-    }
     return (
         <>
-            <FieldSelect
+            <SelectField
                 label="Fixup"
                 value={test.variable ?? ""}
                 options={options}
                 onChange={pick}
-                width={170}
+                placeholder="Pick a fixup"
+                error={errors.has("variable")}
             />
-            <FieldSelect
+            <SelectField
                 label="Is"
                 value={test.operator || "=="}
-                options={operators}
+                options={data?.type === "number" ? COMPARISONS : EQUALITY}
                 onChange={(value) => set("operator", value)}
-                width={80}
+                width={72}
+                error={errors.has("operator")}
             />
-            {field}
+            <VariableValueField
+                variable={data}
+                value={test.value}
+                onChange={(value) => set("value", value)}
+                error={errors.has("value")}
+            />
         </>
     )
 }
 
 /**
- * A test of a config value: which one (a button opening its group, widget
+ * A test of a config value: which one (a field opening its group, widget
  * and slot), and what it's tested to be
  */
-function ConfigFields({ test, onChange, ctx }) {
-    const [anchor, setAnchor] = useState(null)
+function ConfigFields({ test, onChange, ctx, errors }) {
     const picker = configPicker({
         block: test,
         onUpdateBlock: onChange,
@@ -269,148 +419,69 @@ function ConfigFields({ test, onChange, ctx }) {
                 : (test.value ?? ""),
         }),
     })
-    const { group, widget, timer, external } = picker
+    const { widget, timer, external, matchName } = picker
     const set = (key, value) => onChange({ ...test, [key]: value })
     const value = String(test.value ?? "")
-    const named = Boolean(widget || (test.group && test.widget))
-    const name = widget
-        ? `${group.name || group.id}: ${widget.label || widget.id}`
-        : named
-          ? `${test.group}: ${test.widget}`
-          : "Pick a Config Value"
-    const slot = !timer
-        ? ""
-        : timer === "match"
-          ? "the timer's slot"
-          : timer === INFINITE
-            ? "an infinite timer's slot"
-            : `slot ${timer}`
-    const tested =
+    const caption = [
         timer === "match"
-            ? `Players set each slot in BEE2's ItemVar menu: this tests the one whose number is the fixup's value, like the item's timer. ${
+            ? `Matches ${matchName}. ${
                   test.infinite === INFINITE && (widget?.inf || external)
-                      ? "Under 3 or over 30 (an infinite timer) tests the slot for an infinite timer"
-                      : "Under 3 (an infinite timer) tests slot 3"
-              }.`
+                      ? "Under 3 or over 30 (an infinite timer) uses the infinite timer's slot."
+                      : "Under 3 uses slot 3."
+              }`
             : timer === INFINITE
-              ? "Players set each slot in BEE2's ItemVar menu: this tests the one for an infinite timer."
-              : timer
-                ? `Players set each slot in BEE2's ItemVar menu: this tests slot ${timer}.`
-                : "Tests the value players set in BEE2's ItemVar menu."
+              ? "The slot for an infinite timer."
+              : "",
+        external
+            ? "Players without the package that has the group have no value for it: = is false, != is true."
+            : "",
+    ]
+        .filter(Boolean)
+        .join(" ")
 
     return (
         <>
-            <Button
-                size="small"
-                variant="outlined"
-                color={named ? "inherit" : "primary"}
-                onClick={(e) => setAnchor(e.currentTarget)}
-                sx={{
-                    textTransform: "none",
-                    borderColor: named ? BORDER : undefined,
-                    height: 40,
-                }}>
-                {name}
-                {slot && (
-                    <Typography
-                        component="span"
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ ml: 0.75 }}>
-                        {slot}
-                    </Typography>
+            <ConfigValueField
+                block={test}
+                picker={picker}
+                onUpdateProperty={set}
+                error={["group", "widget", "timer", "matchVariable"].some(
+                    (field) => errors.has(field),
                 )}
-            </Button>
-            <Popover
-                open={Boolean(anchor)}
-                anchorEl={anchor}
-                onClose={() => setAnchor(null)}
-                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}>
-                <Stack spacing={2} sx={{ p: 2, width: 420 }}>
-                    <ConfigWidgetFields
-                        block={test}
-                        picker={picker}
-                        onUpdateProperty={set}
-                    />
-                    <ConfigSlotFields
-                        block={test}
-                        picker={picker}
-                        onUpdateProperty={set}
-                    />
-                    <Typography variant="caption" color="text.secondary">
-                        {tested}
-                        {external
-                            ? " Players without the package that has the group have no value for it: = is false, != is true."
-                            : ""}
-                    </Typography>
-                </Stack>
-            </Popover>
-            <FieldSelect
+                caption={caption}
+            />
+            <SelectField
                 label="Is"
                 value={test.operator === "!=" ? "!=" : "=="}
-                options={[
-                    ["==", "="],
-                    ["!=", "!="],
-                ]}
+                options={EQUALITY}
                 onChange={(next) => set("operator", next)}
-                width={80}
+                width={72}
             />
-            {(widget?.type ?? "string") === "checkbox" ? (
-                <FieldSelect
-                    label="Value"
-                    value={value === "0" || value === "1" ? value : ""}
-                    options={[
-                        ["1", "On"],
-                        ["0", "Off"],
-                    ]}
-                    onChange={(next) => set("value", next)}
-                    width={100}
-                />
-            ) : (
-                <ConfigValueField
-                    widget={widget ?? { type: "string" }}
-                    label="Value"
-                    value={value}
-                    onChange={(next) => set("value", next)}
-                    // As BEE2 writes it (it compares the text)
-                    onBlur={() => {
-                        const written = widget
-                            ? bee2Value(widget, value)
-                            : value
-                        if (written !== value) set("value", written)
-                    }}
-                />
-            )}
+            <ConfigValueInput
+                widget={widget ?? { type: "string" }}
+                value={value}
+                onChange={(next) => set("value", next)}
+                error={errors.has("value")}
+                // As BEE2 writes it (it compares the text)
+                onBlur={() => {
+                    const written = widget ? bee2Value(widget, value) : value
+                    if (written !== value) set("value", written)
+                }}
+            />
         </>
     )
 }
 
-/** A test of the map's game mode (BEE2's ifMode) */
-function ModeField({ test, onChange }) {
-    return (
-        <FieldSelect
-            label="Game is"
-            value={test.mode === "sp" ? "sp" : "coop"}
-            options={[
-                ["coop", "Co-op"],
-                ["sp", "Single player"],
-            ]}
-            onChange={(mode) => onChange({ ...test, mode })}
-            width={150}
-        />
-    )
-}
-
 /** A test of whether the map has another item: the item's ID */
-function ItemField({ test, onChange, ctx }) {
+function ItemField({ test, onChange, ctx, errors }) {
     const items = ctx.formData?.packageItems ?? []
     return (
         <Autocomplete
             freeSolo
             openOnFocus
-            size="small"
+            disableClearable
             options={items}
-            value={test.item || null}
+            value={test.item || ""}
             inputValue={test.item || ""}
             getOptionLabel={(option) =>
                 typeof option === "string" ? option : option.id
@@ -443,28 +514,24 @@ function ItemField({ test, onChange, ctx }) {
                     </Box>
                 </Box>
             )}
+            slotProps={{
+                popper: { placement: "bottom-start", sx: { minWidth: 280 } },
+            }}
+            sx={{ flex: "none", width: 200, maxWidth: "100%" }}
             renderInput={(params) => (
                 <TextField
                     {...params}
+                    size="small"
                     label="The map has"
                     placeholder="ITEM_BUTTON_PEDESTAL"
+                    error={errors.has("item")}
+                    InputLabelProps={{
+                        ...params.InputLabelProps,
+                        shrink: true,
+                    }}
+                    sx={FIELD}
                 />
             )}
-            sx={{ width: 280 }}
-        />
-    )
-}
-
-/** A test with a chance of being true (BEE2's random) */
-function RandomField({ test, onChange }) {
-    return (
-        <SmallField
-            label="Chance"
-            type="number"
-            value={test.chance ?? ""}
-            onChange={(chance) => onChange({ ...test, chance })}
-            end="%"
-            inputProps={{ min: 0, max: 100 }}
         />
     )
 }
@@ -473,7 +540,7 @@ function RandomField({ test, onChange }) {
  * A test of what's in a voxel near the item (BEE2's BlockType): in voxels,
  * along the item's own axes
  */
-function SpaceFields({ test, onChange }) {
+function SpaceFields({ test, onChange, errors }) {
     const offset = [0, 1, 2].map((i) =>
         Array.isArray(test.offset)
             ? String(test.offset[i] ?? "0")
@@ -483,23 +550,15 @@ function SpaceFields({ test, onChange }) {
     )
     return (
         <>
-            <FieldSelect
+            <SelectField
                 label="There's"
                 value={test.block ?? "GOO"}
                 options={SPACE_TYPES}
                 onChange={(block) => onChange({ ...test, block })}
-                width={160}
             />
-            <Tooltip title="In voxels, along the item's own axes (as in its instance in Hammer): 0 0 0 is the voxel it's placed on, 0 0 1 the one it's in">
-                <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ cursor: "help", textDecoration: "underline dotted" }}>
-                    at
-                </Typography>
-            </Tooltip>
+            <Word>at</Word>
             {["x", "y", "z"].map((axis, i) => (
-                <SmallField
+                <TextInput
                     key={axis}
                     label={axis}
                     type="number"
@@ -512,211 +571,226 @@ function SpaceFields({ test, onChange }) {
                             ),
                         })
                     }
-                    width={70}
+                    width={56}
+                    error={errors.has("offset")}
                     inputProps={{ step: 1 }}
                 />
             ))}
+            <Word small>voxels from the item</Word>
         </>
     )
 }
 
 /** A test's fields, by its type */
-function TestFields({ test, onChange, ctx }) {
+function TestFields({ test, onChange, ctx, errors }) {
     switch (test.type) {
         case "fixup":
-            return <FixupFields test={test} onChange={onChange} ctx={ctx} />
-        case "config":
-            return <ConfigFields test={test} onChange={onChange} ctx={ctx} />
-        case "mode":
-            return <ModeField test={test} onChange={onChange} />
-        case "item":
-            return <ItemField test={test} onChange={onChange} ctx={ctx} />
-        case "random":
-            return <RandomField test={test} onChange={onChange} />
-        case "space":
-            return <SpaceFields test={test} onChange={onChange} />
-        default:
             return (
-                <Typography variant="body2" color="text.secondary">
-                    A test BeePEE doesn't know ({String(test.type)})
-                </Typography>
+                <FixupFields
+                    test={test}
+                    onChange={onChange}
+                    ctx={ctx}
+                    errors={errors}
+                />
             )
+        case "config":
+            return (
+                <ConfigFields
+                    test={test}
+                    onChange={onChange}
+                    ctx={ctx}
+                    errors={errors}
+                />
+            )
+        case "mode":
+            return (
+                <SelectField
+                    label="The game is"
+                    value={test.mode === "sp" ? "sp" : "coop"}
+                    options={[
+                        ["coop", "Co-op"],
+                        ["sp", "Single player"],
+                    ]}
+                    onChange={(mode) => onChange({ ...test, mode })}
+                />
+            )
+        case "item":
+            return (
+                <ItemField
+                    test={test}
+                    onChange={onChange}
+                    ctx={ctx}
+                    errors={errors}
+                />
+            )
+        case "random":
+            return (
+                <TextInput
+                    label="Chance"
+                    type="number"
+                    value={test.chance}
+                    onChange={(chance) => onChange({ ...test, chance })}
+                    end="%"
+                    error={errors.has("chance")}
+                    inputProps={{ min: 0, max: 100 }}
+                />
+            )
+        case "space":
+            return (
+                <SpaceFields test={test} onChange={onChange} errors={errors} />
+            )
+        default:
+            return <Word>A test BeePEE doesn't know ({String(test.type)})</Word>
     }
 }
 
-/** And or Or: its tests, one under the other */
-function TestGroup({ test, onChange, onRemove, ctx }) {
-    const tests = test.tests ?? []
-    const other = test.type === "and" ? "or" : "and"
-    return (
-        <Box sx={group}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Tooltip title={`Switch to ${other}`}>
-                    <Button
-                        size="small"
-                        variant="outlined"
-                        onClick={() => onChange({ ...test, type: other })}
-                        sx={{
-                            ...LOGIC_WORD,
-                            minWidth: 0,
-                            px: 1,
-                            py: 0,
-                            borderColor: "rgba(255, 152, 0, 0.5)",
-                            "&:hover": {
-                                borderColor: LOGIC,
-                                bgcolor: "rgba(255, 152, 0, 0.08)",
-                            },
-                        }}>
-                        {test.type}
-                    </Button>
-                </Tooltip>
-                <Typography variant="body2" color="text.secondary">
-                    {test.type === "and"
-                        ? "All of these are true"
-                        : "Any of these is true"}
-                </Typography>
-                <Box sx={{ flex: 1 }} />
-                <RemoveButton onClick={onRemove} />
-            </Box>
-            {tests.map((inner, i) => (
-                <Fragment key={i}>
-                    {i > 0 && (
-                        <Typography sx={{ ...LOGIC_WORD, pl: 0.5 }}>
-                            {test.type}
-                        </Typography>
-                    )}
-                    <TestSlot
-                        test={inner}
-                        ctx={ctx}
-                        onChange={(next) =>
-                            onChange({
-                                ...test,
-                                tests: tests.map((each, j) =>
-                                    j === i ? next : each,
-                                ),
-                            })
-                        }
-                        // Over two, its slot goes with it
-                        onRemove={
-                            tests.length > 2
-                                ? () =>
-                                      onChange({
-                                          ...test,
-                                          tests: tests.filter(
-                                              (each, j) => j !== i,
-                                          ),
-                                      })
-                                : undefined
-                        }
-                    />
-                </Fragment>
-            ))}
-            <Button
-                size="small"
-                startIcon={<Add />}
-                onClick={() => onChange({ ...test, tests: [...tests, null] })}
-                sx={{ alignSelf: "flex-start" }}>
-                Add Test
-            </Button>
-        </Box>
-    )
-}
-
 /**
- * A slot for a test: its test, or a button picking one. onRemove: what
- * removing it does (empties the slot, unless it's given). ctx:
- * { availableVariables, formData } for the tests' fields.
+ * A test's card, by its type: And and Or have their tests in a well, Not its
+ * one, and the rest their fields beside their name. slot: the If's slot
+ * ({ ifId, root, onChange, ctx }), path: where the test is in it.
  */
-function TestSlot({ test, onChange, onRemove, ctx }) {
-    const [menu, setMenu] = useState(null)
-    const remove = onRemove ?? (() => onChange(null))
-
-    if (!test) {
-        return (
-            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                <ButtonBase
-                    onClick={(e) => setMenu(e.currentTarget)}
-                    sx={{
-                        flex: 1,
-                        justifyContent: "flex-start",
-                        gap: 1,
-                        px: 1.5,
-                        py: 1.25,
-                        border: "1px dashed",
-                        borderColor: BORDER,
-                        borderRadius: 1.5,
-                        color: "primary.main",
-                        fontSize: "0.875rem",
-                        fontWeight: 500,
-                        "&:hover": {
-                            borderColor: "primary.main",
-                            bgcolor: "rgba(210, 176, 25, 0.08)",
-                        },
-                    }}>
-                    <Add fontSize="small" />
-                    Add a Test
-                </ButtonBase>
-                {onRemove && (
-                    <RemoveButton title="Remove this slot" onClick={onRemove} />
-                )}
-                <Menu
-                    anchorEl={menu}
-                    open={Boolean(menu)}
-                    onClose={() => setMenu(null)}>
-                    {TEST_TYPES.map(([type, name, what]) => (
-                        <MenuItem
-                            key={type}
-                            onClick={() => {
-                                setMenu(null)
-                                onChange(newTest(type))
-                            }}>
-                            <ListItemText primary={name} secondary={what} />
-                        </MenuItem>
-                    ))}
-                </Menu>
-            </Box>
-        )
+export function TestCardView({
+    slot,
+    path,
+    test,
+    cardRef,
+    handle,
+    placeholder,
+    lifted,
+    cardProps,
+}) {
+    const { ctx } = slot
+    const type = testType(test.type)
+    const issues = ownTestErrors(test, ctx.availableVariables, ctx.formData)
+    const errors = new Set(
+        issues.filter((issue) => issue.type === "error").map((i) => i.field),
+    )
+    const change = (next) => slot.onChange(setTestAt(slot.root, path, next))
+    const card = {
+        kind: "test",
+        icon: type?.icon,
+        issues,
+        help: type?.help ?? `A test BeePEE doesn't know (${test.type})`,
+        nameWidth: 112,
+        onDuplicate: () => slot.onChange(withCopyAt(slot.root, path)),
+        onDelete: () => slot.onChange(removeTestAt(slot.root, path)),
+        cardRef,
+        handle,
+        placeholder,
+        lifted,
+        cardProps,
     }
 
     if (test.type === "and" || test.type === "or") {
         return (
-            <TestGroup
-                test={test}
-                onChange={onChange}
-                onRemove={remove}
-                ctx={ctx}
+            <BlockCard
+                {...card}
+                name={
+                    <AllAnyButton
+                        type={test.type}
+                        onChange={(next) => change({ ...test, type: next })}
+                    />
+                }
+                words={test.type === "and" ? "are true" : "is true"}>
+                <GroupWell
+                    slot={slot}
+                    path={path}
+                    test={test}
+                    problem={issues[0]?.message}
+                />
+            </BlockCard>
+        )
+    }
+    if (test.type === "not") {
+        const inner = [...path, "test"]
+        return (
+            <BlockCard {...card} name="Not" words="this is true">
+                {test.test ? (
+                    <Box
+                        sx={{
+                            display: "flex",
+                            flexDirection: "column",
+                            p: 1,
+                            bgcolor: PAGE,
+                            borderRadius: "6px",
+                        }}>
+                        <TestCard slot={slot} path={inner} test={test.test} />
+                    </Box>
+                ) : (
+                    <EmptySlot
+                        slot={slot}
+                        path={inner}
+                        problem={issues[0]?.message}
+                        hint="or drop a test here"
+                    />
+                )}
+            </BlockCard>
+        )
+    }
+    return (
+        <BlockCard
+            {...card}
+            name={type?.name ?? String(test.type)}
+            fields={
+                <TestFields
+                    test={test}
+                    onChange={change}
+                    ctx={ctx}
+                    errors={errors}
+                />
+            }
+        />
+    )
+}
+
+/** A test's card, dragged by its handle (to another place in an If's slot) */
+function TestCard({ slot, path, test }) {
+    const id = testId(slot.ifId, path)
+    const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
+        id,
+        data: { kind: "test", ifId: slot.ifId, path, test },
+    })
+    return (
+        <TestCardView
+            slot={slot}
+            path={path}
+            test={test}
+            cardRef={setNodeRef}
+            handle={{ ...attributes, ...listeners }}
+            placeholder={isDragging}
+            cardProps={{ "data-drag-id": id }}
+        />
+    )
+}
+
+/**
+ * An If block's test slot: its test (And, Or and Not have tests in them),
+ * or Add a Test. ifId: the If's id; ctx: { availableVariables, formData }
+ * for the tests' fields; problem: why the slot's red (it's empty).
+ */
+function TestSlot({ ifId, condition, onChange, ctx, problem }) {
+    const slot = { ifId, root: condition, onChange, ctx }
+    if (!condition) {
+        return (
+            <EmptySlot
+                slot={slot}
+                path={[]}
+                problem={problem}
+                hint="or drop a test here"
             />
         )
     }
-
-    if (test.type === "not") {
-        return (
-            <Box sx={group}>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Typography sx={LOGIC_WORD}>Not</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                        This isn't true
-                    </Typography>
-                    <Box sx={{ flex: 1 }} />
-                    <RemoveButton onClick={remove} />
-                </Box>
-                <TestSlot
-                    test={test.test ?? null}
-                    ctx={ctx}
-                    onChange={(next) => onChange({ ...test, test: next })}
-                />
-            </Box>
-        )
-    }
-
     return (
-        <Box sx={card}>
-            <Typography sx={LABEL}>
-                {CARD_NAMES[test.type] ?? test.type}
-            </Typography>
-            <TestFields test={test} onChange={onChange} ctx={ctx} />
-            <Box sx={{ flex: 1 }} />
-            <RemoveButton onClick={remove} />
+        <Box
+            sx={{
+                display: "flex",
+                flexDirection: "column",
+                p: 1,
+                bgcolor: PAGE,
+                border: `1px solid ${SLOT_BORDER}`,
+                borderRadius: "6px",
+            }}>
+            <TestCard slot={slot} path={[]} test={condition} />
         </Box>
     )
 }

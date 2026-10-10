@@ -99,17 +99,32 @@ export const validateIfElseBlock = (
     return errors
 }
 
+/** What's wrong with an And, Or or Not itself: it has no tests */
+const groupErrors = (test) => {
+    const empty =
+        test.type === "not" ? !test.test : (test.tests ?? []).length === 0
+    if (!empty) return []
+    const name = { and: "An And", or: "An Or", not: "A Not" }[test.type]
+    return [
+        { type: "error", message: `${name} needs a test`, field: "condition" },
+    ]
+}
+
 /**
  * What's wrong with an If block's test, and the tests in it (And, Or and
- * Not's), each problem once
+ * Not's), each problem once. An empty slot is the If's own problem (field
+ * "test"); the rest are its tests' (inTest), on their own cards.
  */
 export const testErrors = (test, availableVariables = [], formData = {}) => {
     const all = []
-    const error = (message) =>
-        all.push({ type: "error", message, field: "condition" })
+    const error = (message, field = "condition") =>
+        all.push({ type: "error", message, field })
+    if (!test) {
+        return [{ type: "error", message: "An If needs a test", field: "test" }]
+    }
     const visit = (each) => {
         if (!each) {
-            error("A test slot is empty: click its + to pick a test")
+            error("A test slot is empty: pick a test for it, or remove it")
             return
         }
         switch (each.type) {
@@ -121,20 +136,25 @@ export const testErrors = (test, availableVariables = [], formData = {}) => {
                 break
             case "and":
             case "or":
+                all.push(...groupErrors(each))
                 ;(each.tests ?? []).forEach(visit)
                 break
             case "not":
-                visit(each.test ?? null)
+                all.push(...groupErrors(each))
+                if (each.test) visit(each.test)
                 break
             case "item":
                 if (!String(each.item ?? "").trim()) {
-                    error("Item in the Map needs the item's ID")
+                    error("Item in Map needs the item's ID", "item")
                 }
                 break
             case "random": {
                 const chance = String(each.chance ?? "").trim()
                 if (!/^\d+(\.\d+)?$/.test(chance) || Number(chance) > 100) {
-                    error("Random Chance needs a chance from 0 to 100%")
+                    error(
+                        "Random Chance needs a chance from 0 to 100%",
+                        "chance",
+                    )
                 }
                 break
             }
@@ -150,6 +170,7 @@ export const testErrors = (test, availableVariables = [], formData = {}) => {
                 ) {
                     error(
                         "Surroundings needs whole numbers of voxels for x, y and z",
+                        "offset",
                     )
                 }
                 break
@@ -163,11 +184,24 @@ export const testErrors = (test, availableVariables = [], formData = {}) => {
         }
     }
     visit(test)
-    return all.filter(
-        (each, i) =>
-            all.findIndex((other) => other.message === each.message) === i,
-    )
+    return all
+        .filter(
+            (each, i) =>
+                all.findIndex((other) => other.message === each.message) === i,
+        )
+        .map((each) => ({ ...each, inTest: true }))
 }
+
+/**
+ * What's wrong with one test in an If's slot, for its card: an And's, Or's
+ * or Not's own (it has no tests), not its tests'
+ */
+export const ownTestErrors = (test, availableVariables = [], formData = {}) =>
+    !test
+        ? []
+        : ["and", "or", "not"].includes(test.type)
+          ? groupErrors(test)
+          : testErrors(test, availableVariables, formData)
 
 /** What's wrong with a test of a fixup's value */
 export const fixupTestErrors = (
