@@ -96,6 +96,64 @@ function unknownBlock(block) {
     return { unknown: { type: block.type, data: block } }
 }
 
+/**
+ * An If block's test of a config value (test "config"): BEE2's ItemConfig
+ * test, whether the value players set in its ItemVar menu (a widget of a
+ * config group, Package Config's or another package's) is the block's.
+ * BEE2 compares the text; with no value (no such group or widget) it's
+ * false. "!=" is "!ItemConfig", its opposite. A timer widget's slot is as a
+ * Get Config block's: a set one ("speed[7]", "speed[0]" the infinite one) or
+ * a fixup's value's ("speed[$timer_delay]"), under 3 (an infinite timer)
+ * slot 3's unless the block takes the widget's infinite one (which BEE2
+ * 4.46.1 stops compiling on, see the getConfig block). Null without a group,
+ * widget or fixup.
+ */
+function configTest(block) {
+    const group = String(block.group ?? "").trim()
+    const widget = String(block.widget ?? "").trim()
+    if (!group || !widget) return null
+    const itemConfig = (name) => ({
+        ItemConfig: { ID: group, Name: name, Value: String(block.value ?? "") },
+    })
+    const timer = String(block.timer ?? "")
+    let test
+    if (!timer) test = itemConfig(widget)
+    else if (timer === "inf") test = itemConfig(`${widget}[0]`)
+    else if (timer !== "match") {
+        const value = Math.min(
+            LAST_TIMER,
+            Math.max(FIRST_TIMER, Math.round(Number(timer)) || FIRST_TIMER),
+        )
+        test = itemConfig(`${widget}[${value}]`)
+    } else {
+        const match = String(block.matchVariable ?? "").trim()
+        if (!match) return null
+        const fixup = match.startsWith("$") ? match : `$${match}`
+        test =
+            block.infinite === "inf"
+                ? itemConfig(`${widget}[${fixup}]`)
+                : // Slot 3 under 3, else the fixup's: the fixup is tested
+                  // first, so a slot is only read when it's the one
+                  {
+                      OR: {
+                          AND: [
+                              {
+                                  instVar: `${fixup} < ${FIRST_TIMER}`,
+                                  ...itemConfig(`${widget}[${FIRST_TIMER}]`),
+                              },
+                              {
+                                  instVar: `${fixup} >= ${FIRST_TIMER}`,
+                                  ...itemConfig(`${widget}[${fixup}]`),
+                              },
+                          ],
+                      },
+                  }
+    }
+    if (block.operator !== "!=") return test
+    const [[key, body]] = Object.entries(test)
+    return { [`!${key}`]: body }
+}
+
 /** Whether there's a file at the path */
 function isFile(file) {
     try {
@@ -2307,6 +2365,14 @@ class Item {
 
             switch (block.type) {
                 case "if":
+                    // A config value's test: one BeePEE didn't write before,
+                    // and nothing while it isn't finished
+                    if (block.test === "config" && legacy) {
+                        return unknownBlock(block)
+                    }
+                    const ifConfig =
+                        block.test === "config" ? configTest(block) : null
+                    if (block.test === "config" && !ifConfig) return {}
                     const modifiedIfValue = applyTimerLogic(
                         block.variable,
                         block.value,
@@ -2316,7 +2382,7 @@ class Item {
                         ? modifiedIfValue
                         : convertBooleanValue(modifiedIfValue, block.variable)
                     const ifOperator = block.operator || "=="
-                    const ifResult = {
+                    const ifResult = ifConfig ?? {
                         instVar: `${block.variable || ""} ${ifOperator} ${ifValue}`,
                     }
 
@@ -2331,6 +2397,12 @@ class Item {
                     return ifResult
 
                 case "ifElse":
+                    if (block.test === "config" && legacy) {
+                        return unknownBlock(block)
+                    }
+                    const ifElseConfig =
+                        block.test === "config" ? configTest(block) : null
+                    if (block.test === "config" && !ifElseConfig) return {}
                     const modifiedIfElseValue = applyTimerLogic(
                         block.variable,
                         block.value,
@@ -2340,7 +2412,7 @@ class Item {
                         ? modifiedIfElseValue
                         : convertBooleanValue(modifiedIfElseValue, block.variable)
                     const ifElseOperator = block.operator || "=="
-                    const ifElseResult = {
+                    const ifElseResult = ifElseConfig ?? {
                         instVar: `${block.variable || ""} ${ifElseOperator} ${ifElseValue}`,
                     }
 
@@ -2559,8 +2631,9 @@ class Item {
                     // stops compiling when the instance has no such fixup),
                     // or for a set timer value ("speed[7]"). Under 3 (an
                     // infinite timer) is 3's, unless the block takes the
-                    // widget's infinite one ("speed[0]"); over 30, the
-                    // default.
+                    // widget's infinite one ("speed[0]"), which BEE2 4.46.1
+                    // stops compiling on (any slot outside 3 to 30): the
+                    // editor only keeps that on blocks that have it.
                     const withDollar = (name) =>
                         name.startsWith("$") ? name : `$${name}`
                     const into = String(block.variable ?? "").trim()

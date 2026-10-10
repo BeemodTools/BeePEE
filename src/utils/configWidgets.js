@@ -72,6 +72,51 @@ export const minutesSeconds = (seconds) => {
 const isNumber = (value) =>
     String(value ?? "").trim() !== "" && Number.isFinite(Number(value))
 
+/** The decimals a number shows, as BEE2 counts them (Python's "g" format) */
+const decimalsOf = (number) => {
+    const text = String(Number(number.toPrecision(6)))
+    return text.includes(".") && !text.includes("e")
+        ? text.split(".")[1].length
+        : 0
+}
+
+/**
+ * A value as BEE2 writes it once a player sets it, to compare with what
+ * BEE2 has (its ItemConfig test compares the text): a slider's with the
+ * decimals its values need ("1.0" with a step of 0.5), seconds without
+ * leading zeros, a color's numbers one space apart. One that isn't a value
+ * of the widget stays as it is.
+ */
+export function bee2Value(widget, value) {
+    const text = String(value ?? "")
+    if (valueError(widget, text)) return text
+    switch (widget.type) {
+        case "slider": {
+            const number = (given, fallback) =>
+                given === "" || given === undefined ? fallback : Number(given)
+            const min = number(widget.min, 0)
+            const max = number(widget.max, 100)
+            const step = number(widget.step, 1)
+            if (![min, max, step].every(Number.isFinite) || !(step > 0)) {
+                return text
+            }
+            // BEE2's slider writes its values with the most decimals any has
+            const steps = Math.min(Math.abs(Math.ceil((max - min) / step)), 1e4)
+            let decimals = 0
+            for (let i = 0; i <= steps; i++) {
+                decimals = Math.max(decimals, decimalsOf(min + step * i))
+            }
+            return Number(text).toFixed(decimals)
+        }
+        case "timer":
+            return String(Number(text.trim()))
+        case "color":
+            return text.trim().split(/\s+/).join(" ")
+        default:
+            return text
+    }
+}
+
 /** What's wrong with a value for a widget, or null */
 export function valueError(widget, value) {
     const text = String(value ?? "")
@@ -208,6 +253,12 @@ export function configProblems(groups) {
                         "timer",
                     )
                 }
+            } else if (widget.timer && widget.inf) {
+                addWidget(
+                    "warning",
+                    "Conditions can't read its slot for an infinite timer: BEE2 4.46.1 stops compiling on it (fixed in its next version)",
+                    "timer",
+                )
             }
 
             const values = widget.timer

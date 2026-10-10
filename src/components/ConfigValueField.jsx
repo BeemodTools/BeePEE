@@ -15,7 +15,8 @@ import { minutesSeconds } from "../utils/configWidgets"
 /**
  * A value for a config widget (Package Config), as its type has them: on or
  * off, one of its options, a number, seconds, a color ("R G B") or text.
- * Compact: small, for a timer value's cell.
+ * Compact: small, for a timer value's cell. onBlur: when a typed one (a
+ * number or text) is left.
  */
 export default function ConfigValueField({
     widget,
@@ -25,6 +26,7 @@ export default function ConfigValueField({
     error = false,
     compact = false,
     disabled = false,
+    onBlur,
 }) {
     const text = String(value ?? "")
     // A compact one (a timer value's cell) has its label for screen readers
@@ -103,6 +105,7 @@ export default function ConfigValueField({
                     error={error}
                     disabled={disabled}
                     onChange={(e) => onChange(e.target.value)}
+                    onBlur={onBlur}
                     inputProps={{
                         min: widget.min === "" ? undefined : widget.min,
                         max: widget.max === "" ? undefined : widget.max,
@@ -126,6 +129,7 @@ export default function ConfigValueField({
                     error={error}
                     disabled={disabled}
                     onChange={(e) => onChange(e.target.value)}
+                    onBlur={onBlur}
                     inputProps={{
                         min: 0,
                         step: 1,
@@ -158,6 +162,7 @@ export default function ConfigValueField({
                     error={error}
                     disabled={disabled}
                     onChange={(e) => onChange(e.target.value)}
+                    onBlur={onBlur}
                     inputProps={{
                         "aria-label": label,
                         style: compact

@@ -29,6 +29,8 @@ import {
     Accordion,
     AccordionSummary,
     AccordionDetails,
+    ToggleButton,
+    ToggleButtonGroup,
 } from "@mui/material"
 import {
     Add,
@@ -81,9 +83,11 @@ import {
     INFINITE,
     TIMER_VALUES,
     WIDGET_TYPES,
+    bee2Value,
     defaultOf,
     labelsItself,
     minutesSeconds,
+    valueError,
 } from "../../utils/configWidgets"
 import { rgbToHex } from "../../utils/bee2Colors"
 
@@ -132,6 +136,20 @@ const validateBlock = (
 }
 
 const validateIfBlock = (block, availableVariables = [], formData = {}) => {
+    // A config value's test (no variable)
+    if (block.test === "config") {
+        const errors = validateConfigTest(block, formData)
+        if (!block.thenBlocks || block.thenBlocks.length === 0) {
+            errors.push({
+                type: "warning",
+                message:
+                    "IF block has no actions defined - it will not do anything",
+                field: "thenBlocks",
+            })
+        }
+        return errors
+    }
+
     const errors = []
 
     if (!block.variable || block.variable.trim() === "") {
@@ -223,6 +241,26 @@ const validateIfBlock = (block, availableVariables = [], formData = {}) => {
 }
 
 const validateIfElseBlock = (block, availableVariables = [], formData = {}) => {
+    // A config value's test (no variable)
+    if (block.test === "config") {
+        const errors = validateConfigTest(block, formData)
+        if (!block.thenBlocks || block.thenBlocks.length === 0) {
+            errors.push({
+                type: "warning",
+                message: "If-Else block has no THEN actions defined",
+                field: "thenBlocks",
+            })
+        }
+        if (!block.elseBlocks || block.elseBlocks.length === 0) {
+            errors.push({
+                type: "warning",
+                message: "If-Else block has no ELSE actions defined",
+                field: "elseBlocks",
+            })
+        }
+        return errors
+    }
+
     const errors = []
 
     if (!block.variable || block.variable.trim() === "") {
@@ -997,6 +1035,8 @@ const validateGetConfigBlock = (block, formData = {}) => {
                 "matchVariable",
             )
         }
+        // When it has slots
+        infiniteSlotErrors(block, block.widget || "its widget", warning)
         return errors
     }
     if (!block.widget) {
@@ -1037,15 +1077,114 @@ const validateGetConfigBlock = (block, formData = {}) => {
             )
         }
     }
-    if (
-        widget.timer &&
-        !widget.inf &&
-        (timer === INFINITE ||
-            (timer === "match" && block.infinite === INFINITE))
-    ) {
-        warning(
-            `${name} has no slot for an infinite timer: an infinite timer gets the default`,
+    if (widget.timer) infiniteSlotErrors(block, name, error)
+    return errors
+}
+
+/**
+ * A config block reading a timer widget's slot for an infinite timer: BEE2
+ * 4.46.1 stops compiling on it (options.get_itemconf looks a slot outside 3
+ * to 30 up with a list; fixed after it, in BEE2 commit 05275061d)
+ */
+const infiniteSlotErrors = (block, name, add) => {
+    const timer = String(block.timer ?? "")
+    if (timer === INFINITE) {
+        add(
+            `BEE2 4.46.1 stops compiling when a condition reads ${name}'s slot for an infinite timer (fixed in its next version): pick a slot from 3 to 30`,
             "timer",
+        )
+    } else if (timer === "match" && block.infinite === INFINITE) {
+        add(
+            `BEE2 4.46.1 stops compiling when a condition reads ${name}'s slot for an infinite timer (fixed in its next version): make an infinite timer get slot 3`,
+            "infinite",
+        )
+    }
+}
+
+/**
+ * What's wrong with an If block's test of a config value (test "config"):
+ * what it reads, as a Get Config block's, and a value the widget can't have
+ */
+const validateConfigTest = (block, formData = {}) => {
+    const errors = []
+    const error = (message, field) =>
+        errors.push({ type: "error", message, field })
+    const warning = (message, field) =>
+        errors.push({ type: "warning", message, field })
+    const timer = String(block.timer ?? "")
+    const checkFixup = () => {
+        if (timer !== "match") return
+        if (!block.matchVariable) {
+            error(
+                "The test must have a fixup whose value picks the slot",
+                "matchVariable",
+            )
+        } else if (!itemHasFixup(formData, block.matchVariable)) {
+            error(
+                `The test uses ${block.matchVariable}'s value, which this item doesn't have: BEE2 would stop compiling`,
+                "matchVariable",
+            )
+        }
+    }
+
+    if (!block.group) {
+        error(
+            "The test must have a config group to read (Edit > Package Config)",
+            "group",
+        )
+        return errors
+    }
+    // Still loading
+    if (!formData.configGroups) return errors
+    const { group, widget } = configWidgetOf(block, formData)
+    if (!group) {
+        // Another package's (BEE2's own, ...): its widgets aren't known
+        warning(
+            `${block.group} isn't one of this package's config groups: players need the package that has it (like BEE2's own), or there's no value to test (= is false, != is true)`,
+            "group",
+        )
+        if (!block.widget) {
+            error("The test must have a widget of the group to read", "widget")
+        }
+        checkFixup()
+        // When it has slots
+        infiniteSlotErrors(block, block.widget || "its widget", warning)
+        return errors
+    }
+    if (!block.widget) {
+        error("The test must have a widget of the group to read", "widget")
+        return errors
+    }
+    if (!widget) {
+        error(
+            `Config group ${group.name || group.id} has no widget ${block.widget} anymore: there's no value to test (= is false, != is true)`,
+            "widget",
+        )
+        return errors
+    }
+
+    const name = widget.label || widget.id
+    if (widget.timer && !timer) {
+        error(
+            `${name} has a slot for each timer value: pick which slot, or there's no value to test (= is false, != is true)`,
+            "timer",
+        )
+    }
+    if (!widget.timer && timer) {
+        warning(
+            `${name} has one value now, not slots: the slot is left out`,
+            "timer",
+        )
+    }
+    if (widget.timer) {
+        checkFixup()
+        infiniteSlotErrors(block, name, error)
+    }
+    const problem = valueError(widget, block.value)
+    if (problem) {
+        warning(
+            `${name} can't be "${block.value ?? ""}" (${problem.toLowerCase()}), so = is always false and != always true`,
+            "value",
         )
     }
     return errors
@@ -1254,7 +1393,39 @@ function DroppableZone({
 }
 
 // Individual Block Components
-function IfBlock({ block, onUpdateProperty, availableVariables, formData }) {
+function IfBlock({
+    block,
+    onUpdateProperty,
+    onUpdateBlock,
+    availableVariables,
+    formData,
+}) {
+    // Testing a config value
+    if (block.test === "config") {
+        return (
+            <Box sx={{ p: 2 }}>
+                <Box sx={{ mb: 2 }}>
+                    <Typography
+                        variant="subtitle2"
+                        color="text.secondary"
+                        gutterBottom>
+                        IF Condition
+                    </Typography>
+                    <TestKindSwitch
+                        block={block}
+                        onUpdateBlock={onUpdateBlock}
+                    />
+                    <ConfigTest
+                        block={block}
+                        onUpdateProperty={onUpdateProperty}
+                        onUpdateBlock={onUpdateBlock}
+                        availableVariables={availableVariables}
+                        formData={formData}
+                    />
+                </Box>
+            </Box>
+        )
+    }
     return (
         <Box sx={{ p: 2 }}>
             {/* IF Condition Configuration */}
@@ -1265,6 +1436,7 @@ function IfBlock({ block, onUpdateProperty, availableVariables, formData }) {
                     gutterBottom>
                     IF Condition
                 </Typography>
+                <TestKindSwitch block={block} onUpdateBlock={onUpdateBlock} />
                 <Box sx={{ mt: 2 }}>
                     <Grid container spacing={2} alignItems="center">
                         <Grid xs={4}>
@@ -2276,21 +2448,21 @@ function ValuePreview({ widget, value: given }) {
 }
 
 /**
- * A Get Config block: a value players set in BEE2's ItemVar menu (a widget
- * of the package's config groups, Package Config), into a fixup. A timer
- * widget's for a fixup's value, or a set timer value.
+ * What a block reading a config value (Get Config, or an If testing one)
+ * has picked, for its fields: the group and widget, the package's own or
+ * another package's typed, and a timer widget's slot. `onPick` gives what
+ * else changes with a widget picked.
  */
-function GetConfigBlock({
+function configPicker({
     block,
-    onUpdateProperty,
     onUpdateBlock,
     availableVariables = [],
     formData,
+    onPick,
 }) {
     const groups = formData?.configGroups ?? []
     const { group, widget } = configWidgetOf(block, formData)
     const timer = String(block.timer ?? "")
-    const fallback = fallbackOf(block, formData)
 
     // Only the item's own variables' fixups: BEE2 stops compiling on one
     // its instance doesn't have (one it doesn't have anymore stays shown, and
@@ -2308,7 +2480,7 @@ function GetConfigBlock({
         })
     }
 
-    // A widget picked: which of its values, and its default as the block's
+    // A widget picked: which of its values, and what changes with it
     const pickWidget = (groupId, widgetId) => {
         const picked = groups
             .find((g) => g.id === groupId)
@@ -2319,8 +2491,9 @@ function GetConfigBlock({
             widget: widgetId,
             timer: picked?.timer ? timer || "match" : "",
             matchVariable: block.matchVariable || "$timer_delay",
-            infinite: picked?.inf ? INFINITE : "3",
-            default: picked ? defaultOf(picked) : (block.default ?? ""),
+            // Not the infinite slot: BEE2 4.46.1 stops compiling on it
+            infinite: "3",
+            ...onPick(picked),
         })
     }
 
@@ -2380,6 +2553,239 @@ function GetConfigBlock({
             ? [timer, ...TIMER_VALUES]
             : TIMER_VALUES
 
+    return {
+        group,
+        widget,
+        timer,
+        fixups,
+        pickWidget,
+        groupOptions,
+        external,
+        widgetOptions,
+        slotOption,
+        timers,
+    }
+}
+
+/** A config block's group and widget (see configPicker) */
+function ConfigWidgetFields({ block, picker, onUpdateProperty }) {
+    const { group, external, groupOptions, widgetOptions, pickWidget } = picker
+    return (
+        <>
+            <Autocomplete
+                freeSolo
+                openOnFocus
+                options={groupOptions}
+                value={block.group || null}
+                inputValue={block.group || ""}
+                getOptionLabel={(option) =>
+                    typeof option === "string" ? option : option.id
+                }
+                isOptionEqualToValue={(option, picked) =>
+                    option.id ===
+                    (typeof picked === "string" ? picked : picked?.id)
+                }
+                // Typed: another package's group (its widget is typed too)
+                onInputChange={(event, next, reason) => {
+                    if (reason !== "reset") onUpdateProperty("group", next)
+                }}
+                onChange={(event, picked) => {
+                    if (picked && typeof picked === "object") {
+                        pickWidget(picked.id, "")
+                    }
+                }}
+                renderOption={({ key, ...props }, option) => (
+                    <Box component="li" key={key} {...props}>
+                        <Box sx={{ minWidth: 0 }}>
+                            <Typography variant="body2" noWrap>
+                                {option.label}
+                            </Typography>
+                            <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                noWrap
+                                component="div">
+                                {option.id}
+                            </Typography>
+                        </Box>
+                    </Box>
+                )}
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        size="small"
+                        label="Config Group"
+                        placeholder="One of Package Config's, or another package's ID"
+                        helperText={
+                            group
+                                ? group.name
+                                : external
+                                  ? "Not in this package: players need the package that has it"
+                                  : groupOptions.length === 0
+                                    ? "Add one in Edit > Package Config, or type another package's"
+                                    : undefined
+                        }
+                    />
+                )}
+            />
+
+            {external ? (
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Widget"
+                    placeholder="Its ID in the group"
+                    value={block.widget || ""}
+                    onChange={(e) => onUpdateProperty("widget", e.target.value)}
+                />
+            ) : (
+                <FormControl fullWidth size="small" disabled={!block.group}>
+                    <InputLabel>Widget</InputLabel>
+                    <Select
+                        value={block.widget || ""}
+                        label="Widget"
+                        onChange={(e) =>
+                            pickWidget(block.group, e.target.value)
+                        }>
+                        {widgetOptions.length === 0 && (
+                            <MenuItem disabled value="__none">
+                                The group has no widgets
+                            </MenuItem>
+                        )}
+                        {widgetOptions.map((option) => (
+                            <MenuItem key={option.id} value={option.id}>
+                                {option.label}
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            )}
+        </>
+    )
+}
+
+/** A config block's slot of a timer widget (see configPicker) */
+function ConfigSlotFields({ block, picker, onUpdateProperty }) {
+    const { widget, timer, external, fixups, slotOption, timers } = picker
+    return (
+        <>
+            {(widget?.timer || timer || external) && (
+                <FormControl fullWidth size="small">
+                    <InputLabel shrink>Slot</InputLabel>
+                    <Select
+                        value={timer}
+                        label="Slot"
+                        notched
+                        displayEmpty
+                        renderValue={slotOption}
+                        onChange={(e) =>
+                            onUpdateProperty("timer", e.target.value)
+                        }>
+                        {/* Another package's widget may have one value */}
+                        {(external || (!widget?.timer && !timer)) && (
+                            <MenuItem value="">{slotOption("")}</MenuItem>
+                        )}
+                        <MenuItem value="match">{slotOption("match")}</MenuItem>
+                        {/* Only a block that has it: BEE2 4.46.1 stops
+                            compiling on it (see validateGetConfigBlock) */}
+                        {timer === INFINITE && (
+                            <MenuItem value={INFINITE}>
+                                {slotOption(INFINITE)}
+                            </MenuItem>
+                        )}
+                        {timers.map((value) => (
+                            <MenuItem key={value} value={value}>
+                                {slotOption(value)}
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            )}
+
+            {timer === "match" && (
+                <FormControl fullWidth size="small">
+                    <InputLabel>Fixup</InputLabel>
+                    <Select
+                        value={block.matchVariable || ""}
+                        label="Fixup"
+                        onChange={(e) =>
+                            onUpdateProperty("matchVariable", e.target.value)
+                        }>
+                        {fixups.length === 0 && (
+                            <MenuItem disabled value="__none">
+                                Add a variable in the Variables tab first
+                            </MenuItem>
+                        )}
+                        {fixups.map((variable) => (
+                            <MenuItem
+                                key={variable.fixupName}
+                                value={variable.fixupName}>
+                                <Box
+                                    sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 1,
+                                        py: 0.5,
+                                    }}>
+                                    <Code fontSize="small" />
+                                    <Typography variant="body2">
+                                        {variable.displayName}
+                                    </Typography>
+                                </Box>
+                            </MenuItem>
+                        ))}
+                    </Select>
+                </FormControl>
+            )}
+
+            {/* Only for a block whose infinite timer gets the infinite slot,
+                to set it to slot 3 (BEE2 4.46.1 stops compiling on it) */}
+            {timer === "match" && block.infinite === INFINITE && (
+                <FormControl fullWidth size="small">
+                    <InputLabel>An Infinite Timer Gets</InputLabel>
+                    <Select
+                        value={block.infinite === INFINITE ? INFINITE : "3"}
+                        label="An Infinite Timer Gets"
+                        renderValue={slotOption}
+                        onChange={(e) =>
+                            onUpdateProperty("infinite", e.target.value)
+                        }>
+                        <MenuItem value={INFINITE}>
+                            {slotOption(INFINITE)}
+                        </MenuItem>
+                        <MenuItem value="3">{slotOption("3")}</MenuItem>
+                    </Select>
+                </FormControl>
+            )}
+        </>
+    )
+}
+
+/**
+ * A Get Config block: a value players set in BEE2's ItemVar menu (a widget
+ * of the package's config groups, Package Config), into a fixup. A timer
+ * widget's for a fixup's value, or a set timer value.
+ */
+function GetConfigBlock({
+    block,
+    onUpdateProperty,
+    onUpdateBlock,
+    availableVariables = [],
+    formData,
+}) {
+    const picker = configPicker({
+        block,
+        onUpdateBlock,
+        availableVariables,
+        formData,
+        // Its default: the widget's
+        onPick: (picked) => ({
+            default: picked ? defaultOf(picked) : (block.default ?? ""),
+        }),
+    })
+    const { widget, timer } = picker
+    const fallback = fallbackOf(block, formData)
+
     return (
         <Box sx={{ p: 2 }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
@@ -2387,96 +2793,11 @@ function GetConfigBlock({
             </Typography>
 
             <Stack spacing={2}>
-                <Autocomplete
-                    freeSolo
-                    openOnFocus
-                    options={groupOptions}
-                    value={block.group || null}
-                    inputValue={block.group || ""}
-                    getOptionLabel={(option) =>
-                        typeof option === "string" ? option : option.id
-                    }
-                    isOptionEqualToValue={(option, picked) =>
-                        option.id ===
-                        (typeof picked === "string" ? picked : picked?.id)
-                    }
-                    // Typed: another package's group (its widget is typed too)
-                    onInputChange={(event, next, reason) => {
-                        if (reason !== "reset") onUpdateProperty("group", next)
-                    }}
-                    onChange={(event, picked) => {
-                        if (picked && typeof picked === "object") {
-                            pickWidget(picked.id, "")
-                        }
-                    }}
-                    renderOption={({ key, ...props }, option) => (
-                        <Box component="li" key={key} {...props}>
-                            <Box sx={{ minWidth: 0 }}>
-                                <Typography variant="body2" noWrap>
-                                    {option.label}
-                                </Typography>
-                                <Typography
-                                    variant="caption"
-                                    color="text.secondary"
-                                    noWrap
-                                    component="div">
-                                    {option.id}
-                                </Typography>
-                            </Box>
-                        </Box>
-                    )}
-                    renderInput={(params) => (
-                        <TextField
-                            {...params}
-                            size="small"
-                            label="Config Group"
-                            placeholder="One of Package Config's, or another package's ID"
-                            helperText={
-                                group
-                                    ? group.name
-                                    : external
-                                      ? "Not in this package: players need the package that has it"
-                                      : groupOptions.length === 0
-                                        ? "Add one in Edit > Package Config, or type another package's"
-                                        : undefined
-                            }
-                        />
-                    )}
+                <ConfigWidgetFields
+                    block={block}
+                    picker={picker}
+                    onUpdateProperty={onUpdateProperty}
                 />
-
-                {external ? (
-                    <TextField
-                        fullWidth
-                        size="small"
-                        label="Widget"
-                        placeholder="Its ID in the group"
-                        value={block.widget || ""}
-                        onChange={(e) =>
-                            onUpdateProperty("widget", e.target.value)
-                        }
-                    />
-                ) : (
-                    <FormControl fullWidth size="small" disabled={!block.group}>
-                        <InputLabel>Widget</InputLabel>
-                        <Select
-                            value={block.widget || ""}
-                            label="Widget"
-                            onChange={(e) =>
-                                pickWidget(block.group, e.target.value)
-                            }>
-                            {widgetOptions.length === 0 && (
-                                <MenuItem disabled value="__none">
-                                    The group has no widgets
-                                </MenuItem>
-                            )}
-                            {widgetOptions.map((option) => (
-                                <MenuItem key={option.id} value={option.id}>
-                                    {option.label}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                )}
 
                 <FixupField
                     label="Fixup to Set"
@@ -2486,97 +2807,11 @@ function GetConfigBlock({
                     onChange={(value) => onUpdateProperty("variable", value)}
                 />
 
-                {(widget?.timer || timer || external) && (
-                    <FormControl fullWidth size="small">
-                        <InputLabel shrink>Slot</InputLabel>
-                        <Select
-                            value={timer}
-                            label="Slot"
-                            notched
-                            displayEmpty
-                            renderValue={slotOption}
-                            onChange={(e) =>
-                                onUpdateProperty("timer", e.target.value)
-                            }>
-                            {/* Another package's widget may have one value */}
-                            {(external || (!widget?.timer && !timer)) && (
-                                <MenuItem value="">{slotOption("")}</MenuItem>
-                            )}
-                            <MenuItem value="match">
-                                {slotOption("match")}
-                            </MenuItem>
-                            {(widget?.inf ||
-                                timer === INFINITE ||
-                                external) && (
-                                <MenuItem value={INFINITE}>
-                                    {slotOption(INFINITE)}
-                                </MenuItem>
-                            )}
-                            {timers.map((value) => (
-                                <MenuItem key={value} value={value}>
-                                    {slotOption(value)}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                )}
-
-                {timer === "match" && (
-                    <FormControl fullWidth size="small">
-                        <InputLabel>Fixup</InputLabel>
-                        <Select
-                            value={block.matchVariable || ""}
-                            label="Fixup"
-                            onChange={(e) =>
-                                onUpdateProperty(
-                                    "matchVariable",
-                                    e.target.value,
-                                )
-                            }>
-                            {fixups.length === 0 && (
-                                <MenuItem disabled value="__none">
-                                    Add a variable in the Variables tab first
-                                </MenuItem>
-                            )}
-                            {fixups.map((variable) => (
-                                <MenuItem
-                                    key={variable.fixupName}
-                                    value={variable.fixupName}>
-                                    <Box
-                                        sx={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: 1,
-                                            py: 0.5,
-                                        }}>
-                                        <Code fontSize="small" />
-                                        <Typography variant="body2">
-                                            {variable.displayName}
-                                        </Typography>
-                                    </Box>
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
-                )}
-
-                {timer === "match" && (widget?.inf || external) && (
-                    <FormControl fullWidth size="small">
-                        <InputLabel>An Infinite Timer Gets</InputLabel>
-                        <Select
-                            value={block.infinite === INFINITE ? INFINITE : "3"}
-                            label="An Infinite Timer Gets"
-                            renderValue={slotOption}
-                            onChange={(e) =>
-                                onUpdateProperty("infinite", e.target.value)
-                            }>
-                            <MenuItem value={INFINITE}>
-                                {slotOption(INFINITE)}
-                            </MenuItem>
-                            <MenuItem value="3">{slotOption("3")}</MenuItem>
-                        </Select>
-                    </FormControl>
-                )}
+                <ConfigSlotFields
+                    block={block}
+                    picker={picker}
+                    onUpdateProperty={onUpdateProperty}
+                />
 
                 {fallback !== null ? (
                     // The package's own widget: its slot's default
@@ -2635,6 +2870,173 @@ function GetConfigBlock({
                       : "The value players set in BEE2's ItemVar menu. The default is for when BEE2 has no value."}
             </Typography>
         </Box>
+    )
+}
+
+/**
+ * What an If block tests: a fixup's value, or a value players set in BEE2's
+ * ItemVar menu (a config value, see ConfigTest). The operator and value go
+ * back to the start with the other.
+ */
+function TestKindSwitch({ block, onUpdateBlock }) {
+    const kind = block.test === "config" ? "config" : "fixup"
+    return (
+        <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={kind}
+            aria-label="What it tests"
+            onChange={(event, next) => {
+                if (!next || next === kind) return
+                const { test, ...rest } = block
+                onUpdateBlock({
+                    ...rest,
+                    ...(next === "config" ? { test: "config" } : {}),
+                    operator: block.operator === "!=" ? "!=" : "==",
+                    value: "",
+                })
+            }}
+            // The picked one in gold: the theme's text is dimmer than an
+            // unpicked button's
+            sx={{
+                mb: 1,
+                "& .MuiToggleButton-root.Mui-selected": {
+                    color: "primary.main",
+                },
+            }}>
+            <ToggleButton value="fixup" sx={{ px: 2 }}>
+                <Tooltip title="A fixup's value">
+                    <span>Fixup</span>
+                </Tooltip>
+            </ToggleButton>
+            <ToggleButton value="config" sx={{ px: 2 }}>
+                <Tooltip title="A value players set in BEE2's ItemVar menu (Edit > Package Config)">
+                    <span>Config</span>
+                </Tooltip>
+            </ToggleButton>
+        </ToggleButtonGroup>
+    )
+}
+
+/**
+ * An If block's test of a config value: whether the value players set in
+ * BEE2's ItemVar menu is one (BEE2's ItemConfig test), or isn't. A timer
+ * widget's slot is picked as a Get Config block's is.
+ */
+function ConfigTest({
+    block,
+    onUpdateProperty,
+    onUpdateBlock,
+    availableVariables = [],
+    formData,
+}) {
+    const picker = configPicker({
+        block,
+        onUpdateBlock,
+        availableVariables,
+        formData,
+        // Tested against the widget's default at first
+        onPick: (picked) => ({
+            value: picked
+                ? bee2Value(picked, defaultOf(picked))
+                : (block.value ?? ""),
+        }),
+    })
+    const { widget, timer, external } = picker
+    const type = widget?.type ?? "string"
+    const value = String(block.value ?? "")
+
+    const tested =
+        timer === "match"
+            ? `Players set each slot in BEE2's ItemVar menu: this tests the one whose number is the fixup's value, like the item's timer. ${
+                  block.infinite === INFINITE && (widget?.inf || external)
+                      ? "Under 3 or over 30 (an infinite timer) tests the slot for an infinite timer"
+                      : "Under 3 (an infinite timer) tests slot 3"
+              }.`
+            : timer === INFINITE
+              ? "Players set each slot in BEE2's ItemVar menu: this tests the one for an infinite timer."
+              : timer
+                ? `Players set each slot in BEE2's ItemVar menu: this tests slot ${timer}.`
+                : "Tests the value players set in BEE2's ItemVar menu."
+
+    return (
+        <Stack spacing={2} sx={{ mt: 1 }}>
+            <ConfigWidgetFields
+                block={block}
+                picker={picker}
+                onUpdateProperty={onUpdateProperty}
+            />
+            <ConfigSlotFields
+                block={block}
+                picker={picker}
+                onUpdateProperty={onUpdateProperty}
+            />
+
+            <Box
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.5,
+                    flexWrap: "wrap",
+                }}>
+                <FormControl size="small" sx={{ minWidth: 100 }}>
+                    <InputLabel>Operator</InputLabel>
+                    <Select
+                        value={block.operator === "!=" ? "!=" : "=="}
+                        label="Operator"
+                        onChange={(e) =>
+                            onUpdateProperty("operator", e.target.value)
+                        }>
+                        <MenuItem value="==">=</MenuItem>
+                        <MenuItem value="!=">!=</MenuItem>
+                    </Select>
+                </FormControl>
+                {type === "checkbox" ? (
+                    <FormControl size="small" sx={{ minWidth: 120 }}>
+                        <InputLabel>Value</InputLabel>
+                        <Select
+                            value={value === "0" || value === "1" ? value : ""}
+                            label="Value"
+                            onChange={(e) =>
+                                onUpdateProperty("value", e.target.value)
+                            }>
+                            <MenuItem value="1">On</MenuItem>
+                            <MenuItem value="0">Off</MenuItem>
+                        </Select>
+                    </FormControl>
+                ) : (
+                    <>
+                        {!labelsItself(type) && (
+                            <Typography variant="body2" color="text.secondary">
+                                Value
+                            </Typography>
+                        )}
+                        <ConfigValueField
+                            widget={widget ?? { type: "string" }}
+                            label="Value"
+                            value={value}
+                            onChange={(next) => onUpdateProperty("value", next)}
+                            // As BEE2 writes it (it compares the text)
+                            onBlur={() => {
+                                const written = widget
+                                    ? bee2Value(widget, value)
+                                    : value
+                                if (written !== value) {
+                                    onUpdateProperty("value", written)
+                                }
+                            }}
+                        />
+                    </>
+                )}
+            </Box>
+
+            <Typography variant="caption" color="text.secondary">
+                {tested}
+                {external
+                    ? " Players without the package that has the group have no value for it: = is false, != is true."
+                    : ""}
+            </Typography>
+        </Stack>
     )
 }
 
@@ -2866,6 +3268,9 @@ function SortableBlock({
                         <IfBlock
                             block={block}
                             onUpdateProperty={handleUpdateProperty}
+                            onUpdateBlock={(next) =>
+                                onUpdateBlock(block.id, next)
+                            }
                             availableVariables={availableVariables}
                             formData={formData}
                         />
@@ -3407,458 +3812,501 @@ function SortableBlock({
                             gutterBottom>
                             If-Else Condition
                         </Typography>
+                        <TestKindSwitch
+                            block={block}
+                            onUpdateBlock={(next) =>
+                                onUpdateBlock(block.id, next)
+                            }
+                        />
 
                         {/* If-Else Condition Configuration - Same as IF Block */}
                         <Box sx={{ mt: 2, mb: 3 }}>
-                            <Grid container spacing={2} alignItems="center">
-                                <Grid xs={4}>
-                                    <FormControl fullWidth size="small">
-                                        <InputLabel>Variable</InputLabel>
-                                        <Select
-                                            value={block.variable || ""}
-                                            onChange={(e) =>
-                                                handleUpdateProperty(
-                                                    "variable",
-                                                    e.target.value,
-                                                )
-                                            }
-                                            label="Variable"
-                                            sx={{
-                                                "& .MuiOutlinedInput-root": {
-                                                    height: 40,
-                                                    minHeight: 40,
-                                                    maxHeight: 40,
-                                                },
-                                                "& .MuiSelect-select": {
-                                                    height: "20px !important",
-                                                    lineHeight:
-                                                        "20px !important",
-                                                    paddingTop:
-                                                        "10px !important",
-                                                    paddingBottom:
-                                                        "10px !important",
-                                                    minWidth: "120px",
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                },
-                                            }}>
-                                            {availableVariables.map(
-                                                (variable) => (
-                                                    <MenuItem
-                                                        key={variable.fixupName}
-                                                        value={
-                                                            variable.fixupName
-                                                        }>
-                                                        <Box
-                                                            sx={{
-                                                                display: "flex",
-                                                                alignItems:
-                                                                    "center",
-                                                                gap: 1,
-                                                                py: 0.5,
-                                                            }}>
-                                                            {variable.isSystemVariable ? (
-                                                                <Hive
-                                                                    fontSize="small"
-                                                                    sx={{
-                                                                        color: "#FFC107",
-                                                                    }}
-                                                                />
-                                                            ) : (
-                                                                <Code fontSize="small" />
-                                                            )}
-                                                            {
-                                                                variable.displayName
+                            {block.test === "config" ? (
+                                <ConfigTest
+                                    block={block}
+                                    onUpdateProperty={handleUpdateProperty}
+                                    onUpdateBlock={(next) =>
+                                        onUpdateBlock(block.id, next)
+                                    }
+                                    availableVariables={availableVariables}
+                                    formData={formData}
+                                />
+                            ) : (
+                                <Grid container spacing={2} alignItems="center">
+                                    <Grid xs={4}>
+                                        <FormControl fullWidth size="small">
+                                            <InputLabel>Variable</InputLabel>
+                                            <Select
+                                                value={block.variable || ""}
+                                                onChange={(e) =>
+                                                    handleUpdateProperty(
+                                                        "variable",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                label="Variable"
+                                                sx={{
+                                                    "& .MuiOutlinedInput-root":
+                                                        {
+                                                            height: 40,
+                                                            minHeight: 40,
+                                                            maxHeight: 40,
+                                                        },
+                                                    "& .MuiSelect-select": {
+                                                        height: "20px !important",
+                                                        lineHeight:
+                                                            "20px !important",
+                                                        paddingTop:
+                                                            "10px !important",
+                                                        paddingBottom:
+                                                            "10px !important",
+                                                        minWidth: "120px",
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                    },
+                                                }}>
+                                                {availableVariables.map(
+                                                    (variable) => (
+                                                        <MenuItem
+                                                            key={
+                                                                variable.fixupName
                                                             }
-                                                        </Box>
-                                                    </MenuItem>
-                                                ),
-                                            )}
-                                        </Select>
-                                    </FormControl>
-                                </Grid>
-                                <Grid xs={4}>
-                                    <FormControl fullWidth size="small">
-                                        <InputLabel>Operator</InputLabel>
-                                        <Select
-                                            value={block.operator || "=="}
-                                            onChange={(e) =>
-                                                handleUpdateProperty(
-                                                    "operator",
-                                                    e.target.value,
-                                                )
-                                            }
-                                            label="Operator"
-                                            sx={{
-                                                "& .MuiOutlinedInput-root": {
-                                                    height: 40,
-                                                    minHeight: 40,
-                                                    maxHeight: 40,
-                                                },
-                                                "& .MuiSelect-select": {
-                                                    height: "20px !important",
-                                                    lineHeight:
-                                                        "20px !important",
-                                                    paddingTop:
-                                                        "10px !important",
-                                                    paddingBottom:
-                                                        "10px !important",
-                                                    minWidth: "80px",
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    justifyContent: "center",
-                                                },
-                                            }}>
-                                            {(() => {
-                                                const selectedVariable =
-                                                    availableVariables.find(
-                                                        (v) =>
-                                                            v.fixupName ===
-                                                            block.variable,
-                                                    )
-                                                const fullVariableData =
-                                                    availableVariables.find(
-                                                        (v) =>
-                                                            v.fixupName ===
-                                                            block.variable,
-                                                    ) ||
-                                                    formData.variables?.find(
-                                                        (v) =>
-                                                            v.fixupName ===
-                                                            block.variable,
-                                                    )
-
-                                                // For boolean and enum types, only show == and !=
-                                                if (
-                                                    fullVariableData?.type ===
-                                                        "boolean" ||
-                                                    fullVariableData?.type ===
-                                                        "enum"
-                                                ) {
-                                                    return [
-                                                        <MenuItem
-                                                            key="eq"
-                                                            value="==">
-                                                            =
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="ne"
-                                                            value="!=">
-                                                            !=
-                                                        </MenuItem>,
-                                                    ]
-                                                }
-
-                                                // For number types, show all operators
-                                                if (
-                                                    fullVariableData?.type ===
-                                                    "number"
-                                                ) {
-                                                    return [
-                                                        <MenuItem
-                                                            key="eq"
-                                                            value="==">
-                                                            =
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="ne"
-                                                            value="!=">
-                                                            !=
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="gt"
-                                                            value=">">
-                                                            &gt;
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="lt"
-                                                            value="<">
-                                                            &lt;
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="gte"
-                                                            value=">=">
-                                                            &gt;=
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="lte"
-                                                            value="<=">
-                                                            &lt;=
-                                                        </MenuItem>,
-                                                    ]
-                                                }
-
-                                                // Default fallback - show basic operators when no variable is selected
-                                                return [
-                                                    <MenuItem
-                                                        key="eq"
-                                                        value="==">
-                                                        =
-                                                    </MenuItem>,
-                                                    <MenuItem
-                                                        key="ne"
-                                                        value="!=">
-                                                        !=
-                                                    </MenuItem>,
-                                                ]
-                                            })()}
-                                        </Select>
-                                    </FormControl>
-                                </Grid>
-                                <Grid xs={4}>
-                                    {/* Dynamic value field based on variable type */}
-                                    {(() => {
-                                        const selectedVariable =
-                                            availableVariables.find(
-                                                (v) =>
-                                                    v.fixupName ===
-                                                    block.variable,
-                                            )
-                                        if (!selectedVariable) {
-                                            return (
-                                                <TextField
-                                                    fullWidth
-                                                    size="small"
-                                                    label="Value"
-                                                    value={block.value || ""}
-                                                    onChange={(e) =>
-                                                        handleUpdateProperty(
-                                                            "value",
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    sx={{
-                                                        "& .MuiOutlinedInput-root":
-                                                            {
-                                                                height: 40,
-                                                                minHeight: 40,
-                                                                maxHeight: 40,
-                                                            },
-                                                        "& .MuiInputBase-input":
-                                                            {
-                                                                height: "20px !important",
-                                                                lineHeight:
-                                                                    "20px !important",
-                                                                paddingTop:
-                                                                    "10px !important",
-                                                                paddingBottom:
-                                                                    "10px !important",
-                                                                minWidth:
-                                                                    "100px",
-                                                                display: "flex",
-                                                                alignItems:
-                                                                    "center",
-                                                            },
-                                                    }}
-                                                />
-                                            )
-                                        }
-
-                                        // Find the full variable data from formData to get type and enum values
-                                        const fullVariableData =
-                                            availableVariables.find(
-                                                (v) =>
-                                                    v.fixupName ===
-                                                    block.variable,
-                                            ) ||
-                                            formData.variables?.find(
-                                                (v) =>
-                                                    v.fixupName ===
-                                                    block.variable,
-                                            )
-
-                                        if (
-                                            fullVariableData?.type === "boolean"
-                                        ) {
-                                            return (
-                                                <FormControl
-                                                    fullWidth
-                                                    size="small">
-                                                    <InputLabel>
-                                                        Value
-                                                    </InputLabel>
-                                                    <Select
-                                                        value={
-                                                            block.value || "1"
-                                                        }
-                                                        onChange={(e) =>
-                                                            handleUpdateProperty(
-                                                                "value",
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        label="Value"
-                                                        sx={{
-                                                            "& .MuiOutlinedInput-root":
-                                                                {
-                                                                    height: 40,
-                                                                    minHeight: 40,
-                                                                    maxHeight: 40,
-                                                                },
-                                                            "& .MuiSelect-select":
-                                                                {
-                                                                    height: "20px !important",
-                                                                    lineHeight:
-                                                                        "20px !important",
-                                                                    paddingTop:
-                                                                        "10px !important",
-                                                                    paddingBottom:
-                                                                        "10px !important",
-                                                                    minWidth:
-                                                                        "100px",
+                                                            value={
+                                                                variable.fixupName
+                                                            }>
+                                                            <Box
+                                                                sx={{
                                                                     display:
                                                                         "flex",
                                                                     alignItems:
                                                                         "center",
-                                                                },
-                                                        }}>
-                                                        <MenuItem value="1">
-                                                            True
-                                                        </MenuItem>
-                                                        <MenuItem value="0">
-                                                            False
-                                                        </MenuItem>
-                                                    </Select>
-                                                </FormControl>
-                                            )
-                                        } else if (
-                                            fullVariableData?.type === "enum" &&
-                                            fullVariableData?.enumValues
-                                        ) {
-                                            return (
-                                                <FormControl
-                                                    fullWidth
-                                                    size="small">
-                                                    <InputLabel>
-                                                        Value
-                                                    </InputLabel>
-                                                    <Select
-                                                        value={
-                                                            block.value ||
-                                                            Object.keys(
-                                                                fullVariableData.enumValues,
-                                                            )[0]
-                                                        }
-                                                        onChange={(e) =>
-                                                            handleUpdateProperty(
-                                                                "value",
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        label="Value"
-                                                        sx={{
-                                                            "& .MuiOutlinedInput-root":
-                                                                {
-                                                                    height: 40,
-                                                                    minHeight: 40,
-                                                                    maxHeight: 40,
-                                                                },
-                                                            "& .MuiSelect-select":
-                                                                {
-                                                                    height: "20px !important",
-                                                                    lineHeight:
-                                                                        "20px !important",
-                                                                    paddingTop:
-                                                                        "10px !important",
-                                                                    paddingBottom:
-                                                                        "10px !important",
-                                                                    minWidth:
-                                                                        "100px",
-                                                                    display:
-                                                                        "flex",
-                                                                    alignItems:
-                                                                        "center",
-                                                                },
-                                                        }}>
-                                                        {Object.entries(
-                                                            fullVariableData.enumValues,
-                                                        ).map(
-                                                            ([key, value]) => (
-                                                                <MenuItem
-                                                                    key={key}
-                                                                    value={key}>
-                                                                    <Box
+                                                                    gap: 1,
+                                                                    py: 0.5,
+                                                                }}>
+                                                                {variable.isSystemVariable ? (
+                                                                    <Hive
+                                                                        fontSize="small"
                                                                         sx={{
-                                                                            display:
-                                                                                "flex",
-                                                                            alignItems:
-                                                                                "center",
-                                                                            gap: 1,
-                                                                            py: 0.5,
-                                                                        }}>
-                                                                        <Typography
-                                                                            variant="body2"
-                                                                            sx={{
-                                                                                fontWeight: 500,
-                                                                            }}>
-                                                                            {
-                                                                                key
-                                                                            }
-                                                                        </Typography>
-                                                                        <Typography
-                                                                            variant="caption"
-                                                                            color="text.secondary">
-                                                                            (
-                                                                            {
-                                                                                value
-                                                                            }
-                                                                            )
-                                                                        </Typography>
-                                                                    </Box>
-                                                                </MenuItem>
-                                                            ),
-                                                        )}
-                                                    </Select>
-                                                </FormControl>
-                                            )
-                                        } else {
-                                            return (
-                                                <TextField
-                                                    fullWidth
-                                                    size="small"
-                                                    label="Value"
-                                                    type={
+                                                                            color: "#FFC107",
+                                                                        }}
+                                                                    />
+                                                                ) : (
+                                                                    <Code fontSize="small" />
+                                                                )}
+                                                                {
+                                                                    variable.displayName
+                                                                }
+                                                            </Box>
+                                                        </MenuItem>
+                                                    ),
+                                                )}
+                                            </Select>
+                                        </FormControl>
+                                    </Grid>
+                                    <Grid xs={4}>
+                                        <FormControl fullWidth size="small">
+                                            <InputLabel>Operator</InputLabel>
+                                            <Select
+                                                value={block.operator || "=="}
+                                                onChange={(e) =>
+                                                    handleUpdateProperty(
+                                                        "operator",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                label="Operator"
+                                                sx={{
+                                                    "& .MuiOutlinedInput-root":
+                                                        {
+                                                            height: 40,
+                                                            minHeight: 40,
+                                                            maxHeight: 40,
+                                                        },
+                                                    "& .MuiSelect-select": {
+                                                        height: "20px !important",
+                                                        lineHeight:
+                                                            "20px !important",
+                                                        paddingTop:
+                                                            "10px !important",
+                                                        paddingBottom:
+                                                            "10px !important",
+                                                        minWidth: "80px",
+                                                        display: "flex",
+                                                        alignItems: "center",
+                                                        justifyContent:
+                                                            "center",
+                                                    },
+                                                }}>
+                                                {(() => {
+                                                    const selectedVariable =
+                                                        availableVariables.find(
+                                                            (v) =>
+                                                                v.fixupName ===
+                                                                block.variable,
+                                                        )
+                                                    const fullVariableData =
+                                                        availableVariables.find(
+                                                            (v) =>
+                                                                v.fixupName ===
+                                                                block.variable,
+                                                        ) ||
+                                                        formData.variables?.find(
+                                                            (v) =>
+                                                                v.fixupName ===
+                                                                block.variable,
+                                                        )
+
+                                                    // For boolean and enum types, only show == and !=
+                                                    if (
+                                                        fullVariableData?.type ===
+                                                            "boolean" ||
+                                                        fullVariableData?.type ===
+                                                            "enum"
+                                                    ) {
+                                                        return [
+                                                            <MenuItem
+                                                                key="eq"
+                                                                value="==">
+                                                                =
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="ne"
+                                                                value="!=">
+                                                                !=
+                                                            </MenuItem>,
+                                                        ]
+                                                    }
+
+                                                    // For number types, show all operators
+                                                    if (
                                                         fullVariableData?.type ===
                                                         "number"
-                                                            ? "number"
-                                                            : "text"
+                                                    ) {
+                                                        return [
+                                                            <MenuItem
+                                                                key="eq"
+                                                                value="==">
+                                                                =
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="ne"
+                                                                value="!=">
+                                                                !=
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="gt"
+                                                                value=">">
+                                                                &gt;
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="lt"
+                                                                value="<">
+                                                                &lt;
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="gte"
+                                                                value=">=">
+                                                                &gt;=
+                                                            </MenuItem>,
+                                                            <MenuItem
+                                                                key="lte"
+                                                                value="<=">
+                                                                &lt;=
+                                                            </MenuItem>,
+                                                        ]
                                                     }
-                                                    value={block.value || ""}
-                                                    onChange={(e) =>
-                                                        handleUpdateProperty(
-                                                            "value",
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    sx={{
-                                                        "& .MuiOutlinedInput-root":
-                                                            {
-                                                                height: 40,
-                                                                minHeight: 40,
-                                                                maxHeight: 40,
-                                                            },
-                                                        "& .MuiInputBase-input":
-                                                            {
-                                                                height: "20px !important",
-                                                                lineHeight:
-                                                                    "20px !important",
-                                                                paddingTop:
-                                                                    "10px !important",
-                                                                paddingBottom:
-                                                                    "10px !important",
-                                                                minWidth:
-                                                                    "100px",
-                                                                display: "flex",
-                                                                alignItems:
-                                                                    "center",
-                                                            },
-                                                    }}
-                                                />
-                                            )
-                                        }
-                                    })()}
+
+                                                    // Default fallback - show basic operators when no variable is selected
+                                                    return [
+                                                        <MenuItem
+                                                            key="eq"
+                                                            value="==">
+                                                            =
+                                                        </MenuItem>,
+                                                        <MenuItem
+                                                            key="ne"
+                                                            value="!=">
+                                                            !=
+                                                        </MenuItem>,
+                                                    ]
+                                                })()}
+                                            </Select>
+                                        </FormControl>
+                                    </Grid>
+                                    <Grid xs={4}>
+                                        {/* Dynamic value field based on variable type */}
+                                        {(() => {
+                                            const selectedVariable =
+                                                availableVariables.find(
+                                                    (v) =>
+                                                        v.fixupName ===
+                                                        block.variable,
+                                                )
+                                            if (!selectedVariable) {
+                                                return (
+                                                    <TextField
+                                                        fullWidth
+                                                        size="small"
+                                                        label="Value"
+                                                        value={
+                                                            block.value || ""
+                                                        }
+                                                        onChange={(e) =>
+                                                            handleUpdateProperty(
+                                                                "value",
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        sx={{
+                                                            "& .MuiOutlinedInput-root":
+                                                                {
+                                                                    height: 40,
+                                                                    minHeight: 40,
+                                                                    maxHeight: 40,
+                                                                },
+                                                            "& .MuiInputBase-input":
+                                                                {
+                                                                    height: "20px !important",
+                                                                    lineHeight:
+                                                                        "20px !important",
+                                                                    paddingTop:
+                                                                        "10px !important",
+                                                                    paddingBottom:
+                                                                        "10px !important",
+                                                                    minWidth:
+                                                                        "100px",
+                                                                    display:
+                                                                        "flex",
+                                                                    alignItems:
+                                                                        "center",
+                                                                },
+                                                        }}
+                                                    />
+                                                )
+                                            }
+
+                                            // Find the full variable data from formData to get type and enum values
+                                            const fullVariableData =
+                                                availableVariables.find(
+                                                    (v) =>
+                                                        v.fixupName ===
+                                                        block.variable,
+                                                ) ||
+                                                formData.variables?.find(
+                                                    (v) =>
+                                                        v.fixupName ===
+                                                        block.variable,
+                                                )
+
+                                            if (
+                                                fullVariableData?.type ===
+                                                "boolean"
+                                            ) {
+                                                return (
+                                                    <FormControl
+                                                        fullWidth
+                                                        size="small">
+                                                        <InputLabel>
+                                                            Value
+                                                        </InputLabel>
+                                                        <Select
+                                                            value={
+                                                                block.value ||
+                                                                "1"
+                                                            }
+                                                            onChange={(e) =>
+                                                                handleUpdateProperty(
+                                                                    "value",
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            label="Value"
+                                                            sx={{
+                                                                "& .MuiOutlinedInput-root":
+                                                                    {
+                                                                        height: 40,
+                                                                        minHeight: 40,
+                                                                        maxHeight: 40,
+                                                                    },
+                                                                "& .MuiSelect-select":
+                                                                    {
+                                                                        height: "20px !important",
+                                                                        lineHeight:
+                                                                            "20px !important",
+                                                                        paddingTop:
+                                                                            "10px !important",
+                                                                        paddingBottom:
+                                                                            "10px !important",
+                                                                        minWidth:
+                                                                            "100px",
+                                                                        display:
+                                                                            "flex",
+                                                                        alignItems:
+                                                                            "center",
+                                                                    },
+                                                            }}>
+                                                            <MenuItem value="1">
+                                                                True
+                                                            </MenuItem>
+                                                            <MenuItem value="0">
+                                                                False
+                                                            </MenuItem>
+                                                        </Select>
+                                                    </FormControl>
+                                                )
+                                            } else if (
+                                                fullVariableData?.type ===
+                                                    "enum" &&
+                                                fullVariableData?.enumValues
+                                            ) {
+                                                return (
+                                                    <FormControl
+                                                        fullWidth
+                                                        size="small">
+                                                        <InputLabel>
+                                                            Value
+                                                        </InputLabel>
+                                                        <Select
+                                                            value={
+                                                                block.value ||
+                                                                Object.keys(
+                                                                    fullVariableData.enumValues,
+                                                                )[0]
+                                                            }
+                                                            onChange={(e) =>
+                                                                handleUpdateProperty(
+                                                                    "value",
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            label="Value"
+                                                            sx={{
+                                                                "& .MuiOutlinedInput-root":
+                                                                    {
+                                                                        height: 40,
+                                                                        minHeight: 40,
+                                                                        maxHeight: 40,
+                                                                    },
+                                                                "& .MuiSelect-select":
+                                                                    {
+                                                                        height: "20px !important",
+                                                                        lineHeight:
+                                                                            "20px !important",
+                                                                        paddingTop:
+                                                                            "10px !important",
+                                                                        paddingBottom:
+                                                                            "10px !important",
+                                                                        minWidth:
+                                                                            "100px",
+                                                                        display:
+                                                                            "flex",
+                                                                        alignItems:
+                                                                            "center",
+                                                                    },
+                                                            }}>
+                                                            {Object.entries(
+                                                                fullVariableData.enumValues,
+                                                            ).map(
+                                                                ([
+                                                                    key,
+                                                                    value,
+                                                                ]) => (
+                                                                    <MenuItem
+                                                                        key={
+                                                                            key
+                                                                        }
+                                                                        value={
+                                                                            key
+                                                                        }>
+                                                                        <Box
+                                                                            sx={{
+                                                                                display:
+                                                                                    "flex",
+                                                                                alignItems:
+                                                                                    "center",
+                                                                                gap: 1,
+                                                                                py: 0.5,
+                                                                            }}>
+                                                                            <Typography
+                                                                                variant="body2"
+                                                                                sx={{
+                                                                                    fontWeight: 500,
+                                                                                }}>
+                                                                                {
+                                                                                    key
+                                                                                }
+                                                                            </Typography>
+                                                                            <Typography
+                                                                                variant="caption"
+                                                                                color="text.secondary">
+                                                                                (
+                                                                                {
+                                                                                    value
+                                                                                }
+
+                                                                                )
+                                                                            </Typography>
+                                                                        </Box>
+                                                                    </MenuItem>
+                                                                ),
+                                                            )}
+                                                        </Select>
+                                                    </FormControl>
+                                                )
+                                            } else {
+                                                return (
+                                                    <TextField
+                                                        fullWidth
+                                                        size="small"
+                                                        label="Value"
+                                                        type={
+                                                            fullVariableData?.type ===
+                                                            "number"
+                                                                ? "number"
+                                                                : "text"
+                                                        }
+                                                        value={
+                                                            block.value || ""
+                                                        }
+                                                        onChange={(e) =>
+                                                            handleUpdateProperty(
+                                                                "value",
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        sx={{
+                                                            "& .MuiOutlinedInput-root":
+                                                                {
+                                                                    height: 40,
+                                                                    minHeight: 40,
+                                                                    maxHeight: 40,
+                                                                },
+                                                            "& .MuiInputBase-input":
+                                                                {
+                                                                    height: "20px !important",
+                                                                    lineHeight:
+                                                                        "20px !important",
+                                                                    paddingTop:
+                                                                        "10px !important",
+                                                                    paddingBottom:
+                                                                        "10px !important",
+                                                                    minWidth:
+                                                                        "100px",
+                                                                    display:
+                                                                        "flex",
+                                                                    alignItems:
+                                                                        "center",
+                                                                },
+                                                        }}
+                                                    />
+                                                )
+                                            }
+                                        })()}
+                                    </Grid>
                                 </Grid>
-                            </Grid>
+                            )}
                         </Box>
 
                         {/* Then Blocks */}
@@ -4273,12 +4721,7 @@ const BLOCK_DEFINITIONS = {
     },
 }
 
-function Conditions({
-    item,
-    formData,
-    onUpdateConditions,
-    editingNames = {},
-}) {
+function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
     const [addDialogOpen, setAddDialogOpen] = useState(false)
     const [blocks, setBlocks] = useState([])
     // The package's config groups (Package Config), for Get Config blocks:
@@ -4651,7 +5094,8 @@ function Conditions({
             displayName: "Connection Count",
             fixupName: "$connectioncount",
             type: "number",
-            description: "Number of items connected to this item's input. Use to detect if item has connections (0 = no connections).",
+            description:
+                "Number of items connected to this item's input. Use to detect if item has connections (0 = no connections).",
             isSystemVariable: true,
         },
         {
@@ -5448,7 +5892,10 @@ function Conditions({
                     sx: { borderRadius: 3 },
                 }}>
                 <DialogTitle sx={{ pb: 1 }} component="div">
-                    <Typography variant="h6" component="div" sx={{ fontWeight: 600 }}>
+                    <Typography
+                        variant="h6"
+                        component="div"
+                        sx={{ fontWeight: 600 }}>
                         Add Prefab
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -5457,8 +5904,15 @@ function Conditions({
                 </DialogTitle>
                 <DialogContent>
                     {loadingPrefabs ? (
-                        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-                            <Typography color="text.secondary">Loading prefabs...</Typography>
+                        <Box
+                            sx={{
+                                display: "flex",
+                                justifyContent: "center",
+                                py: 4,
+                            }}>
+                            <Typography color="text.secondary">
+                                Loading prefabs...
+                            </Typography>
                         </Box>
                     ) : prefabs ? (
                         <>
@@ -5473,71 +5927,115 @@ function Conditions({
                                     direction="row"
                                     spacing={1}
                                     sx={{ flexWrap: "wrap", gap: 1 }}>
-                                    {prefabs.categories.map((category, index) => (
-                                        <Chip
-                                            key={category.name}
-                                            label={category.name}
-                                            onClick={() => setSelectedPrefabCategory(index)}
-                                            color={selectedPrefabCategory === index ? "primary" : "default"}
-                                            variant={selectedPrefabCategory === index ? "filled" : "outlined"}
-                                            sx={{
-                                                borderRadius: 2,
-                                                backgroundColor:
-                                                    selectedPrefabCategory === index
-                                                        ? "#d2b019ff"
-                                                        : "#3a3a3a",
-                                                color:
-                                                    selectedPrefabCategory === index
-                                                        ? "#000"
-                                                        : "#c3c7c9ff",
-                                                "&:hover": {
-                                                    transform: "translateY(-1px)",
-                                                    boxShadow: 2,
+                                    {prefabs.categories.map(
+                                        (category, index) => (
+                                            <Chip
+                                                key={category.name}
+                                                label={category.name}
+                                                onClick={() =>
+                                                    setSelectedPrefabCategory(
+                                                        index,
+                                                    )
+                                                }
+                                                color={
+                                                    selectedPrefabCategory ===
+                                                    index
+                                                        ? "primary"
+                                                        : "default"
+                                                }
+                                                variant={
+                                                    selectedPrefabCategory ===
+                                                    index
+                                                        ? "filled"
+                                                        : "outlined"
+                                                }
+                                                sx={{
+                                                    borderRadius: 2,
                                                     backgroundColor:
-                                                        selectedPrefabCategory === index
-                                                            ? "#e6c34d"
-                                                            : "#555",
-                                                },
-                                                transition: "all 0.2s ease-in-out",
-                                            }}
-                                        />
-                                    ))}
+                                                        selectedPrefabCategory ===
+                                                        index
+                                                            ? "#d2b019ff"
+                                                            : "#3a3a3a",
+                                                    color:
+                                                        selectedPrefabCategory ===
+                                                        index
+                                                            ? "#000"
+                                                            : "#c3c7c9ff",
+                                                    "&:hover": {
+                                                        transform:
+                                                            "translateY(-1px)",
+                                                        boxShadow: 2,
+                                                        backgroundColor:
+                                                            selectedPrefabCategory ===
+                                                            index
+                                                                ? "#e6c34d"
+                                                                : "#555",
+                                                    },
+                                                    transition:
+                                                        "all 0.2s ease-in-out",
+                                                }}
+                                            />
+                                        ),
+                                    )}
                                 </Stack>
                             </Box>
 
                             {prefabs.categories[selectedPrefabCategory] && (
                                 <>
-                                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                        {prefabs.categories[selectedPrefabCategory].description}
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                        sx={{ mb: 2 }}>
+                                        {
+                                            prefabs.categories[
+                                                selectedPrefabCategory
+                                            ].description
+                                        }
                                     </Typography>
                                     <List sx={{ pt: 0 }}>
-                                        {prefabs.categories[selectedPrefabCategory].prefabs.map((prefab) => (
+                                        {prefabs.categories[
+                                            selectedPrefabCategory
+                                        ].prefabs.map((prefab) => (
                                             <ListItem
                                                 key={prefab.id}
                                                 disablePadding
                                                 sx={{ mb: 1 }}>
                                                 <ListItemButton
-                                                    onClick={() => applyPrefab(prefab)}
+                                                    onClick={() =>
+                                                        applyPrefab(prefab)
+                                                    }
                                                     sx={{
                                                         borderRadius: 2,
                                                         border: "1px solid",
                                                         borderColor: "#555",
-                                                        backgroundColor: "#2a2d30",
+                                                        backgroundColor:
+                                                            "#2a2d30",
                                                         "&:hover": {
-                                                            borderColor: "#d2b019ff",
-                                                            backgroundColor: "rgba(210, 176, 25, 0.1)",
+                                                            borderColor:
+                                                                "#d2b019ff",
+                                                            backgroundColor:
+                                                                "rgba(210, 176, 25, 0.1)",
                                                         },
-                                                        transition: "all 0.2s ease-in-out",
+                                                        transition:
+                                                            "all 0.2s ease-in-out",
                                                     }}>
                                                     <ListItemText
                                                         primary={
-                                                            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                                                            <Typography
+                                                                variant="subtitle2"
+                                                                sx={{
+                                                                    fontWeight: 600,
+                                                                }}>
                                                                 {prefab.name}
                                                             </Typography>
                                                         }
                                                         secondary={
-                                                            <Typography variant="body2" color="text.secondary">
-                                                                {prefab.description}
+                                                            <Typography
+                                                                variant="body2"
+                                                                color="text.secondary">
+                                                                {
+                                                                    prefab.description
+                                                                }
                                                             </Typography>
                                                         }
                                                     />
@@ -5550,7 +6048,9 @@ function Conditions({
                         </>
                     ) : (
                         <Box sx={{ py: 4, textAlign: "center" }}>
-                            <Typography color="error">Failed to load prefabs</Typography>
+                            <Typography color="error">
+                                Failed to load prefabs
+                            </Typography>
                         </Box>
                     )}
                 </DialogContent>
