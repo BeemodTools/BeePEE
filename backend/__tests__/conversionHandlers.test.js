@@ -69,13 +69,11 @@ describe("making the item's model from the icon maker's model", () => {
         ])
         expect(findItem).toHaveBeenCalledWith("My_Item")
         expect(instanceModel).toHaveBeenCalledWith(item, "0")
-        // Its editor model leaves out what's behind the floor (the
-        // instance's z = -64), and has no low-detail OBJ to be made of
         expect(convertAndInstallMDL).toHaveBeenCalledWith(
             objPath,
             "/package",
             "my_item",
-            { scale: 1, frame: { surface: -64, embedded: [] } },
+            { scale: 1 },
         )
         // The previews are closed before the model's files are used
         expect(closeAllModelPreviewWindows.mock.invocationCallOrder[0]).toBeLessThan(

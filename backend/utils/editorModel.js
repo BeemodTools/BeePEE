@@ -6,8 +6,6 @@
  * - corners that are the same (material, position, UV and normal) become one
  *   vertex: studiomdl only shares the corners of an OBJ that use the same
  *   v/vt/vn indices, and BeePEE's give props' corners their own vt and vn
- * - faces behind the surface the item is placed on go (see behindSurface.js),
- *   except in the voxels it embeds into
  * - a model still over MAX_VERTICES is simplified until it fits, or until
  *   simplifying it more would change its shape by over MAX_ERROR (then it
  *   stays over: a big model of many props, like a gantry with dozens of
@@ -43,12 +41,6 @@ const MAX_ERROR = 8
  * the surface (meshoptimizer weighs them in the model's size)
  */
 const ATTRIBUTE_WEIGHTS = [1, 1, 0.5, 0.5, 0.5]
-
-/** What a vertex takes in the model cache: the VVD's 48 bytes and its tangent */
-const VERTEX_BYTES = 64
-
-/** Less than this behind the surface is touching it, or rounding */
-const TOLERANCE = 1
 
 /** Corners closer than these are the same */
 const POSITION_STEP = 1e-4
@@ -196,54 +188,6 @@ function mergeCorners(obj) {
 /** How many vertices a mesh's triangles use */
 const usedVertices = (triangles) => new Set(triangles).size
 
-/** Whether a point is in one of the voxels an item embeds into */
-const inEmbedded = (frame, point) =>
-    frame.embedded.some(({ min, max }) =>
-        point.every(
-            (value, axis) =>
-                value >= min[axis] - TOLERANCE &&
-                value <= max[axis] + TOLERANCE,
-        ),
-    )
-
-/**
- * Leave out the triangles behind the surface the item is on (in the wall or
- * floor), and the ones on the surface that face into it, except in the
- * voxels the item embeds into
- * @param {{surface: number, embedded: {min: number[], max: number[]}[]}} frame - behindSurface.js's itemFrame
- */
-function cullBehindSurface(mesh, frame) {
-    const kept = []
-    const { positions, triangles } = mesh
-    for (let i = 0; i < triangles.length; i += 3) {
-        const corners = [triangles[i], triangles[i + 1], triangles[i + 2]]
-        const points = corners.map((vertex) => positions[vertex])
-        const hidden = () => {
-            if (points.some((p) => p[2] > frame.surface + TOLERANCE)) {
-                return false
-            }
-            if (points.some((p) => inEmbedded(frame, p))) return false
-            // Behind it, or going into it from its surface
-            if (points.some((p) => p[2] < frame.surface - TOLERANCE)) {
-                return true
-            }
-            // On the surface: hidden when it faces into it
-            const [a, b, c] = points
-            const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
-            const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
-            const normalZ = ab[0] * ac[1] - ab[1] * ac[0]
-            const length = Math.hypot(
-                ab[1] * ac[2] - ab[2] * ac[1],
-                ab[2] * ac[0] - ab[0] * ac[2],
-                normalZ,
-            )
-            return length > 0 && normalZ / length < -0.5
-        }
-        if (!hidden()) kept.push(...corners)
-    }
-    return { ...mesh, triangles: kept }
-}
-
 /**
  * Simplify a mesh until its triangles use at most maxVertices vertices,
  * keeping as many triangles as that allows, but without moving its surface
@@ -359,23 +303,20 @@ function writeObj(mesh, turn, mtllib) {
 /**
  * Make an editor model of one of BeePEE's OBJs
  * @param {string} objText - The OBJ (Three.js frame)
- * @param {{frame?: Object|null, mtllib?: string, maxVertices?: number, maxError?: number, permissive?: boolean}} [options]
- *   frame: the item's (behindSurface.js's itemFrame), to leave out what's
- *   behind its surface; null for items outside the map. mtllib: the MTL the
- *   OBJs name (the source's by default). The others are simplifyMesh's.
- * @returns {Promise<{studiomdlObj: string, previewObj: string, counts: {source: number, merged: number, inFront: number, vertices: number}}>}
+ * @param {{mtllib?: string, maxVertices?: number, maxError?: number, permissive?: boolean}} [options]
+ *   mtllib: the MTL the OBJs name (the source's by default). The others are
+ *   simplifyMesh's.
+ * @returns {Promise<{studiomdlObj: string, previewObj: string, counts: {source: number, merged: number, vertices: number}}>}
  *   studiomdlObj: what studiomdl compiles; previewObj: the same in the
  *   Three.js frame; counts: its vertices as it was, after merging corners,
- *   after leaving out what's behind the surface, and in the end
+ *   and in the end
  */
 async function makeEditorModel(objText, options = {}) {
     const maxVertices = options.maxVertices ?? MAX_VERTICES
     const obj = readObj(objText)
     let mesh = mergeCorners(obj)
     const merged = usedVertices(mesh.triangles)
-    if (options.frame) mesh = cullBehindSurface(mesh, options.frame)
-    const inFront = usedVertices(mesh.triangles)
-    if (inFront > maxVertices) {
+    if (merged > maxVertices) {
         mesh = await simplifyMesh(mesh, { ...options, maxVertices })
     }
     const mtllib = options.mtllib ?? obj.mtllib
@@ -385,7 +326,6 @@ async function makeEditorModel(objText, options = {}) {
         counts: {
             source: obj.vertices,
             merged,
-            inFront,
             vertices: usedVertices(mesh.triangles),
         },
     }
@@ -499,7 +439,6 @@ module.exports = {
     MAX_VERTICES,
     MAX_ERROR,
     MODEL_CACHE_BYTES,
-    VERTEX_BYTES,
     LOW_DETAIL_SUFFIX,
     EDITOR_SUFFIX,
     makeEditorModel,
@@ -507,7 +446,6 @@ module.exports = {
     packageEditorModels,
     readObj,
     mergeCorners,
-    cullBehindSurface,
     simplifyMesh,
     writeObj,
 }

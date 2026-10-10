@@ -115,9 +115,9 @@ const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
  * next to the OBJ "x.obj": for studiomdl, in Source's axes
  * ("x_sourcecoords.obj"), and for previews ("x_editor.obj" and its MTL)
  * @param {string} objPath - BeePEE's OBJ (Three.js frame)
- * @param {{sourceObjPath?: string, frame?: Object|null}} options
+ * @param {{sourceObjPath?: string}} options
  *   sourceObjPath: an OBJ to make it of instead (the VMF's props at their
- *   lowest detail); frame: the item's (behindSurface.js's itemFrame)
+ *   lowest detail)
  * @returns {Promise<string>} the path of the OBJ for studiomdl
  */
 async function writeEditorModel(objPath, options) {
@@ -133,7 +133,6 @@ async function writeEditorModel(objPath, options) {
     if (hasMtl) fs.copyFileSync(sourceMtl, editorMtlPath)
 
     const made = await makeEditorModel(source, {
-        frame: options.frame ?? null,
         mtllib: hasMtl ? path.basename(editorMtlPath) : undefined,
     })
     const studiomdlObjPath = `${base}_sourcecoords.obj`
@@ -149,12 +148,7 @@ async function writeEditorModel(objPath, options) {
             `${grouped(counts.merged)} with the corners that are the same shared`,
         )
     }
-    if (counts.inFront < counts.merged) {
-        steps.push(
-            `${grouped(counts.inFront)} without what's behind the surface it's on`,
-        )
-    }
-    if (counts.vertices < counts.inFront) {
+    if (counts.vertices < counts.merged) {
         steps.push(`${grouped(counts.vertices)} simplified`)
     }
     console.log(`Editor model: ${steps.join(", ")}`)
@@ -169,7 +163,6 @@ async function writeEditorModel(objPath, options) {
  * @param {Object} options - Conversion options
  * @param {string} options.packageMaterialsDir - Directory containing the VTF/VMT materials for this model
  * @param {string} [options.sourceObjPath] - Make the editor model of this OBJ instead (writeEditorModel's)
- * @param {Object} [options.frame] - The item's frame (writeEditorModel's)
  * @returns {Promise<{mdlPath: string, vvdPath: string, vtxPath: string}>}
  */
 async function convertObjToMDL(objPath, outputDir, options = {}) {
@@ -712,7 +705,6 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         materialsFolder: materialsFolderName, // Use shared folder name for $cdmaterials
         modelFolder: modelFolderName, // Use shared folder for all model variants
         sourceObjPath: options.sourceObjPath,
-        frame: options.frame,
     })
 
     // Step 3: Copy MDL files to package

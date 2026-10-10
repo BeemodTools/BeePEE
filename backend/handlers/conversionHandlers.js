@@ -12,7 +12,6 @@ const { fixInstancePath } = require("./instanceHandlers")
 const { closeAllModelPreviewWindows } = require("../items/itemEditor")
 const { instanceModel, keepMadeModels, findItem } = require("./iconHandlers")
 const { logger } = require("../utils/logger")
-const { itemFrame } = require("../utils/behindSurface")
 
 /** "1 model", "3 models" */
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -220,19 +219,6 @@ async function convertInstance(event, item, instanceKey, options) {
 }
 
 /**
- * Where the item's instances are measured from (behindSurface.js's
- * itemFrame), for its editor model to leave out what's behind its surface;
- * null when it can't tell
- */
-function frameOf(item) {
-    try {
-        return itemFrame(item.getEditorItems().Item)
-    } catch {
-        return null
-    }
-}
-
-/**
  * Compile the item's OBJ to an MDL and stage it as the item's model (applied
  * when the item is saved)
  * @param {{scale?: number, lowDetailObjPath?: string|null}} options
@@ -252,7 +238,6 @@ async function makeModel(item, objPath, options) {
             itemName,
             {
                 scale: options.scale || 1.0,
-                frame: frameOf(item),
                 ...(options.lowDetailObjPath
                     ? { sourceObjPath: options.lowDetailObjPath }
                     : {}),
@@ -496,7 +481,6 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         message: `Converting ${variantResults.length} models to MDL format...`,
     })
 
-    const frame = frameOf(item)
     const compileModel = async (variant) => {
         const { instancePath } = variant
 
@@ -513,7 +497,6 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
                     sharedModelFolder: sharedFolderName,
                     // Compiled alongside the other variants
                     logBuffered: true,
-                    frame,
                     ...(variant.lowDetailObjPath
                         ? { sourceObjPath: variant.lowDetailObjPath }
                         : {}),

@@ -5,11 +5,9 @@ const {
     makeEditorModel,
     readObj,
     mergeCorners,
-    cullBehindSurface,
     modelSize,
     packageEditorModels,
 } = require("../utils/editorModel")
-const { itemFrame } = require("../utils/behindSurface")
 
 /** An OBJ position line in BeePEE's Three.js frame, from Source's axes */
 const v = ([x, y, z]) => `v ${x} ${z} ${-y}`
@@ -55,12 +53,7 @@ describe("editor models: corners", () => {
     test("shares the corners that are the same, as studiomdl needs", async () => {
         const { studiomdlObj, previewObj, counts } =
             await makeEditorModel(square())
-        expect(counts).toEqual({
-            source: 6,
-            merged: 4,
-            inFront: 4,
-            vertices: 4,
-        })
+        expect(counts).toEqual({ source: 6, merged: 4, vertices: 4 })
         expect(corners(studiomdlObj)).toBe(4)
         expect(corners(previewObj)).toBe(4)
         expect(studiomdlObj).toContain("mtllib square.mtl")
@@ -93,105 +86,6 @@ describe("editor models: corners", () => {
         expect(positions(previewObj)[0]).toEqual([10, 30, -20])
         // Normals the same way: Three.js's -Z is Source's +Y, then (y, -x, z)
         expect(studiomdlObj).toContain("vn 1 0 0")
-    })
-})
-
-describe("editor models: behind the surface", () => {
-    const frame = { surface: -64, embedded: [] }
-    const mesh = (triangles) =>
-        mergeCorners(
-            readObj(
-                triangles
-                    .flatMap((triangle, i) => [
-                        ...triangle.map(v),
-                        `f ${i * 3 + 1} ${i * 3 + 2} ${i * 3 + 3}`,
-                    ])
-                    .join("\n"),
-            ),
-        )
-    const kept = (triangles, itemFrame = frame) =>
-        cullBehindSurface(mesh(triangles), itemFrame).triangles.length / 3
-
-    test("keeps what's in front of the surface, or sticks out of it", () => {
-        expect(
-            kept([
-                [
-                    [0, 0, 0],
-                    [10, 0, 0],
-                    [0, 10, 0],
-                ],
-            ]),
-        ).toBe(1)
-        expect(
-            kept([
-                [
-                    [0, 0, -64],
-                    [10, 0, -64],
-                    [0, 0, 32],
-                ],
-            ]),
-        ).toBe(1)
-    })
-
-    test("leaves out what's behind it, or goes into it from the surface", () => {
-        expect(
-            kept([
-                [
-                    [0, 0, -70],
-                    [10, 0, -70],
-                    [0, 10, -90],
-                ],
-            ]),
-        ).toBe(0)
-        expect(
-            kept([
-                [
-                    [0, 0, -64],
-                    [10, 0, -64],
-                    [0, 0, -100],
-                ],
-            ]),
-        ).toBe(0)
-    })
-
-    test("leaves out faces on the surface that face into it", () => {
-        // Counter-clockwise from above: facing up
-        expect(
-            kept([
-                [
-                    [0, 0, -64],
-                    [10, 0, -64],
-                    [0, 10, -64],
-                ],
-            ]),
-        ).toBe(1)
-        expect(
-            kept([
-                [
-                    [0, 0, -64],
-                    [0, 10, -64],
-                    [10, 0, -64],
-                ],
-            ]),
-        ).toBe(0)
-    })
-
-    test("keeps what's in the voxels the item embeds into", () => {
-        const embedding = itemFrame({
-            Exporting: { EmbeddedVoxels: { Voxel: { Pos: "0 0 0" } } },
-        })
-        const inVoxel = [
-            [0, 0, -100],
-            [10, 0, -100],
-            [0, 10, -120],
-        ]
-        const pastIt = [
-            [200, 0, -100],
-            [210, 0, -100],
-            [200, 10, -120],
-        ]
-        expect(kept([inVoxel, pastIt], embedding)).toBe(1)
-        expect(kept([inVoxel, pastIt])).toBe(0)
     })
 })
 
@@ -269,7 +163,7 @@ describe("editor models: simplifying", () => {
         const { studiomdlObj, counts } = await makeEditorModel(grid(60), {
             maxVertices: 500,
         })
-        expect(counts.inFront).toBe(61 * 61)
+        expect(counts.merged).toBe(61 * 61)
         expect(counts.vertices).toBeLessThanOrEqual(500)
         expect(counts.vertices).toBeGreaterThan(400)
         expect(corners(studiomdlObj)).toBe(counts.vertices)
@@ -284,7 +178,7 @@ describe("editor models: simplifying", () => {
             maxVertices: 50,
             maxError: 0.5,
         })
-        expect(counts.inFront).toBe(23 * 48 + 2)
+        expect(counts.merged).toBe(23 * 48 + 2)
         expect(counts.vertices).toBeGreaterThan(500)
 
         const loose = await makeEditorModel(ball(48, 24), {
