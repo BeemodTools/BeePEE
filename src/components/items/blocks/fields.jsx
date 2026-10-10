@@ -10,6 +10,7 @@ import {
     Popper,
     Switch,
     TextField,
+    Tooltip,
     Typography,
 } from "@mui/material"
 import { ColorPickerButton } from "../../ColorPicker"
@@ -45,6 +46,32 @@ export function Word({ children, small = false }) {
             sx={{ fontSize: small ? 12 : 14, color: DIM, flex: "none" }}>
             {children}
         </Typography>
+    )
+}
+
+/**
+ * Text on one line, cut off with "..." when it's too long (a list's file
+ * names): hovered then, all of it shows. Typography's props otherwise.
+ */
+export function ClippedText({ children, ...props }) {
+    const [clipped, setClipped] = useState(false)
+    return (
+        <Tooltip
+            title={clipped ? children : ""}
+            placement="right"
+            disableInteractive>
+            <Typography
+                noWrap
+                {...props}
+                onMouseEnter={(e) =>
+                    setClipped(
+                        e.currentTarget.scrollWidth >
+                            e.currentTarget.clientWidth,
+                    )
+                }>
+                {children}
+            </Typography>
+        </Tooltip>
     )
 }
 
@@ -238,16 +265,13 @@ export function FixupField({
             renderOption={({ key, ...props }, option) => (
                 <Box component="li" key={key} {...props}>
                     <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" noWrap>
-                            {option.name}
-                        </Typography>
-                        <Typography
+                        <ClippedText variant="body2">{option.name}</ClippedText>
+                        <ClippedText
                             variant="caption"
                             color="text.secondary"
-                            noWrap
                             component="div">
                             In {option.files.join(", ")}
-                        </Typography>
+                        </ClippedText>
                     </Box>
                 </Box>
             )}
@@ -717,6 +741,7 @@ export function MessageField({
                     sx={{
                         mt: 0.5,
                         minWidth: 240,
+                        maxWidth: 360,
                         maxHeight: 280,
                         overflow: "auto",
                     }}>
@@ -730,20 +755,17 @@ export function MessageField({
                                     e.preventDefault()
                                     pick(fixup)
                                 }}>
-                                <ListItemText
-                                    primary={fixup.name}
-                                    secondary={fixup.about}
-                                    slotProps={{
-                                        primary: {
-                                            fontFamily: MONO,
-                                            fontSize: 13,
-                                        },
-                                        secondary: {
-                                            fontSize: 12,
-                                            noWrap: true,
-                                        },
-                                    }}
-                                />
+                                <Box sx={{ minWidth: 0 }}>
+                                    <ClippedText
+                                        sx={{ fontFamily: MONO, fontSize: 13 }}>
+                                        {fixup.name}
+                                    </ClippedText>
+                                    <ClippedText
+                                        component="div"
+                                        sx={{ fontSize: 12, color: DIM }}>
+                                        {fixup.about}
+                                    </ClippedText>
+                                </Box>
                             </MenuItem>
                         ))}
                     </MenuList>

@@ -20,6 +20,7 @@ import { AddButton, BlockCard, InsertionLine, TypeTile, wellLook } from "./card"
 import { ConfigValueField, configPicker } from "./configFields"
 import { testId, testWellId, useDragState } from "./dragging"
 import {
+    ClippedText,
     ConfigValueInput,
     FIELD,
     SelectField,
@@ -501,16 +502,13 @@ function ItemField({ test, onChange, ctx, errors }) {
             renderOption={({ key, ...props }, option) => (
                 <Box component="li" key={key} {...props}>
                     <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="body2" noWrap>
-                            {option.name}
-                        </Typography>
-                        <Typography
+                        <ClippedText variant="body2">{option.name}</ClippedText>
+                        <ClippedText
                             variant="caption"
                             color="text.secondary"
-                            noWrap
                             component="div">
                             {option.id}
-                        </Typography>
+                        </ClippedText>
                     </Box>
                 </Box>
             )}
