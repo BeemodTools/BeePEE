@@ -74,6 +74,10 @@ const RESULT_BLOCKS = new Set([
     "setInstVar",
     "randomSelection",
     "getConfig",
+    "random",
+    "randomNumber",
+    "operation",
+    "error",
 ])
 
 /** Whether a condition (as a JS object) has an Else */
@@ -97,9 +101,9 @@ function unknownBlock(block) {
 }
 
 /**
- * An If block's test of a config value (test "config"): BEE2's ItemConfig
- * test, whether the value players set in its ItemVar menu (a widget of a
- * config group, Package Config's or another package's) is the block's.
+ * A test of a config value (in an If block's slot): BEE2's ItemConfig test,
+ * whether the value players set in its ItemVar menu (a widget of a config
+ * group, Package Config's or another package's) is the test's.
  * BEE2 compares the text; with no value (no such group or widget) it's
  * false. "!=" is "!ItemConfig", its opposite. A timer widget's slot is as a
  * Get Config block's: a set one ("speed[7]", "speed[0]" the infinite one) or
@@ -108,29 +112,29 @@ function unknownBlock(block) {
  * 4.46.1 stops compiling on, see the getConfig block). Null without a group,
  * widget or fixup.
  */
-function configTest(block) {
-    const group = String(block.group ?? "").trim()
-    const widget = String(block.widget ?? "").trim()
+function configTest(test) {
+    const group = String(test.group ?? "").trim()
+    const widget = String(test.widget ?? "").trim()
     if (!group || !widget) return null
     const itemConfig = (name) => ({
-        ItemConfig: { ID: group, Name: name, Value: String(block.value ?? "") },
+        ItemConfig: { ID: group, Name: name, Value: String(test.value ?? "") },
     })
-    const timer = String(block.timer ?? "")
-    let test
-    if (!timer) test = itemConfig(widget)
-    else if (timer === "inf") test = itemConfig(`${widget}[0]`)
+    const timer = String(test.timer ?? "")
+    let written
+    if (!timer) written = itemConfig(widget)
+    else if (timer === "inf") written = itemConfig(`${widget}[0]`)
     else if (timer !== "match") {
         const value = Math.min(
             LAST_TIMER,
             Math.max(FIRST_TIMER, Math.round(Number(timer)) || FIRST_TIMER),
         )
-        test = itemConfig(`${widget}[${value}]`)
+        written = itemConfig(`${widget}[${value}]`)
     } else {
-        const match = String(block.matchVariable ?? "").trim()
+        const match = String(test.matchVariable ?? "").trim()
         if (!match) return null
         const fixup = match.startsWith("$") ? match : `$${match}`
-        test =
-            block.infinite === "inf"
+        written =
+            test.infinite === "inf"
                 ? itemConfig(`${widget}[${fixup}]`)
                 : // Slot 3 under 3, else the fixup's: the fixup is tested
                   // first, so a slot is only read when it's the one
@@ -149,10 +153,46 @@ function configTest(block) {
                       },
                   }
     }
-    if (block.operator !== "!=") return test
-    const [[key, body]] = Object.entries(test)
+    if (test.operator !== "!=") return written
+    const [[key, body]] = Object.entries(written)
     return { [`!${key}`]: body }
 }
+
+/**
+ * [key, value] pairs as a VDF JSON object: a key that repeats has a list of
+ * its values, in the order they come
+ */
+function entriesObject(entries) {
+    const object = {}
+    for (const [key, value] of entries) {
+        object[key] = key in object ? [].concat(object[key], value) : value
+    }
+    return object
+}
+
+/** The blocks in a block's containers (an If's actions, a Random's options...) */
+const BLOCK_CONTAINERS = ["thenBlocks", "elseBlocks", "cases", "options"]
+
+/** Blocks, and every block in them */
+const everyBlockOf = (blocks = []) =>
+    blocks.flatMap((block) =>
+        block && typeof block === "object"
+            ? [
+                  block,
+                  ...BLOCK_CONTAINERS.flatMap((key) =>
+                      Array.isArray(block[key]) ? everyBlockOf(block[key]) : [],
+                  ),
+              ]
+            : [],
+    )
+
+/**
+ * The ID of the TransToken with a Show Error block's message, in the
+ * package's info.txt: the item's and the block's (BEE2 casefolds it, and
+ * stops loading the package on one it has twice)
+ */
+const errorTokenId = (itemId, blockId) =>
+    `BEEPEE_ERROR_${itemId}_${blockId}`.replace(/\W+/g, "_").toUpperCase()
 
 /** Whether there's a file at the path */
 function isFile(file) {
@@ -2223,6 +2263,10 @@ class Item {
         const metaData = fs.existsSync(this.paths.meta)
             ? JSON.parse(fs.readFileSync(this.paths.meta, "utf-8"))
             : {}
+        // The ones it had: their error messages go with them
+        const previousBlocks = Array.isArray(metaData.vbsp_blocks)
+            ? metaData.vbsp_blocks
+            : []
         if (blocks.length > 0) metaData.vbsp_blocks = blocks
         else delete metaData.vbsp_blocks
         delete metaData._vbsp_conditions_imported
@@ -2234,7 +2278,64 @@ class Item {
         // Sync in-memory metadata to prevent stale data
         // (prevents updateMetadata() from overwriting vbsp_blocks)
         this.metadata = metaData
+        this.saveErrorMessages(blocks, previousBlocks)
         return true
+    }
+
+    /**
+     * The messages of the item's Show Error blocks, as TransTokens in the
+     * package's info.json, where BEE2's Error result reads them (info.txt).
+     * The ones of the blocks it had before (previous) and doesn't have
+     * anymore go.
+     */
+    saveErrorMessages(blocks, previous = []) {
+        const tokenIds = (list) =>
+            everyBlockOf(list)
+                .filter((block) => block.type === "error")
+                .map((block) => errorTokenId(this.id, block.id))
+        const wanted = everyBlockOf(blocks)
+            .filter(
+                (block) =>
+                    block.type === "error" &&
+                    String(block.message ?? "").trim(),
+            )
+            .map((block) => {
+                const lines = String(block.message).trim().split(/\r?\n/)
+                return {
+                    ID: errorTokenId(this.id, block.id),
+                    Text: lines.length === 1 ? lines[0] : lines,
+                }
+            })
+        let info
+        try {
+            info = JSON.parse(fs.readFileSync(this.infoPath, "utf-8"))
+        } catch (error) {
+            if (wanted.length > 0) {
+                console.warn(
+                    `Failed to save the error messages of "${this.name}" in info.json: ${error.message}`,
+                )
+            }
+            return
+        }
+        const key =
+            Object.keys(info).find((k) => k.toLowerCase() === "transtoken") ??
+            "TransToken"
+        // BEE2 casefolds the IDs
+        const replaced = new Set([
+            ...tokenIds(previous),
+            ...wanted.map((token) => token.ID),
+        ])
+        const kept = [info[key] ?? []]
+            .flat()
+            .filter(
+                (token) => !replaced.has(String(token?.ID ?? "").toUpperCase()),
+            )
+        const tokens = [...kept, ...wanted]
+        const before = JSON.stringify(info[key] ?? null)
+        if (tokens.length === 0) delete info[key]
+        else info[key] = tokens.length === 1 ? tokens[0] : tokens
+        if (JSON.stringify(info[key] ?? null) === before) return
+        fs.writeFileSync(this.infoPath, JSON.stringify(info, null, 4))
     }
 
     /**
@@ -2301,6 +2402,143 @@ class Item {
             return "1"
         }
 
+        // A fixup's value as an instVar test has it (as If blocks wrote it
+        // before they had a slot)
+        const fixupTest = (variable, operator, value) => {
+            const modified = applyTimerLogic(variable, value)
+            // Only convert to boolean for boolean variables, use raw value for enums
+            const written = variable?.includes("cube_type")
+                ? modified
+                : convertBooleanValue(modified, variable)
+            return `${variable || ""} ${operator || "=="} ${written}`
+        }
+
+        /**
+         * A test in an If block's slot as BEE2's tests: [key, value] pairs, all
+         * of them true (a condition's tests), or null while it isn't
+         * finished (an empty slot, a test without what it tests)
+         */
+        const testEntries = (test) => {
+            if (!test || typeof test !== "object") return null
+            const parts = () => {
+                const each = (test.tests ?? []).map(testEntries)
+                return each.length > 0 && each.every(Boolean) ? each : null
+            }
+            switch (test.type) {
+                case "fixup":
+                    if (!String(test.variable ?? "").trim()) return null
+                    return [
+                        [
+                            "instVar",
+                            fixupTest(test.variable, test.operator, test.value),
+                        ],
+                    ]
+                case "config": {
+                    const written = configTest(test)
+                    return written ? Object.entries(written) : null
+                }
+                case "mode":
+                    return [["ifMode", test.mode === "sp" ? "sp" : "coop"]]
+                case "item": {
+                    const item = String(test.item ?? "").trim()
+                    if (!item) return null
+                    // BEE2's hasInst is true when the map has none of the
+                    // item's instances (2.4.44 to 2.4.46.1, and its dev
+                    // branch), against its docs: "!hasInst" is that it has one
+                    return [
+                        ["!hasInst", item.startsWith("<") ? item : `<${item}>`],
+                    ]
+                }
+                case "random": {
+                    // BEE2 rolls once for an instance and seed: a seed of its
+                    // own, so two tests don't roll the same
+                    const chance = Math.min(
+                        100,
+                        Math.max(0, Math.round(Number(test.chance)) || 0),
+                    )
+                    return [
+                        [
+                            "random",
+                            {
+                                chance: String(chance),
+                                ...(test.seed
+                                    ? { seed: String(test.seed) }
+                                    : {}),
+                            },
+                        ],
+                    ]
+                }
+                case "space": {
+                    // BEE2's BlockType: in voxels along the instance's axes,
+                    // 0 0 0 the one the item is placed on
+                    const block = String(test.block ?? "").trim()
+                    if (!block) return null
+                    // x, y and z (or as BEE2 has it, "x y z")
+                    const offset = (
+                        Array.isArray(test.offset)
+                            ? test.offset
+                            : String(test.offset ?? "0 0 0")
+                                  .trim()
+                                  .split(/\s+/)
+                    ).map((n) => String(Math.round(Number(n)) || 0))
+                    while (offset.length < 3) offset.push("0")
+                    return [
+                        [
+                            "BlockType",
+                            {
+                                offset: offset.slice(0, 3).join(" "),
+                                type: block,
+                            },
+                        ],
+                    ]
+                }
+                case "and": {
+                    // A condition's tests are all true already
+                    const each = parts()
+                    return each ? each.flat() : null
+                }
+                case "or": {
+                    const each = parts()
+                    return each
+                        ? [["OR", entriesObject(each.map(asOneTest))]]
+                        : null
+                }
+                case "not": {
+                    const inner = testEntries(test.test)
+                    if (!inner) return null
+                    // "!" before a test is its opposite (two cancel out)
+                    const [key, value] = asOneTest(inner)
+                    return [
+                        [key.startsWith("!") ? key.slice(1) : `!${key}`, value],
+                    ]
+                }
+                default:
+                    return null
+            }
+        }
+        // Tests as one: the test, or AND of them
+        const asOneTest = (entries) =>
+            entries.length === 1 ? entries[0] : ["AND", entriesObject(entries)]
+
+        // The package's ID (Show Error blocks' messages are its TransTokens)
+        let packageId
+        const packageIdOf = () => {
+            if (packageId === undefined) {
+                try {
+                    const info = JSON.parse(
+                        fs.readFileSync(this.infoPath, "utf-8"),
+                    )
+                    const key = Object.keys(info).find(
+                        (k) => k.toLowerCase() === "id",
+                    )
+                    packageId = String(info[key] ?? "")
+                } catch {
+                    packageId = ""
+                }
+            }
+            return packageId
+        }
+
         // Convert a single block to VBSP format
         const convertBlockToVbsp = (block) => {
             // Helper function to process child blocks
@@ -2365,26 +2603,26 @@ class Item {
 
             switch (block.type) {
                 case "if":
-                    // A config value's test: one BeePEE didn't write before,
+                    // The test in its slot: one BeePEE didn't write before,
                     // and nothing while it isn't finished
-                    if (block.test === "config" && legacy) {
+                    if (block.condition !== undefined && legacy) {
                         return unknownBlock(block)
                     }
-                    const ifConfig =
-                        block.test === "config" ? configTest(block) : null
-                    if (block.test === "config" && !ifConfig) return {}
-                    const modifiedIfValue = applyTimerLogic(
-                        block.variable,
-                        block.value,
-                    )
-                    // Only convert to boolean for boolean variables, use raw value for enums
-                    const ifValue = block.variable?.includes("cube_type")
-                        ? modifiedIfValue
-                        : convertBooleanValue(modifiedIfValue, block.variable)
-                    const ifOperator = block.operator || "=="
-                    const ifResult = ifConfig ?? {
-                        instVar: `${block.variable || ""} ${ifOperator} ${ifValue}`,
-                    }
+                    const ifTests =
+                        block.condition !== undefined
+                            ? testEntries(block.condition)
+                            : [
+                                  [
+                                      "instVar",
+                                      fixupTest(
+                                          block.variable,
+                                          block.operator,
+                                          block.value,
+                                      ),
+                                  ],
+                              ]
+                    if (!ifTests) return {}
+                    const ifResult = entriesObject(ifTests)
 
                     if (block.thenBlocks && block.thenBlocks.length > 0) {
                         const thenResult = processChildBlocks(
@@ -2397,24 +2635,24 @@ class Item {
                     return ifResult
 
                 case "ifElse":
-                    if (block.test === "config" && legacy) {
+                    if (block.condition !== undefined && legacy) {
                         return unknownBlock(block)
                     }
-                    const ifElseConfig =
-                        block.test === "config" ? configTest(block) : null
-                    if (block.test === "config" && !ifElseConfig) return {}
-                    const modifiedIfElseValue = applyTimerLogic(
-                        block.variable,
-                        block.value,
-                    )
-                    // Only convert to boolean for boolean variables, use raw value for enums
-                    const ifElseValue = block.variable?.includes("cube_type")
-                        ? modifiedIfElseValue
-                        : convertBooleanValue(modifiedIfElseValue, block.variable)
-                    const ifElseOperator = block.operator || "=="
-                    const ifElseResult = ifElseConfig ?? {
-                        instVar: `${block.variable || ""} ${ifElseOperator} ${ifElseValue}`,
-                    }
+                    const ifElseTests =
+                        block.condition !== undefined
+                            ? testEntries(block.condition)
+                            : [
+                                  [
+                                      "instVar",
+                                      fixupTest(
+                                          block.variable,
+                                          block.operator,
+                                          block.value,
+                                      ),
+                                  ],
+                              ]
+                    if (!ifElseTests) return {}
+                    const ifElseResult = entriesObject(ifElseTests)
 
                     if (block.thenBlocks && block.thenBlocks.length > 0) {
                         const thenResult = processChildBlocks(
@@ -2671,6 +2909,103 @@ class Item {
                             instVar: `${withDollar(match)} < ${FIRST_TIMER}`,
                             Result: config(`${widget}[${FIRST_TIMER}]`),
                             Else: config(`${widget}[${withDollar(match)}]`),
+                        },
+                    }
+                }
+
+                case "random": {
+                    if (legacy) return unknownBlock(block)
+                    // BEE2's random: one of the options' actions (each a
+                    // group), by their weights. Chance: that one runs at all.
+                    // A seed of its own, or two roll the same
+                    const options = Array.isArray(block.options)
+                        ? block.options
+                        : []
+                    if (options.length === 0) return {}
+                    const random = {}
+                    const chance = Math.min(
+                        100,
+                        Math.max(
+                            0,
+                            Math.round(Number(block.chance ?? 100)) || 0,
+                        ),
+                    )
+                    if (chance < 100) random.chance = String(chance)
+                    // A blank weight is 1; none over 0: none of them runs
+                    // (BEE2 would stop compiling)
+                    const weights = options.map((option) => {
+                        const weight = Math.round(Number(option.weight))
+                        return String(option.weight ?? "").trim() &&
+                            Number.isFinite(weight)
+                            ? Math.max(0, weight)
+                            : 1
+                    })
+                    if (weights.every((weight) => weight === 0)) return {}
+                    if (
+                        options.length > 1 &&
+                        weights.some((weight) => weight !== 1)
+                    ) {
+                        random.weights = weights.join(",")
+                    }
+                    if (block.seed) random.seed = String(block.seed)
+                    random.group = options.map((option) =>
+                        processChildBlocks(option.thenBlocks, "thenBlocks"),
+                    )
+                    return { random }
+                }
+
+                case "randomNumber": {
+                    if (legacy) return unknownBlock(block)
+                    // BEE2's RandomNum: from min to max, both included
+                    const variable = String(block.variable ?? "").trim()
+                    if (!variable) return {}
+                    return {
+                        RandomNum: {
+                            ResultVar: variable.startsWith("$")
+                                ? variable
+                                : `$${variable}`,
+                            min: String(block.min ?? "0").trim() || "0",
+                            max: String(block.max ?? "1").trim() || "1",
+                            ...(block.decimal ? { decimal: "1" } : {}),
+                            ...(block.seed ? { seed: String(block.seed) } : {}),
+                        },
+                    }
+                }
+
+                case "operation": {
+                    if (legacy) return unknownBlock(block)
+                    // BEE2's Operation: the formula, with each fixup in it
+                    // read as a number. BEE2 casefolds the fixups it's
+                    // given, but not the formula's
+                    const variable = String(block.variable ?? "").trim()
+                    const formula = String(block.formula ?? "").trim()
+                    if (!variable || !formula) return {}
+                    const op = formula.replace(
+                        /\$(\w+)/g,
+                        (match, name) => `$${name.toLowerCase()}`,
+                    )
+                    const operation = {}
+                    for (const [name] of op.matchAll(/\$\w+/g)) {
+                        operation[name] =
+                            block.numbers === "int" ? "int" : "float"
+                    }
+                    operation.op = op
+                    operation.ResultVar = variable.startsWith("$")
+                        ? variable
+                        : `$${variable}`
+                    return { Operation: operation }
+                }
+
+                case "error": {
+                    if (legacy) return unknownBlock(block)
+                    // BEE2's Error: compiling stops, with the message of a
+                    // TransToken in the package's info.txt (saveConditions
+                    // keeps it there), and the item's voxel marked
+                    if (!String(block.message ?? "").trim()) return {}
+                    return {
+                        Error: {
+                            ID: `${packageIdOf()}:${errorTokenId(this.id, block.id)}`,
+                            Marker: { Type: "Voxel", Offset: "0 0 0" },
                         },
                     }
                 }

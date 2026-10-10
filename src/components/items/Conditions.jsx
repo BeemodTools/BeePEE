@@ -45,6 +45,8 @@ import {
 import { everyBlock, fallbackOf, getAllBlockErrors } from "./blocks/validation"
 import { BLOCK_DEFINITIONS } from "./blocks/definitions"
 import SortableBlock from "./blocks/SortableBlock"
+import { newRandomOption } from "./blocks/RandomBlock"
+import { newSeed, withNewSeeds } from "./blocks/tests"
 
 function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
     const [addDialogOpen, setAddDialogOpen] = useState(false)
@@ -129,11 +131,31 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
             window.removeEventListener("focus", read)
         }
     }, [item?.id, instanceSources])
-    // What blocks are checked against: the item's, with the config groups
-    // and its instances' fixups
+    // The package's items, for Item in the Map tests
+    const [packageItems, setPackageItems] = useState([])
+    useEffect(() => {
+        let current = true
+        window.package
+            .getCurrentItems?.()
+            .then((items) => {
+                if (current && Array.isArray(items)) {
+                    setPackageItems(
+                        items.map((each) => ({ id: each.id, name: each.name })),
+                    )
+                }
+            })
+            .catch((error) =>
+                console.error("Failed to read the package's items:", error),
+            )
+        return () => {
+            current = false
+        }
+    }, [])
+    // What blocks are checked against: the item's, with the config groups,
+    // its instances' fixups and the package's items
     const blockData = useMemo(
-        () => ({ ...formData, configGroups, instanceFixups }),
-        [formData, configGroups, instanceFixups],
+        () => ({ ...formData, configGroups, instanceFixups, packageItems }),
+        [formData, configGroups, instanceFixups, packageItems],
     )
     // Get Config blocks reading the package's own widgets fall back to their
     // slots' defaults (fallbackOf): kept the same when Package Config's
@@ -251,6 +273,9 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
             ...block,
             id: generateUniqueId(),
         }
+        // Seeds of its own: a copy rolls apart from the original
+        if (block.seed) newBlock.seed = newSeed()
+        if (block.condition) newBlock.condition = withNewSeeds(block.condition)
 
         // Clone child containers
         if (BLOCK_DEFINITIONS[block.type]?.canContainChildren) {
@@ -538,6 +563,28 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
                       return acc
                   }, {})
                 : {}),
+            // An empty test slot
+            ...(blockType === "if" ? { condition: null } : {}),
+            ...(blockType === "random"
+                ? {
+                      chance: "100",
+                      seed: newSeed(),
+                      options: [newRandomOption(), newRandomOption()],
+                  }
+                : {}),
+            ...(blockType === "randomNumber"
+                ? {
+                      variable: "",
+                      min: "0",
+                      max: "10",
+                      decimal: false,
+                      seed: newSeed(),
+                  }
+                : {}),
+            ...(blockType === "operation"
+                ? { variable: "", formula: "", numbers: "float" }
+                : {}),
+            ...(blockType === "error" ? { message: "" } : {}),
         }
 
         const updatedBlocks = [...blocks, newBlock]
@@ -1156,7 +1203,8 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
                         {Object.entries(BLOCK_DEFINITIONS)
                             .filter(
                                 ([key, block]) =>
-                                    block.category === selectedCategory,
+                                    block.category === selectedCategory &&
+                                    !block.hidden,
                             )
                             .map(([key, block]) => (
                                 <ListItem

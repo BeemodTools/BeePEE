@@ -106,6 +106,27 @@ describe("VBSP conditions run on an item's instance", () => {
         )
     })
 
+    test('take "!" before a test as its opposite', () => {
+        const text = conditions(
+            '"Condition" { "instance" "<ITEM_TEST>" "!instVar" "$start_enabled 1"',
+            '  "Result" { "changeInstance" "<ITEM_TEST:1>" } }',
+            '"Condition" { "instance" "<ITEM_TEST>"',
+            '  "!AND" { "instVar" "$start_enabled 1" "instVar" "$size big" }',
+            '  "Result" { "changeInstance" "<ITEM_TEST:2>" } }',
+        )
+        expect(run(text, { start_enabled: 0, size: "big" })).toEqual({
+            file: INSTANCES[2],
+            overlays: [],
+            uncertain: false,
+        })
+        expect(run(text, { start_enabled: 1, size: "big" }).file).toBe(
+            INSTANCES[0],
+        )
+        expect(run(text, { start_enabled: 1, size: "small" }).file).toBe(
+            INSTANCES[2],
+        )
+    })
+
     test("follow tests BeePEE can't tell both ways", () => {
         // Each way adds the same instance: certain
         const same = conditions(

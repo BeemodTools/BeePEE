@@ -2,18 +2,37 @@ export const BLOCK_DEFINITIONS = {
     if: {
         displayName: "If Block",
         description:
-            "Execute actions when a variable meets a specific condition (e.g., if myVariable == 1, then do something)",
+            "Run actions when a test is true (and others when it isn't, with Else). The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
         category: "Logic",
         canContainChildren: true,
         childContainers: ["thenBlocks"],
     },
+    // An If block with Else on (not in the Add Block list: If's switch)
     ifElse: {
         displayName: "If Else Block",
         description:
-            "Execute different actions based on whether a condition is true or false (if-then-else logic)",
+            "Run actions when a test is true, and others when it isn't. The test goes in its slot: a fixup, a config value, And, Or, Not, a random chance...",
         category: "Logic",
+        hidden: true,
         canContainChildren: true,
         childContainers: ["thenBlocks", "elseBlocks"],
+    },
+    random: {
+        displayName: "Random",
+        description:
+            "Run one of several sets of actions, picked at random by their weights (each placement of the item gets its own pick)",
+        category: "Logic",
+        canContainChildren: true,
+        childContainers: ["options"],
+    },
+    // One of a Random block's options (made with it)
+    randomOption: {
+        displayName: "Option",
+        description: "One of a Random block's options",
+        category: "Logic",
+        hidden: true,
+        canContainChildren: true,
+        childContainers: ["thenBlocks"],
     },
     switchCase: {
         displayName: "Switch Case",
@@ -88,6 +107,29 @@ export const BLOCK_DEFINITIONS = {
         displayName: "Get Config",
         description:
             "Set a fixup to a value players set in BEE2's ItemVar menu, from the package's config groups (Edit > Package Config)",
+        category: "Actions",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    randomNumber: {
+        displayName: "Random Number",
+        description:
+            "Set a fixup to a random number, from one number to another (e.g., a random skin)",
+        category: "Actions",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    operation: {
+        displayName: "Math",
+        description: "Set a fixup to a formula of others (e.g., $speed * 2)",
+        category: "Actions",
+        canContainChildren: false,
+        childContainers: [],
+    },
+    error: {
+        displayName: "Show Error",
+        description:
+            "Stop the compile with a message in BEE2, for when the item is set up wrong",
         category: "Actions",
         canContainChildren: false,
         childContainers: [],

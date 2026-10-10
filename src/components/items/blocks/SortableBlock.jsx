@@ -28,13 +28,21 @@ import {
     HelpOutline,
     FileCopy,
     Tune,
+    Casino,
+    Numbers,
+    Calculate,
+    ReportProblem,
 } from "@mui/icons-material"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { validateBlock } from "./validation"
 import { ErrorBadge, DroppableZone } from "./parts"
 import { BLOCK_DEFINITIONS } from "./definitions"
-import IfBlock, { TestKindSwitch, ConfigTest } from "./IfBlock"
+import IfBlock from "./IfBlock"
+import RandomBlock from "./RandomBlock"
+import RandomNumberBlock from "./RandomNumberBlock"
+import MathBlock from "./MathBlock"
+import ShowErrorBlock from "./ShowErrorBlock"
 import ChangeInstanceBlock from "./ChangeInstanceBlock"
 import AddOverlayBlock from "./AddOverlayBlock"
 import AddGlobalInstanceBlock from "./AddGlobalInstanceBlock"
@@ -140,6 +148,14 @@ function SortableBlock({
                 return <SwapVert fontSize="small" />
             case "getConfig":
                 return <Tune fontSize="small" />
+            case "random":
+                return <Casino fontSize="small" />
+            case "randomNumber":
+                return <Numbers fontSize="small" />
+            case "operation":
+                return <Calculate fontSize="small" />
+            case "error":
+                return <ReportProblem fontSize="small" />
             default:
                 return <Category fontSize="small" />
         }
@@ -151,6 +167,7 @@ function SortableBlock({
             if: "#FF9800", // Orange - If condition
             ifElse: "#FF9800", // Orange - If-Else condition
             switchCase: "#FF9800", // Orange - Switch logic
+            random: "#FF9800", // Orange - Random pick
             case: "#E65100", // Darker orange - Case in Switch
         }
 
@@ -164,6 +181,9 @@ function SortableBlock({
             debug: "#9C27B0", // Purple - Debug action
             setInstVar: "#9C27B0", // Purple - Change fixup action
             getConfig: "#9C27B0", // Purple - Get config action
+            randomNumber: "#9C27B0", // Purple - Random number action
+            operation: "#9C27B0", // Purple - Math action
+            error: "#9C27B0", // Purple - Show error action
         }
 
         // Conditions kept as the VBSP config has them
@@ -186,55 +206,50 @@ function SortableBlock({
 
         switch (block.type) {
             case "if":
+            case "ifElse":
                 return (
-                    <>
-                        <IfBlock
-                            block={block}
-                            onUpdateProperty={handleUpdateProperty}
-                            onUpdateBlock={(next) =>
-                                onUpdateBlock(block.id, next)
-                            }
-                            availableVariables={availableVariables}
-                            formData={formData}
-                        />
-                        {/* THEN Section */}
-                        <Box sx={{ p: 2, pt: 0 }}>
-                            <Typography
-                                variant="subtitle2"
-                                color="text.secondary"
-                                gutterBottom
-                                sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                }}>
-                                <CheckCircle fontSize="small" />
-                                Actions ({block.thenBlocks?.length || 0})
-                                <Chip
-                                    label="Multiple actions allowed"
-                                    size="small"
-                                    variant="outlined"
-                                    sx={{
-                                        ml: 1,
-                                        fontSize: "0.7rem",
-                                        backgroundColor:
-                                            "rgba(210, 176, 25, 0.1)",
-                                        borderColor: "#d2b019ff",
-                                        color: "#d2b019ff",
-                                    }}
-                                />
-                            </Typography>
-                            <DroppableZone
-                                id={`${block.id}-then`}
-                                isEmpty={
-                                    !block.thenBlocks ||
-                                    block.thenBlocks.length === 0
-                                }
-                                label="Drop action blocks here (you can add multiple)">
-                                {renderChildren(block.thenBlocks)}
-                            </DroppableZone>
-                        </Box>
-                    </>
+                    <IfBlock
+                        block={block}
+                        onUpdateBlock={(next) => onUpdateBlock(block.id, next)}
+                        availableVariables={availableVariables}
+                        formData={formData}
+                        renderChildren={renderChildren}
+                    />
+                )
+
+            case "random":
+                return (
+                    <RandomBlock
+                        block={block}
+                        onUpdateBlock={(next) => onUpdateBlock(block.id, next)}
+                        renderChildren={renderChildren}
+                    />
+                )
+
+            case "randomNumber":
+                return (
+                    <RandomNumberBlock
+                        block={block}
+                        onUpdateProperty={handleUpdateProperty}
+                        formData={formData}
+                    />
+                )
+
+            case "operation":
+                return (
+                    <MathBlock
+                        block={block}
+                        onUpdateProperty={handleUpdateProperty}
+                        formData={formData}
+                    />
+                )
+
+            case "error":
+                return (
+                    <ShowErrorBlock
+                        block={block}
+                        onUpdateProperty={handleUpdateProperty}
+                    />
                 )
 
             case "changeInstance":
@@ -327,550 +342,6 @@ function SortableBlock({
                         availableVariables={availableVariables}
                         renderChildren={renderChildren}
                     />
-                )
-
-            case "ifElse":
-                return (
-                    <Box sx={{ p: 2 }}>
-                        <Typography
-                            variant="subtitle2"
-                            color="text.secondary"
-                            gutterBottom>
-                            If-Else Condition
-                        </Typography>
-                        <TestKindSwitch
-                            block={block}
-                            onUpdateBlock={(next) =>
-                                onUpdateBlock(block.id, next)
-                            }
-                        />
-
-                        {/* If-Else Condition Configuration - Same as IF Block */}
-                        <Box sx={{ mt: 2, mb: 3 }}>
-                            {block.test === "config" ? (
-                                <ConfigTest
-                                    block={block}
-                                    onUpdateProperty={handleUpdateProperty}
-                                    onUpdateBlock={(next) =>
-                                        onUpdateBlock(block.id, next)
-                                    }
-                                    availableVariables={availableVariables}
-                                    formData={formData}
-                                />
-                            ) : (
-                                <Grid container spacing={2} alignItems="center">
-                                    <Grid xs={4}>
-                                        <FormControl fullWidth size="small">
-                                            <InputLabel>Variable</InputLabel>
-                                            <Select
-                                                value={block.variable || ""}
-                                                onChange={(e) =>
-                                                    handleUpdateProperty(
-                                                        "variable",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                label="Variable"
-                                                sx={{
-                                                    "& .MuiOutlinedInput-root":
-                                                        {
-                                                            height: 40,
-                                                            minHeight: 40,
-                                                            maxHeight: 40,
-                                                        },
-                                                    "& .MuiSelect-select": {
-                                                        height: "20px !important",
-                                                        lineHeight:
-                                                            "20px !important",
-                                                        paddingTop:
-                                                            "10px !important",
-                                                        paddingBottom:
-                                                            "10px !important",
-                                                        minWidth: "120px",
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                    },
-                                                }}>
-                                                {availableVariables.map(
-                                                    (variable) => (
-                                                        <MenuItem
-                                                            key={
-                                                                variable.fixupName
-                                                            }
-                                                            value={
-                                                                variable.fixupName
-                                                            }>
-                                                            <Box
-                                                                sx={{
-                                                                    display:
-                                                                        "flex",
-                                                                    alignItems:
-                                                                        "center",
-                                                                    gap: 1,
-                                                                    py: 0.5,
-                                                                }}>
-                                                                {variable.isSystemVariable ? (
-                                                                    <Hive
-                                                                        fontSize="small"
-                                                                        sx={{
-                                                                            color: "#FFC107",
-                                                                        }}
-                                                                    />
-                                                                ) : (
-                                                                    <Code fontSize="small" />
-                                                                )}
-                                                                {
-                                                                    variable.displayName
-                                                                }
-                                                            </Box>
-                                                        </MenuItem>
-                                                    ),
-                                                )}
-                                            </Select>
-                                        </FormControl>
-                                    </Grid>
-                                    <Grid xs={4}>
-                                        <FormControl fullWidth size="small">
-                                            <InputLabel>Operator</InputLabel>
-                                            <Select
-                                                value={block.operator || "=="}
-                                                onChange={(e) =>
-                                                    handleUpdateProperty(
-                                                        "operator",
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                label="Operator"
-                                                sx={{
-                                                    "& .MuiOutlinedInput-root":
-                                                        {
-                                                            height: 40,
-                                                            minHeight: 40,
-                                                            maxHeight: 40,
-                                                        },
-                                                    "& .MuiSelect-select": {
-                                                        height: "20px !important",
-                                                        lineHeight:
-                                                            "20px !important",
-                                                        paddingTop:
-                                                            "10px !important",
-                                                        paddingBottom:
-                                                            "10px !important",
-                                                        minWidth: "80px",
-                                                        display: "flex",
-                                                        alignItems: "center",
-                                                        justifyContent:
-                                                            "center",
-                                                    },
-                                                }}>
-                                                {(() => {
-                                                    const selectedVariable =
-                                                        availableVariables.find(
-                                                            (v) =>
-                                                                v.fixupName ===
-                                                                block.variable,
-                                                        )
-                                                    const fullVariableData =
-                                                        availableVariables.find(
-                                                            (v) =>
-                                                                v.fixupName ===
-                                                                block.variable,
-                                                        ) ||
-                                                        formData.variables?.find(
-                                                            (v) =>
-                                                                v.fixupName ===
-                                                                block.variable,
-                                                        )
-
-                                                    // For boolean and enum types, only show == and !=
-                                                    if (
-                                                        fullVariableData?.type ===
-                                                            "boolean" ||
-                                                        fullVariableData?.type ===
-                                                            "enum"
-                                                    ) {
-                                                        return [
-                                                            <MenuItem
-                                                                key="eq"
-                                                                value="==">
-                                                                =
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="ne"
-                                                                value="!=">
-                                                                !=
-                                                            </MenuItem>,
-                                                        ]
-                                                    }
-
-                                                    // For number types, show all operators
-                                                    if (
-                                                        fullVariableData?.type ===
-                                                        "number"
-                                                    ) {
-                                                        return [
-                                                            <MenuItem
-                                                                key="eq"
-                                                                value="==">
-                                                                =
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="ne"
-                                                                value="!=">
-                                                                !=
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="gt"
-                                                                value=">">
-                                                                &gt;
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="lt"
-                                                                value="<">
-                                                                &lt;
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="gte"
-                                                                value=">=">
-                                                                &gt;=
-                                                            </MenuItem>,
-                                                            <MenuItem
-                                                                key="lte"
-                                                                value="<=">
-                                                                &lt;=
-                                                            </MenuItem>,
-                                                        ]
-                                                    }
-
-                                                    // Default fallback - show basic operators when no variable is selected
-                                                    return [
-                                                        <MenuItem
-                                                            key="eq"
-                                                            value="==">
-                                                            =
-                                                        </MenuItem>,
-                                                        <MenuItem
-                                                            key="ne"
-                                                            value="!=">
-                                                            !=
-                                                        </MenuItem>,
-                                                    ]
-                                                })()}
-                                            </Select>
-                                        </FormControl>
-                                    </Grid>
-                                    <Grid xs={4}>
-                                        {/* Dynamic value field based on variable type */}
-                                        {(() => {
-                                            const selectedVariable =
-                                                availableVariables.find(
-                                                    (v) =>
-                                                        v.fixupName ===
-                                                        block.variable,
-                                                )
-                                            if (!selectedVariable) {
-                                                return (
-                                                    <TextField
-                                                        fullWidth
-                                                        size="small"
-                                                        label="Value"
-                                                        value={
-                                                            block.value || ""
-                                                        }
-                                                        onChange={(e) =>
-                                                            handleUpdateProperty(
-                                                                "value",
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        sx={{
-                                                            "& .MuiOutlinedInput-root":
-                                                                {
-                                                                    height: 40,
-                                                                    minHeight: 40,
-                                                                    maxHeight: 40,
-                                                                },
-                                                            "& .MuiInputBase-input":
-                                                                {
-                                                                    height: "20px !important",
-                                                                    lineHeight:
-                                                                        "20px !important",
-                                                                    paddingTop:
-                                                                        "10px !important",
-                                                                    paddingBottom:
-                                                                        "10px !important",
-                                                                    minWidth:
-                                                                        "100px",
-                                                                    display:
-                                                                        "flex",
-                                                                    alignItems:
-                                                                        "center",
-                                                                },
-                                                        }}
-                                                    />
-                                                )
-                                            }
-
-                                            // Find the full variable data from formData to get type and enum values
-                                            const fullVariableData =
-                                                availableVariables.find(
-                                                    (v) =>
-                                                        v.fixupName ===
-                                                        block.variable,
-                                                ) ||
-                                                formData.variables?.find(
-                                                    (v) =>
-                                                        v.fixupName ===
-                                                        block.variable,
-                                                )
-
-                                            if (
-                                                fullVariableData?.type ===
-                                                "boolean"
-                                            ) {
-                                                return (
-                                                    <FormControl
-                                                        fullWidth
-                                                        size="small">
-                                                        <InputLabel>
-                                                            Value
-                                                        </InputLabel>
-                                                        <Select
-                                                            value={
-                                                                block.value ||
-                                                                "1"
-                                                            }
-                                                            onChange={(e) =>
-                                                                handleUpdateProperty(
-                                                                    "value",
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            label="Value"
-                                                            sx={{
-                                                                "& .MuiOutlinedInput-root":
-                                                                    {
-                                                                        height: 40,
-                                                                        minHeight: 40,
-                                                                        maxHeight: 40,
-                                                                    },
-                                                                "& .MuiSelect-select":
-                                                                    {
-                                                                        height: "20px !important",
-                                                                        lineHeight:
-                                                                            "20px !important",
-                                                                        paddingTop:
-                                                                            "10px !important",
-                                                                        paddingBottom:
-                                                                            "10px !important",
-                                                                        minWidth:
-                                                                            "100px",
-                                                                        display:
-                                                                            "flex",
-                                                                        alignItems:
-                                                                            "center",
-                                                                    },
-                                                            }}>
-                                                            <MenuItem value="1">
-                                                                True
-                                                            </MenuItem>
-                                                            <MenuItem value="0">
-                                                                False
-                                                            </MenuItem>
-                                                        </Select>
-                                                    </FormControl>
-                                                )
-                                            } else if (
-                                                fullVariableData?.type ===
-                                                    "enum" &&
-                                                fullVariableData?.enumValues
-                                            ) {
-                                                return (
-                                                    <FormControl
-                                                        fullWidth
-                                                        size="small">
-                                                        <InputLabel>
-                                                            Value
-                                                        </InputLabel>
-                                                        <Select
-                                                            value={
-                                                                block.value ||
-                                                                Object.keys(
-                                                                    fullVariableData.enumValues,
-                                                                )[0]
-                                                            }
-                                                            onChange={(e) =>
-                                                                handleUpdateProperty(
-                                                                    "value",
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            label="Value"
-                                                            sx={{
-                                                                "& .MuiOutlinedInput-root":
-                                                                    {
-                                                                        height: 40,
-                                                                        minHeight: 40,
-                                                                        maxHeight: 40,
-                                                                    },
-                                                                "& .MuiSelect-select":
-                                                                    {
-                                                                        height: "20px !important",
-                                                                        lineHeight:
-                                                                            "20px !important",
-                                                                        paddingTop:
-                                                                            "10px !important",
-                                                                        paddingBottom:
-                                                                            "10px !important",
-                                                                        minWidth:
-                                                                            "100px",
-                                                                        display:
-                                                                            "flex",
-                                                                        alignItems:
-                                                                            "center",
-                                                                    },
-                                                            }}>
-                                                            {Object.entries(
-                                                                fullVariableData.enumValues,
-                                                            ).map(
-                                                                ([
-                                                                    key,
-                                                                    value,
-                                                                ]) => (
-                                                                    <MenuItem
-                                                                        key={
-                                                                            key
-                                                                        }
-                                                                        value={
-                                                                            key
-                                                                        }>
-                                                                        <Box
-                                                                            sx={{
-                                                                                display:
-                                                                                    "flex",
-                                                                                alignItems:
-                                                                                    "center",
-                                                                                gap: 1,
-                                                                                py: 0.5,
-                                                                            }}>
-                                                                            <Typography
-                                                                                variant="body2"
-                                                                                sx={{
-                                                                                    fontWeight: 500,
-                                                                                }}>
-                                                                                {
-                                                                                    key
-                                                                                }
-                                                                            </Typography>
-                                                                            <Typography
-                                                                                variant="caption"
-                                                                                color="text.secondary">
-                                                                                (
-                                                                                {
-                                                                                    value
-                                                                                }
-
-                                                                                )
-                                                                            </Typography>
-                                                                        </Box>
-                                                                    </MenuItem>
-                                                                ),
-                                                            )}
-                                                        </Select>
-                                                    </FormControl>
-                                                )
-                                            } else {
-                                                return (
-                                                    <TextField
-                                                        fullWidth
-                                                        size="small"
-                                                        label="Value"
-                                                        type={
-                                                            fullVariableData?.type ===
-                                                            "number"
-                                                                ? "number"
-                                                                : "text"
-                                                        }
-                                                        value={
-                                                            block.value || ""
-                                                        }
-                                                        onChange={(e) =>
-                                                            handleUpdateProperty(
-                                                                "value",
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        sx={{
-                                                            "& .MuiOutlinedInput-root":
-                                                                {
-                                                                    height: 40,
-                                                                    minHeight: 40,
-                                                                    maxHeight: 40,
-                                                                },
-                                                            "& .MuiInputBase-input":
-                                                                {
-                                                                    height: "20px !important",
-                                                                    lineHeight:
-                                                                        "20px !important",
-                                                                    paddingTop:
-                                                                        "10px !important",
-                                                                    paddingBottom:
-                                                                        "10px !important",
-                                                                    minWidth:
-                                                                        "100px",
-                                                                    display:
-                                                                        "flex",
-                                                                    alignItems:
-                                                                        "center",
-                                                                },
-                                                        }}
-                                                    />
-                                                )
-                                            }
-                                        })()}
-                                    </Grid>
-                                </Grid>
-                            )}
-                        </Box>
-
-                        {/* Then Blocks */}
-                        <Box sx={{ mt: 2 }}>
-                            <Typography
-                                variant="body2"
-                                sx={{ fontWeight: 600, mb: 1 }}>
-                                Then:
-                            </Typography>
-                            <DroppableZone
-                                id={`${block.id}-then`}
-                                isEmpty={
-                                    !block.thenBlocks ||
-                                    block.thenBlocks.length === 0
-                                }
-                                label="Drop blocks here for THEN">
-                                {renderChildren(block.thenBlocks)}
-                            </DroppableZone>
-                        </Box>
-
-                        {/* Else Blocks */}
-                        <Box sx={{ mt: 2 }}>
-                            <Typography
-                                variant="body2"
-                                sx={{ fontWeight: 600, mb: 1 }}>
-                                Else:
-                            </Typography>
-                            <DroppableZone
-                                id={`${block.id}-else`}
-                                isEmpty={
-                                    !block.elseBlocks ||
-                                    block.elseBlocks.length === 0
-                                }
-                                label="Drop blocks here for ELSE">
-                                {renderChildren(block.elseBlocks)}
-                            </DroppableZone>
-                        </Box>
-                    </Box>
                 )
 
             case "rawVbsp":

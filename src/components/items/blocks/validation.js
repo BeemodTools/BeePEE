@@ -4,6 +4,7 @@ import {
     valueError,
 } from "../../../utils/configWidgets"
 import { BLOCK_DEFINITIONS } from "./definitions"
+import { conditionOf } from "./tests"
 
 export const validateBlock = (
     block,
@@ -43,108 +44,26 @@ export const validateBlock = (
             return validateSetInstVarBlock(block)
         case "getConfig":
             return validateGetConfigBlock(block, formData)
+        case "random":
+            return validateRandomBlock(block)
+        case "randomNumber":
+            return validateRandomNumberBlock(block)
+        case "operation":
+            return validateMathBlock(block)
+        case "error":
+            return validateShowErrorBlock(block)
         default:
             return []
     }
 }
 
+/** What's wrong with an If block: its test (in its slot), and its actions */
 export const validateIfBlock = (
     block,
     availableVariables = [],
     formData = {},
 ) => {
-    // A config value's test (no variable)
-    if (block.test === "config") {
-        const errors = validateConfigTest(block, formData)
-        if (!block.thenBlocks || block.thenBlocks.length === 0) {
-            errors.push({
-                type: "warning",
-                message:
-                    "IF block has no actions defined - it will not do anything",
-                field: "thenBlocks",
-            })
-        }
-        return errors
-    }
-
-    const errors = []
-
-    if (!block.variable || block.variable.trim() === "") {
-        errors.push({
-            type: "error",
-            message: "IF condition must have a variable selected",
-            field: "variable",
-        })
-        return errors // If no variable, can't validate other fields properly
-    }
-
-    // Find variable data to understand expected defaults
-    const selectedVariable = availableVariables.find(
-        (v) => v.fixupName === block.variable,
-    )
-    const fullVariableData =
-        availableVariables.find((v) => v.fixupName === block.variable) ||
-        formData.variables?.find((v) => v.fixupName === block.variable)
-
-    // Get effective values (including UI defaults)
-    const effectiveOperator = block.operator || "==" // UI default
-    const effectiveValue = getEffectiveValue(block, fullVariableData)
-
-    // Validate operator - account for defaults and variable type compatibility
-    if (effectiveOperator) {
-        const validOperators = getValidOperatorsForVariable(fullVariableData)
-        if (!validOperators.includes(effectiveOperator)) {
-            errors.push({
-                type: "warning",
-                message: `Operator "${effectiveOperator}" may not be valid for this variable type`,
-                field: "operator",
-            })
-        }
-    }
-
-    // Validate value - account for UI defaults and type requirements
-    if (effectiveValue === null || effectiveValue === undefined) {
-        errors.push({
-            type: "error",
-            message: "IF condition must have a value specified",
-            field: "value",
-        })
-    } else if (fullVariableData) {
-        // Type-specific value validation
-        if (
-            fullVariableData.type === "boolean" &&
-            effectiveValue !== "0" &&
-            effectiveValue !== "1"
-        ) {
-            errors.push({
-                type: "warning",
-                message: `Boolean variable should have value "0" (False) or "1" (True), not "${effectiveValue}"`,
-                field: "value",
-            })
-        } else if (
-            fullVariableData.type === "enum" &&
-            fullVariableData.enumValues
-        ) {
-            const validEnumValues = Object.keys(fullVariableData.enumValues)
-            if (!validEnumValues.includes(effectiveValue.toString())) {
-                errors.push({
-                    type: "warning",
-                    message: `Value "${effectiveValue}" is not a valid option for this enum variable`,
-                    field: "value",
-                })
-            }
-        } else if (fullVariableData.type === "number") {
-            const numValue = parseFloat(effectiveValue)
-            if (isNaN(numValue)) {
-                errors.push({
-                    type: "warning",
-                    message: `Value "${effectiveValue}" should be a number for numeric variables`,
-                    field: "value",
-                })
-            }
-        }
-    }
-
+    const errors = testErrors(conditionOf(block), availableVariables, formData)
     if (!block.thenBlocks || block.thenBlocks.length === 0) {
         errors.push({
             type: "warning",
@@ -153,75 +72,143 @@ export const validateIfBlock = (
             field: "thenBlocks",
         })
     }
-
     return errors
 }
 
+/** What's wrong with an If block with Else on */
 export const validateIfElseBlock = (
     block,
     availableVariables = [],
     formData = {},
 ) => {
-    // A config value's test (no variable)
-    if (block.test === "config") {
-        const errors = validateConfigTest(block, formData)
-        if (!block.thenBlocks || block.thenBlocks.length === 0) {
-            errors.push({
-                type: "warning",
-                message: "If-Else block has no THEN actions defined",
-                field: "thenBlocks",
-            })
+    const errors = testErrors(conditionOf(block), availableVariables, formData)
+    if (!block.thenBlocks || block.thenBlocks.length === 0) {
+        errors.push({
+            type: "warning",
+            message: "If-Else block has no THEN actions defined",
+            field: "thenBlocks",
+        })
+    }
+    if (!block.elseBlocks || block.elseBlocks.length === 0) {
+        errors.push({
+            type: "warning",
+            message: "If-Else block has no ELSE actions defined",
+            field: "elseBlocks",
+        })
+    }
+    return errors
+}
+
+/**
+ * What's wrong with an If block's test, and the tests in it (And, Or and
+ * Not's), each problem once
+ */
+export const testErrors = (test, availableVariables = [], formData = {}) => {
+    const all = []
+    const error = (message) =>
+        all.push({ type: "error", message, field: "condition" })
+    const visit = (each) => {
+        if (!each) {
+            error("A test slot is empty: click its + to pick a test")
+            return
         }
-        if (!block.elseBlocks || block.elseBlocks.length === 0) {
-            errors.push({
-                type: "warning",
-                message: "If-Else block has no ELSE actions defined",
-                field: "elseBlocks",
-            })
+        switch (each.type) {
+            case "fixup":
+                all.push(...fixupTestErrors(each, availableVariables, formData))
+                break
+            case "config":
+                all.push(...validateConfigTest(each, formData))
+                break
+            case "and":
+            case "or":
+                ;(each.tests ?? []).forEach(visit)
+                break
+            case "not":
+                visit(each.test ?? null)
+                break
+            case "item":
+                if (!String(each.item ?? "").trim()) {
+                    error("Item in the Map needs the item's ID")
+                }
+                break
+            case "random": {
+                const chance = String(each.chance ?? "").trim()
+                if (!/^\d+(\.\d+)?$/.test(chance) || Number(chance) > 100) {
+                    error("Random Chance needs a chance from 0 to 100%")
+                }
+                break
+            }
+            case "space": {
+                const offset = Array.isArray(each.offset)
+                    ? each.offset
+                    : String(each.offset ?? "")
+                          .trim()
+                          .split(/\s+/)
+                if (
+                    offset.length !== 3 ||
+                    offset.some((part) => !/^-?\d+$/.test(String(part).trim()))
+                ) {
+                    error(
+                        "Surroundings needs whole numbers of voxels for x, y and z",
+                    )
+                }
+                break
+            }
+            case "mode":
+                break
+            default:
+                error(
+                    `A test BeePEE doesn't know (${each.type}) is written as nothing`,
+                )
         }
+    }
+    visit(test)
+    return all.filter(
+        (each, i) =>
+            all.findIndex((other) => other.message === each.message) === i,
+    )
+}
+
+/** What's wrong with a test of a fixup's value */
+export const fixupTestErrors = (
+    test,
+    availableVariables = [],
+    formData = {},
+) => {
+    const errors = []
+
+    if (!test.variable || test.variable.trim() === "") {
+        errors.push({
+            type: "error",
+            message: "A Fixup test must have a fixup selected",
+            field: "variable",
+        })
         return errors
     }
 
-    const errors = []
-
-    if (!block.variable || block.variable.trim() === "") {
-        errors.push({
-            type: "error",
-            message: "If-Else condition must have a variable selected",
-            field: "variable",
-        })
-        return errors // If no variable, can't validate other fields properly
-    }
-
-    // Find variable data to understand expected defaults
-    const selectedVariable = availableVariables.find(
-        (v) => v.fixupName === block.variable,
-    )
     const fullVariableData =
-        availableVariables.find((v) => v.fixupName === block.variable) ||
-        formData.variables?.find((v) => v.fixupName === block.variable)
+        availableVariables.find((v) => v.fixupName === test.variable) ||
+        itemVariables(formData).find((v) => v.fixupName === test.variable)
 
     // Get effective values (including UI defaults)
-    const effectiveOperator = block.operator || "==" // UI default
-    const effectiveValue = getEffectiveValue(block, fullVariableData)
+    const effectiveOperator = test.operator || "==" // UI default
+    const effectiveValue = getEffectiveValue(test, fullVariableData)
 
     // Validate operator - account for defaults and variable type compatibility
-    if (effectiveOperator) {
-        const validOperators = getValidOperatorsForVariable(fullVariableData)
-        if (!validOperators.includes(effectiveOperator)) {
-            errors.push({
-                type: "warning",
-                message: `Operator "${effectiveOperator}" may not be valid for this variable type`,
-                field: "operator",
-            })
-        }
+    const validOperators = getValidOperatorsForVariable(fullVariableData)
+    if (!validOperators.includes(effectiveOperator)) {
+        errors.push({
+            type: "warning",
+            message: `Operator "${effectiveOperator}" may not be valid for this variable type`,
+            field: "operator",
+        })
     }
 
     // Validate value - account for UI defaults and type requirements
     if (effectiveValue === null || effectiveValue === undefined) {
         errors.push({
             type: "error",
-            message: "If-Else condition must have a value specified",
+            message: "A Fixup test must have a value specified",
             field: "value",
         })
     } else if (fullVariableData) {
@@ -260,26 +247,148 @@ export const validateIfElseBlock = (
         }
     }
 
-    // Validate THEN blocks
-    if (!block.thenBlocks || block.thenBlocks.length === 0) {
-        errors.push({
-            type: "warning",
-            message: "If-Else block has no THEN actions defined",
-            field: "thenBlocks",
-        })
-    }
-
-    // Validate ELSE blocks
-    if (!block.elseBlocks || block.elseBlocks.length === 0) {
-        errors.push({
-            type: "warning",
-            message: "If-Else block has no ELSE actions defined",
-            field: "elseBlocks",
-        })
-    }
-
     return errors
 }
+
+/** What's wrong with a Random block: its chance, its options' weights */
+export const validateRandomBlock = (block) => {
+    const errors = []
+    const options = block.options ?? []
+    const chance = String(block.chance ?? "100").trim()
+    if (!/^\d+(\.\d+)?$/.test(chance) || Number(chance) > 100) {
+        errors.push({
+            type: "error",
+            message: "Random needs a chance from 0 to 100%",
+            field: "chance",
+        })
+    }
+    if (options.length === 0) {
+        errors.push({
+            type: "error",
+            message: "Random needs an option",
+            field: "options",
+        })
+        return errors
+    }
+    const weights = options.map((option) => String(option.weight ?? "").trim())
+    if (weights.some((weight) => weight !== "" && !/^\d+$/.test(weight))) {
+        errors.push({
+            type: "error",
+            message: "Random's weights are whole numbers (0 or more)",
+            field: "options",
+        })
+    } else if (
+        weights.every((weight) => weight !== "" && Number(weight) === 0)
+    ) {
+        errors.push({
+            type: "warning",
+            message:
+                "Every option of Random has a weight of 0, so none of them runs",
+            field: "options",
+        })
+    }
+    if (options.every((option) => !option.thenBlocks?.length)) {
+        errors.push({
+            type: "warning",
+            message: "No option of Random has actions: it does nothing",
+            field: "options",
+        })
+    }
+    return errors
+}
+
+/** What's wrong with a Random Number block */
+export const validateRandomNumberBlock = (block) => {
+    const errors = []
+    if (!String(block.variable ?? "").trim()) {
+        errors.push({
+            type: "error",
+            message: "Random Number must have a fixup to set",
+            field: "variable",
+        })
+    }
+    const pattern = block.decimal ? /^-?\d+(\.\d+)?$/ : /^-?\d+$/
+    const from = String(block.min ?? "0").trim()
+    const to = String(block.max ?? "10").trim()
+    if (!pattern.test(from) || !pattern.test(to)) {
+        errors.push({
+            type: "error",
+            message: block.decimal
+                ? "Random Number's from and to must be numbers"
+                : "Random Number's from and to must be whole numbers (or turn on Decimals)",
+            field: "min",
+        })
+    } else if (Number(from) > Number(to)) {
+        errors.push({
+            type: "error",
+            message:
+                "Random Number's from is over its to: BEE2 would stop compiling",
+            field: "min",
+        })
+    }
+    return errors
+}
+
+/**
+ * What's wrong with a Math block's formula, as BEE2 reads one (a Python
+ * expression of the fixups in it, numbers and operators), or null
+ */
+export const formulaProblem = (formula) => {
+    const text = String(formula ?? "").trim()
+    if (!text) return "Math needs a formula"
+    if (/[^\w\s$.+\-*/%()<>=!]/.test(text)) {
+        return "Math's formula can only have fixups, numbers, ( ) and + - * / % < > = !"
+    }
+    if (/<>/.test(text)) return "Math compares with != (not <>)"
+    if (/!(?!=)/.test(text))
+        return "Math's formula has ! on its own: use not, or !="
+    if (/(^|[^=!<>])=(?!=)/.test(text))
+        return "Math compares with == (one = sets a value)"
+    if (/\$\d/.test(text))
+        return "A fixup's name in Math can't start with a number"
+    if (/\$_/.test(text))
+        return "BEE2 doesn't take fixups starting with _ in Math"
+    const words = text.replace(/\$\w+/g, " ").match(/\b[A-Za-z_]\w*\b/g) ?? []
+    const allowed = new Set(["and", "or", "not", "if", "else", "True", "False"])
+    const word = words.find((each) => !allowed.has(each))
+    if (word) return `Math's ${word} needs a $ to be a fixup`
+    let depth = 0
+    for (const char of text) {
+        if (char === "(") depth++
+        if (char === ")" && --depth < 0) break
+    }
+    if (depth !== 0) return "Math's brackets don't match"
+    return null
+}
+
+/** What's wrong with a Math block */
+export const validateMathBlock = (block) => {
+    const errors = []
+    if (!String(block.variable ?? "").trim()) {
+        errors.push({
+            type: "error",
+            message: "Math must have a fixup to set",
+            field: "variable",
+        })
+    }
+    const problem = formulaProblem(block.formula)
+    if (problem) {
+        errors.push({ type: "error", message: problem, field: "formula" })
+    }
+    return errors
+}
+
+/** What's wrong with a Show Error block */
+export const validateShowErrorBlock = (block) =>
+    String(block.message ?? "").trim()
+        ? []
+        : [
+              {
+                  type: "error",
+                  message: "Show Error must have a message",
+                  field: "message",
+              },
+          ]
 
 // Helper function to get the effective value (including UI defaults)
 export const getEffectiveValue = (block, fullVariableData) => {

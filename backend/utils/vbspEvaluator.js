@@ -213,6 +213,11 @@ function runConditions({ text, itemId, instances, file, fixups }) {
     /** A test in a world: true, false, or null (BeePEE can't tell) */
     const test = (world, name, value, children) => {
         const key = lower(name)
+        // "!" before a test: its opposite (If blocks' Not)
+        if (key.startsWith("!")) {
+            const result = test(world, name.slice(1), value, children)
+            return result === null ? null : !result
+        }
         if (key.startsWith("$")) {
             return instvar(world, `${name} ${value ?? ""}`)
         }
