@@ -202,14 +202,25 @@ describe("VBSP conditions", () => {
         item.saveConditions({ blocks: [NEW_BLOCK] })
         expect(item.getConditions().blocks).toEqual([NEW_BLOCK])
 
-        // Edited outside BeePEE
+        // Edited outside BeePEE: the file's Change Instance
         const edited = fs
             .readFileSync(cfg, "utf8")
             .replace("instances/new.vmf", "instances/other.vmf")
         fs.writeFileSync(cfg, edited)
         const [block] = item.getConditions().blocks
-        expect(block.type).toBe("rawVbsp")
-        expect(block.vdf).toContain("instances/other.vmf")
+        expect(block).toMatchObject({
+            type: "changeInstance",
+            instanceName: "instances/other.vmf",
+        })
+
+        // ... as it is, when it's not what a block writes
+        fs.writeFileSync(
+            cfg,
+            edited.replace('"Instance"', '"Priority" "1"\n\t\t"Instance"'),
+        )
+        const [raw] = item.getConditions().blocks
+        expect(raw.type).toBe("rawVbsp")
+        expect(raw.vdf).toContain("instances/other.vmf")
     })
 
     test("removed, leave the file's other sections (or no file)", async () => {
@@ -250,12 +261,19 @@ describe("VBSP conditions", () => {
         )
         const { blocks } = item.getConditions()
         expect(blocks).toHaveLength(1)
-        expect(parse(blocks[0].vdf)[0].key).toBe("Condition")
+        // An Add Overlay
+        expect(blocks[0]).toMatchObject({
+            type: "addOverlay",
+            overlayName: "instances/a.vmf",
+        })
 
         item.saveConditions({ blocks })
         expect(fs.existsSync(json)).toBe(false)
         const [condition] = conditionsIn(fs.readFileSync(cfg, "utf8"))
-        expect(condition.children.map(({ key }) => key)).toEqual(["instance", "Result"])
+        expect(keyvalues(condition.children)).toEqual([
+            ["Instance", "<ITEM_BOMB>"],
+            ["Result", [["addOverlay", "instances/a.vmf"]]],
+        ])
     })
 
     test("that can't be read are left as they are", async () => {
@@ -591,6 +609,131 @@ describe("VBSP conditions", () => {
             ["$button_type = 0", [["changeInstance", "instances/weighted.vmf"]]],
             ["$button_type = 1", [["changeInstance", "instances/cube.vmf"]]],
         ])
+    })
+
+    test("of a package's own open as blocks when those write a condition BEE2 runs the same", async () => {
+        const own = [
+            '"Conditions"',
+            "{",
+            // A Switch of the cube type, as packages write it ("Flag" is
+            // the old name of "test", "$cube_type 0" is "$cube_type = 0")
+            '\t"Condition"',
+            "\t{",
+            '\t\t"instance" "<ITEM_BOMB>"',
+            '\t\t"Switch"',
+            "\t\t{",
+            '\t\t\t"Flag" "instvar"',
+            '\t\t\t"$cube_type 0" { "Changeinstance" "instances/cube0.vmf" }',
+            '\t\t\t"$cube_type 1" { "Changeinstance" "instances/cube1.vmf" }',
+            "\t\t}",
+            "\t}",
+            // A fixup's test
+            '\t"Condition"',
+            "\t{",
+            '\t\t"instance" "<ITEM_BOMB>"',
+            '\t\t"instvar" "$start_enabled 1"',
+            '\t\t"Result" { "AddOverlay" "instances/lit.vmf" }',
+            "\t}",
+            // An If/Else, in its own condition
+            '\t"Condition"',
+            "\t{",
+            '\t\t"instance" "<ITEM_BOMB>"',
+            '\t\t"Condition"',
+            "\t\t{",
+            '\t\t\t"instvar" "$start_open == 1"',
+            '\t\t\t"Result" { "changeInstance" "instances/open.vmf" }',
+            '\t\t\t"Else" { "changeInstance" "instances/shut.vmf" }',
+            "\t\t}",
+            "\t}",
+            // Not what blocks write: a Priority, no Instance test, a
+            // <default> case, and an Else next to the Instance test (it runs
+            // on every other instance in the map)
+            '\t"Condition" { "Priority" "1" "instance" "<ITEM_BOMB>" "Result" { "addOverlay" "instances/a.vmf" } }',
+            '\t"Condition" { "instvar" "$x 1" "Result" { "addOverlay" "instances/a.vmf" } }',
+            '\t"Condition" { "instance" "<ITEM_BOMB>" "Switch" { "test" "instvar" "$x 1" { "addOverlay" "a.vmf" } "<default>" { "addOverlay" "b.vmf" } } }',
+            '\t"Condition" { "instance" "<ITEM_BOMB>" "instvar" "$x 1" "Else" { "addOverlay" "instances/a.vmf" } }',
+            "}",
+            "",
+        ].join("\r\n")
+        const item = await loadItem(own)
+        const { blocks } = item.getConditions()
+        expect(blocks.map((block) => block.type)).toEqual([
+            "switchCase",
+            "if",
+            "ifElse",
+            ...Array(4).fill("rawVbsp"),
+        ])
+        expect(blocks[0]).toMatchObject({
+            variable: "$cube_type",
+            method: "first",
+            cases: [
+                {
+                    type: "case",
+                    value: "0",
+                    thenBlocks: [
+                        {
+                            type: "changeInstance",
+                            instanceName: "instances/cube0.vmf",
+                        },
+                    ],
+                },
+                {
+                    type: "case",
+                    value: "1",
+                    thenBlocks: [
+                        {
+                            type: "changeInstance",
+                            instanceName: "instances/cube1.vmf",
+                        },
+                    ],
+                },
+            ],
+        })
+        expect(blocks[1]).toMatchObject({
+            condition: {
+                type: "fixup",
+                variable: "$start_enabled",
+                operator: "==",
+                value: "1",
+            },
+            thenBlocks: [
+                { type: "addOverlay", overlayName: "instances/lit.vmf" },
+            ],
+        })
+        expect(blocks[2]).toMatchObject({
+            condition: { type: "fixup", variable: "$start_open", value: "1" },
+            thenBlocks: [
+                { type: "changeInstance", instanceName: "instances/open.vmf" },
+            ],
+            elseBlocks: [
+                { type: "changeInstance", instanceName: "instances/shut.vmf" },
+            ],
+        })
+        // Opening the package left the file as it was
+        expect(fs.readFileSync(cfg, "utf8")).toBe(own)
+
+        // Saved, they're written BeePEE's way, and open the same
+        item.saveConditions({ blocks })
+        const [switched] = conditionsIn(fs.readFileSync(cfg, "utf8"))
+        expect(keyvalues(switched.children)).toEqual([
+            ["Instance", "<ITEM_BOMB>"],
+            [
+                "Switch",
+                [
+                    ["method", "first"],
+                    ["test", "instvar"],
+                    [
+                        "$cube_type = 0",
+                        [["changeInstance", "instances/cube0.vmf"]],
+                    ],
+                    [
+                        "$cube_type = 1",
+                        [["changeInstance", "instances/cube1.vmf"]],
+                    ],
+                ],
+            ],
+        ])
+        expect(item.getConditions().blocks).toEqual(blocks)
     })
 
     test("name their instances in changeInstance, in any case", async () => {

@@ -21,6 +21,10 @@ const {
     rawBlockObject,
 } = require("../utils/vbspConditions")
 const {
+    blockFromCondition,
+    sameCondition,
+} = require("../utils/conditionBlocks")
+const {
     COLOR_WIDGET,
     FIRST_TIMER,
     LAST_TIMER,
@@ -2080,10 +2084,11 @@ class Item {
     }
 
     /**
-     * Raw blocks BeePEE has a block for, as that block: Get Config blocks
-     * (GetItemConfig into a fixup), from packages BeePEE didn't make or
-     * saved before it had them. Only when the block writes the same
-     * condition; the rest stay raw.
+     * Raw blocks BeePEE has blocks for, as those blocks: the conditions of
+     * packages BeePEE didn't make (or saved before it had the blocks) that
+     * are a Switch Case, an If, a Get Config or another action on the
+     * item's instances. Only when the blocks write a condition BEE2 runs the
+     * same (see conditionBlocks.js); the rest stay raw.
      */
     withKnownBlocks(blocks) {
         return blocks.map(
@@ -2093,102 +2098,34 @@ class Item {
         )
     }
 
-    /** A raw block as the Get Config block it is, or null */
+    /** A raw block as the block it is, or null */
     blockFromRaw(raw) {
         try {
-            const lower = (text) => String(text ?? "").toLowerCase()
             const wrapped = `"Conditions"\n{\n${raw.vdf ?? ""}\n}`
             const entries = conditionEntries(wrapped)
-            if (entries.length !== 1 || !entries[0].children) return null
-            const parts = entries[0].children
-            // The item's instance and a result, and nothing else (Priority,
-            // other tests, ...)
             if (
-                parts.length !== 2 ||
-                !parts.some((e) => lower(e.key) === "instance") ||
-                !parts.some((e) => lower(e.key) === "result" && e.children)
+                entries.length !== 1 ||
+                entries[0].key.toLowerCase() !== "condition" ||
+                !entries[0].children
             ) {
                 return null
             }
-            const results = parts.find((e) => lower(e.key) === "result").children
-
-            // One GetItemConfig with an ID, Name, ResultVar and Default
-            const configOf = (list = []) => {
-                if (
-                    list.length !== 1 ||
-                    lower(list[0].key) !== "getitemconfig" ||
-                    !list[0].children ||
-                    list[0].children.length !== 4
-                ) {
-                    return null
-                }
-                const keys = Object.fromEntries(
-                    list[0].children.map((e) => [lower(e.key), e.value]),
-                )
-                return ["id", "name", "resultvar", "default"].every(
-                    (key) => typeof keys[key] === "string",
-                )
-                    ? keys
-                    : null
+            const id = String(raw.id ?? "")
+            const block = blockFromCondition(
+                entries[0].children,
+                id.replace(/^rawVbsp/, "vbsp"),
+            )
+            if (!block) return null
+            if (block.type === "getConfig") {
+                block.id = id.replace(/^rawVbsp/, "getConfig")
             }
-
-            let props = null
-            const single = configOf(results)
-            if (single) {
-                // "speed", "speed[7]", "speed[0]" (the infinite one) or
-                // "speed[$timer_delay]"
-                const slotted = /^(.+)\[(\d+|\$\w+)\]$/.exec(single.name)
-                const slot = slotted?.[2] ?? ""
-                props = {
-                    group: single.id,
-                    widget: slotted ? slotted[1] : single.name,
-                    variable: single.resultvar,
-                    default: single.default,
-                    timer: !slot
-                        ? ""
-                        : slot.startsWith("$")
-                          ? "match"
-                          : slot === "0"
-                            ? "inf"
-                            : slot,
-                    ...(slot.startsWith("$")
-                        ? { matchVariable: slot, infinite: "inf" }
-                        : {}),
-                }
-            } else if (
-                results.length === 1 &&
-                lower(results[0].key) === "condition" &&
-                results[0].children
-            ) {
-                // A fixup's slot, under 3 (an infinite timer) slot 3's
-                const guard = results[0].children
-                const part = (key) => guard.find((e) => lower(e.key) === key)
-                const tested = /^(\$\w+) < 3$/.exec(part("instvar")?.value ?? "")
-                const high = configOf(part("else")?.children)
-                const slotted = /^(.+)\[(\$\w+)\]$/.exec(high?.name ?? "")
-                if (tested && high && slotted && slotted[2] === tested[1]) {
-                    props = {
-                        group: high.id,
-                        widget: slotted[1],
-                        variable: high.resultvar,
-                        default: high.default,
-                        timer: "match",
-                        matchVariable: tested[1],
-                        infinite: "3",
-                    }
-                }
-            }
-            if (!props) return null
-
-            const block = {
-                id: String(raw.id ?? "").replace(/^rawVbsp/, "getConfig"),
-                type: "getConfig",
-                displayName: "Get Config",
-                ...props,
-            }
-            // It writes the condition the raw block has, or it stays raw
+            // It writes a condition BEE2 runs the same, or it stays raw
             const written = conditionEntries(this.vbspTextWith("", [block]))
-            return sameEntries(written, entries) ? block : null
+            return written.length === 1 &&
+                written[0].children &&
+                sameCondition(written[0].children, entries[0].children)
+                ? block
+                : null
         } catch {
             return null
         }
@@ -3108,15 +3045,21 @@ class Item {
         if (!elseNextToInstance) return false
         const current = this.readVbspText()
         if (!current) return false
+        const conditions = conditionEntries(current.text)
+        // Only conditions BeePEE wrote that way: not a package's own that
+        // open as blocks (they're written BeePEE's way when saved)
+        const wroteThem = [{ elseWithInstance: true }, { legacy: true }].some(
+            (options) =>
+                sameEntries(
+                    conditionEntries(
+                        this.vbspTextWith(current.text, blocks, options),
+                    ),
+                    conditions,
+                ),
+        )
+        if (!wroteThem) return false
         const fixed = this.vbspTextWith(current.text, blocks)
-        if (
-            sameEntries(
-                conditionEntries(fixed),
-                conditionEntries(current.text),
-            )
-        ) {
-            return false
-        }
+        if (sameEntries(conditionEntries(fixed), conditions)) return false
         this.saveConditions({ blocks })
         console.log(
             `Fixed the conditions of "${this.name}": its Else ran on every other instance in the map`,

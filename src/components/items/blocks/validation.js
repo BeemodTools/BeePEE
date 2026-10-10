@@ -691,7 +691,8 @@ export const validateChangeInstanceBlock = (block, formData = {}) => {
         // Check if the instance actually exists
         const instanceExists = Object.values(formData.instances).some(
             (instance) =>
-                !instance._toRemove && instance.Name === block.instanceName,
+                !instance._toRemove &&
+                sameInstance(instance.Name, block.instanceName),
         )
         if (!instanceExists) {
             errors.push({
@@ -734,7 +735,8 @@ export const validateRandomSelectionBlock = (block, formData = {}) => {
             if (typeof option === "string" && option.trim() !== "") {
                 const instanceExists = Object.values(formData.instances).some(
                     (instance) =>
-                        !instance._toRemove && instance.Name === option,
+                        !instance._toRemove &&
+                        sameInstance(instance.Name, option),
                 )
                 if (!instanceExists) {
                     errors.push({
@@ -763,7 +765,8 @@ export const validateAddOverlayBlock = (block, formData = {}) => {
         // Check if the overlay instance exists
         const instanceExists = Object.values(formData.instances).some(
             (instance) =>
-                !instance._toRemove && instance.Name === block.overlayName,
+                !instance._toRemove &&
+                sameInstance(instance.Name, block.overlayName),
         )
         if (!instanceExists) {
             errors.push({
@@ -820,7 +823,8 @@ export const validateAddGlobalEntBlock = (
         // Check if the instance actually exists
         const instanceExists = Object.values(formData.instances).some(
             (instance) =>
-                !instance._toRemove && instance.Name === block.instanceName,
+                !instance._toRemove &&
+                sameInstance(instance.Name, block.instanceName),
         )
         if (!instanceExists) {
             errors.push({
@@ -916,6 +920,18 @@ export const validateSetInstVarBlock = (block) => {
     }
 
     return errors
+}
+
+/**
+ * Whether two paths are one instance: in any case, with either slash (as
+ * Windows, and so Portal 2 and BEE2, find them)
+ */
+export const sameInstance = (a, b) => {
+    const path = (name) =>
+        String(name ?? "")
+            .replace(/\\/g, "/")
+            .toLowerCase()
+    return path(a) === path(b)
 }
 
 /** The item's variables, as a list */

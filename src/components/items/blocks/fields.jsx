@@ -15,6 +15,7 @@ import {
 import { ColorPickerButton } from "../../ColorPicker"
 import { PRESET_COLORS, hexToRgb, rgbToHex } from "../../../utils/bee2Colors"
 import { DIM, ERROR, FAINT, MONO } from "./look"
+import { sameInstance } from "./validation"
 
 /**
  * A field in a card's header: 40px tall like the header's row, a fixed width
@@ -49,12 +50,13 @@ export function Word({ children, small = false }) {
 
 /**
  * A dropdown: options as [value, name], or [value, name, before] for one
- * with something dim before its name (an enum's value)
+ * with something dim before its name (an enum's value). A value that isn't
+ * one of them (a package's condition's) is one too, as it is.
  */
 export function SelectField({
     label,
     value,
-    options,
+    options: given,
     onChange,
     width = 160,
     error = false,
@@ -62,6 +64,10 @@ export function SelectField({
     placeholder,
     sx,
 }) {
+    const options =
+        value && !given.some(([option]) => option === value)
+            ? [...given, [value, value]]
+            : given
     const shown = (option) => {
         const [, name, before] = options.find(([each]) => each === option) ?? [
             option,
@@ -280,7 +286,9 @@ export function InstanceField({
         editingNames[instance.index] !== undefined
             ? editingNames[instance.index]
             : instance.displayName || `Instance ${i}`
-    const known = instances.some((instance) => instance.Name === value)
+    const known = instances.some((instance) =>
+        sameInstance(instance.Name, value),
+    )
     return (
         <TextField
             select
@@ -301,8 +309,8 @@ export function InstanceField({
                                 </Box>
                             )
                         }
-                        const i = instances.findIndex(
-                            (instance) => instance.Name === picked,
+                        const i = instances.findIndex((instance) =>
+                            sameInstance(instance.Name, picked),
                         )
                         return i === -1 ? picked : nameOf(instances[i], i)
                     },
