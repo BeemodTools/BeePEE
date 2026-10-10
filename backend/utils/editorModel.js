@@ -6,7 +6,9 @@
  * - corners that are the same (material, position, UV and normal) become one
  *   vertex: studiomdl only shares the corners of an OBJ that use the same
  *   v/vt/vn indices, and BeePEE's give props' corners their own vt and vn
- * - a model still over MAX_VERTICES is simplified until it fits, or until
+ * - it's simplified as far as moving its surface by BASE_ERROR allows, which
+ *   no one can see: rounded parts get fewer sides, flat ones fewer triangles
+ * - one still over MAX_VERTICES is simplified until it fits, or until
  *   simplifying it more would change its shape by over MAX_ERROR (then it
  *   stays over: a big model of many props, like a gantry with dozens of
  *   lamps, would lose whole parts)
@@ -29,6 +31,14 @@ const MODEL_CACHE_BYTES = 256 * 1024 * 1024
  */
 const LOW_DETAIL_SUFFIX = "_lowdetail"
 const EDITOR_SUFFIX = "_editor"
+
+/**
+ * How far every model is simplified, in units its surface may move: about a
+ * pixel in the Puzzle Maker, so it looks the same even zoomed in. Its
+ * texture seams and hard edges stay where they are, and no part is left out
+ * whole (only one thinner than this can flatten away).
+ */
+const BASE_ERROR = 1
 
 /**
  * The most simplifying may move a model's surface, in units: 1/16 of a
@@ -69,8 +79,7 @@ const toStudiomdl = ([x, y, z]) => [y, -x, z]
 /**
  * The faces of an OBJ, with Source's axes
  * @param {string} text - BeePEE's OBJ (Three.js frame)
- * @returns {{mtllib: string|null, positions: number[][], uvs: number[][], normals: number[][], faces: {material: string, part: number, corners: number[][]}[], vertices: number}}
- *   part: which of its objects ("o", a brush or a prop) the face is in;
+ * @returns {{mtllib: string|null, positions: number[][], uvs: number[][], normals: number[][], faces: {material: string, corners: number[][]}[], vertices: number}}
  *   corners: [position, uv, normal] indices (-1 for none); vertices: how many
  *   studiomdl would make of it as it is
  */
@@ -81,7 +90,6 @@ function readObj(text) {
     const faces = []
     const seen = new Set()
     let material = ""
-    let part = 0
     let mtllib = null
     const numbers = (line) => line.split(/\s+/).slice(1).map(Number)
     const index = (value, list) => {
@@ -110,9 +118,7 @@ function readObj(text) {
                     ]
                 })
             for (const corner of corners) seen.add(`${material}|${corner}`)
-            faces.push({ material, part, corners })
-        } else if (line.startsWith("o ")) {
-            part++
+            faces.push({ material, corners })
         } else if (line.startsWith("usemtl ")) {
             material = line.slice("usemtl ".length).trim()
         } else if (line.startsWith("mtllib ")) {
@@ -123,17 +129,15 @@ function readObj(text) {
 }
 
 /**
- * One vertex for each different corner of each part, and the faces as
- * triangles of them
- * @returns {{materials: string[], material: number[], part: number[], positions: number[][], uvs: number[][], normals: (number[]|null)[], triangles: number[]}}
- *   material/part/positions/uvs/normals are per vertex; triangles: three
- *   vertices each
+ * One vertex for each different corner, and the faces as triangles of them
+ * @returns {{materials: string[], material: number[], positions: number[][], uvs: number[][], normals: (number[]|null)[], triangles: number[]}}
+ *   material/positions/uvs/normals are per vertex; triangles: three vertices
+ *   each
  */
 function mergeCorners(obj) {
     const mesh = {
         materials: [],
         material: [],
-        part: [],
         positions: [],
         uvs: [],
         normals: [],
@@ -143,13 +147,12 @@ function mergeCorners(obj) {
     const vertices = new Map()
     const key = (values, step) =>
         values.map((value) => Math.round(value / step)).join(",")
-    const vertexOf = (materialIndex, part, [v, vt, vn]) => {
+    const vertexOf = (materialIndex, [v, vt, vn]) => {
         const position = obj.positions[v]
         const uv = obj.uvs[vt] ?? [0, 0]
         const normal = obj.normals[vn] ?? null
         const id = [
             materialIndex,
-            part,
             key(position, POSITION_STEP),
             key(uv, UV_STEP),
             normal ? key(normal, NORMAL_STEP) : "",
@@ -159,7 +162,6 @@ function mergeCorners(obj) {
             vertex = mesh.positions.length
             vertices.set(id, vertex)
             mesh.material.push(materialIndex)
-            mesh.part.push(part)
             mesh.positions.push(position)
             mesh.uvs.push(uv)
             mesh.normals.push(normal)
@@ -174,7 +176,7 @@ function mergeCorners(obj) {
         }
         const materialIndex = materials.get(face.material)
         const corners = face.corners.map((corner) =>
-            vertexOf(materialIndex, face.part, corner),
+            vertexOf(materialIndex, corner),
         )
         // Brush faces are convex
         for (let i = 1; i + 1 < corners.length; i++) {
@@ -189,17 +191,16 @@ function mergeCorners(obj) {
 const usedVertices = (triangles) => new Set(triangles).size
 
 /**
- * Simplify a mesh until its triangles use at most maxVertices vertices,
- * keeping as many triangles as that allows, but without moving its surface
- * by more than maxError. Its UVs and normals count too, so textures and hard
- * edges change as little as they can, and parts too small to see at that
- * error go.
- * @param {{maxVertices: number, maxError?: number, permissive?: boolean}} options
- *   permissive: collapses may cross UV seams and hard edges
- * @returns {Promise<Object>} the mesh with its simplified triangles
+ * A mesh's simplifier: its triangles cut down to a number of them, without
+ * moving its surface by more than maxError. Its UVs and normals count too,
+ * so textures and shading change as little as they can.
+ * @param {{maxError: number, keepSeams?: boolean}} options
+ *   keepSeams: texture seams and hard edges only move along themselves, and
+ *   no part is left out whole; otherwise they can move, and parts too small
+ *   to see at maxError are left out
+ * @returns {Promise<(triangles: number) => Uint32Array>}
  */
-async function simplifyMesh(mesh, options) {
-    const { maxVertices, maxError = MAX_ERROR, permissive = true } = options
+async function simplifierOf(mesh, { maxError, keepSeams = false }) {
     const meshopt = await getSimplifier()
     const indices = Uint32Array.from(mesh.triangles)
     const positions = Float32Array.from(mesh.positions.flat())
@@ -210,9 +211,10 @@ async function simplifyMesh(mesh, options) {
             attributes.set(mesh.normals[vertex], vertex * 5 + 2)
         }
     })
-    const flags = ["ErrorAbsolute", "Prune"]
-    if (permissive) flags.push("Permissive")
-    const simplify = (triangles) =>
+    const flags = keepSeams
+        ? ["ErrorAbsolute"]
+        : ["ErrorAbsolute", "Prune", "Permissive"]
+    return (triangles) =>
         meshopt.simplifyWithAttributes(
             indices,
             positions,
@@ -225,13 +227,32 @@ async function simplifyMesh(mesh, options) {
             maxError,
             flags,
         )[0]
+}
 
-    // The most triangles that fit; the simplest it can be when none do
+/**
+ * A mesh as simple as it gets without moving its surface by more than
+ * maxError, its seams kept (simplifierOf's keepSeams)
+ * @param {{maxError: number}} options
+ */
+async function simplifyWithin(mesh, { maxError }) {
+    const simplify = await simplifierOf(mesh, { maxError, keepSeams: true })
+    return { ...mesh, triangles: [...simplify(0)] }
+}
+
+/**
+ * Simplify a mesh until its triangles use at most maxVertices vertices,
+ * keeping as many triangles as that allows, but without moving its surface
+ * by more than maxError (then it's as simple as that allows)
+ * @param {{maxVertices: number, maxError?: number}} options
+ * @returns {Promise<Object>} the mesh with its simplified triangles
+ */
+async function simplifyToFit(mesh, { maxVertices, maxError = MAX_ERROR }) {
+    const simplify = await simplifierOf(mesh, { maxError })
     let fits = { triangles: 0, result: simplify(0) }
     if (usedVertices(fits.result) > maxVertices) {
         return { ...mesh, triangles: [...fits.result] }
     }
-    let over = indices.length / 3
+    let over = mesh.triangles.length / 3
     const vertexCount = usedVertices(mesh.triangles)
     let guess = Math.floor(over * (maxVertices / vertexCount))
     while (over - fits.triangles > Math.max(16, over * 0.01)) {
@@ -303,21 +324,28 @@ function writeObj(mesh, turn, mtllib) {
 /**
  * Make an editor model of one of BeePEE's OBJs
  * @param {string} objText - The OBJ (Three.js frame)
- * @param {{mtllib?: string, maxVertices?: number, maxError?: number, permissive?: boolean}} [options]
- *   mtllib: the MTL the OBJs name (the source's by default). The others are
- *   simplifyMesh's.
- * @returns {Promise<{studiomdlObj: string, previewObj: string, counts: {source: number, merged: number, vertices: number}}>}
+ * @param {{mtllib?: string, maxVertices?: number, baseError?: number, maxError?: number}} [options]
+ *   mtllib: the MTL the OBJs name (the source's by default); the others are
+ *   MAX_VERTICES, BASE_ERROR and MAX_ERROR
+ * @returns {Promise<{studiomdlObj: string, previewObj: string, counts: {source: number, merged: number, simplified: number, vertices: number}}>}
  *   studiomdlObj: what studiomdl compiles; previewObj: the same in the
  *   Three.js frame; counts: its vertices as it was, after merging corners,
- *   and in the end
+ *   after simplifying it by BASE_ERROR, and in the end
  */
 async function makeEditorModel(objText, options = {}) {
     const maxVertices = options.maxVertices ?? MAX_VERTICES
     const obj = readObj(objText)
-    let mesh = mergeCorners(obj)
-    const merged = usedVertices(mesh.triangles)
-    if (merged > maxVertices) {
-        mesh = await simplifyMesh(mesh, { ...options, maxVertices })
+    const merged = mergeCorners(obj)
+    let mesh = await simplifyWithin(merged, {
+        maxError: options.baseError ?? BASE_ERROR,
+    })
+    const simplified = usedVertices(mesh.triangles)
+    if (simplified > maxVertices) {
+        // Of the merged mesh again, so it's simplified once
+        mesh = await simplifyToFit(merged, {
+            maxVertices,
+            maxError: options.maxError,
+        })
     }
     const mtllib = options.mtllib ?? obj.mtllib
     return {
@@ -325,7 +353,8 @@ async function makeEditorModel(objText, options = {}) {
         previewObj: writeObj(mesh, toThree, mtllib),
         counts: {
             source: obj.vertices,
-            merged,
+            merged: usedVertices(merged.triangles),
+            simplified,
             vertices: usedVertices(mesh.triangles),
         },
     }
@@ -437,6 +466,7 @@ function packageEditorModels(packageDir) {
 
 module.exports = {
     MAX_VERTICES,
+    BASE_ERROR,
     MAX_ERROR,
     MODEL_CACHE_BYTES,
     LOW_DETAIL_SUFFIX,
@@ -446,6 +476,7 @@ module.exports = {
     packageEditorModels,
     readObj,
     mergeCorners,
-    simplifyMesh,
+    simplifyWithin,
+    simplifyToFit,
     writeObj,
 }

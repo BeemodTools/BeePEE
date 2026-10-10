@@ -53,7 +53,12 @@ describe("editor models: corners", () => {
     test("shares the corners that are the same, as studiomdl needs", async () => {
         const { studiomdlObj, previewObj, counts } =
             await makeEditorModel(square())
-        expect(counts).toEqual({ source: 6, merged: 4, vertices: 4 })
+        expect(counts).toEqual({
+            source: 6,
+            merged: 4,
+            simplified: 4,
+            vertices: 4,
+        })
         expect(corners(studiomdlObj)).toBe(4)
         expect(corners(previewObj)).toBe(4)
         expect(studiomdlObj).toContain("mtllib square.mtl")
@@ -75,15 +80,15 @@ describe("editor models: corners", () => {
     test("gives studiomdl Source's axes turned back the 90 degrees it turns them", async () => {
         const obj = [
             v([10, 20, 30]),
-            v([11, 20, 30]),
-            v([10, 21, 30]),
+            v([74, 20, 30]),
+            v([10, 84, 30]),
             "vn 0 0 -1",
             "f 1//1 2//1 3//1",
         ].join("\n")
         const { studiomdlObj, previewObj } = await makeEditorModel(obj)
         // studiomdl turns (x, y) into (-y, x)
-        expect(positions(studiomdlObj)[0]).toEqual([20, -10, 30])
-        expect(positions(previewObj)[0]).toEqual([10, 30, -20])
+        expect(positions(studiomdlObj)).toContainEqual([20, -10, 30])
+        expect(positions(previewObj)).toContainEqual([10, 30, -20])
         // Normals the same way: Three.js's -Z is Source's +Y, then (y, -x, z)
         expect(studiomdlObj).toContain("vn 1 0 0")
     })
@@ -154,35 +159,46 @@ describe("editor models: simplifying", () => {
         return lines.join("\n")
     }
 
-    test("leaves a model under the cap as it is", async () => {
-        const { counts } = await makeEditorModel(grid(10), { maxVertices: 200 })
-        expect(counts.vertices).toBe(121)
-    })
-
-    test("simplifies a model over the cap until it fits", async () => {
-        const { studiomdlObj, counts } = await makeEditorModel(grid(60), {
-            maxVertices: 500,
-        })
+    test("simplifies every model by up to a unit: a flat floor to its corners", async () => {
+        const { studiomdlObj, counts } = await makeEditorModel(grid(60))
         expect(counts.merged).toBe(61 * 61)
-        expect(counts.vertices).toBeLessThanOrEqual(500)
-        expect(counts.vertices).toBeGreaterThan(400)
-        expect(corners(studiomdlObj)).toBe(counts.vertices)
+        expect(counts.vertices).toBe(4)
         // Still the same floor: all of it, flat
         const points = positions(studiomdlObj)
         expect(points.every(([, , z]) => z === 0)).toBe(true)
         expect(Math.max(...points.map(([x]) => x))).toBe(480)
     })
 
+    test("simplifies a round model only as far as a unit allows", async () => {
+        const fine = await makeEditorModel(ball(48, 24), { baseError: 0.01 })
+        expect(fine.counts.merged).toBe(23 * 48 + 2)
+        expect(fine.counts.vertices).toBeGreaterThan(1000)
+
+        const { counts } = await makeEditorModel(ball(48, 24))
+        expect(counts.vertices).toBeLessThan(fine.counts.vertices)
+        expect(counts.vertices).toBeGreaterThan(400)
+    })
+
+    test("simplifies one still over the cap until it fits", async () => {
+        const { studiomdlObj, counts } = await makeEditorModel(ball(96, 48), {
+            maxVertices: 300,
+        })
+        expect(counts.simplified).toBeGreaterThan(300)
+        expect(counts.vertices).toBeLessThanOrEqual(300)
+        expect(counts.vertices).toBeGreaterThan(240)
+        expect(corners(studiomdlObj)).toBe(counts.vertices)
+    })
+
     test("stops where simplifying more would change its shape by over the max error", async () => {
+        const options = { maxVertices: 50, baseError: 0.1 }
         const { counts } = await makeEditorModel(ball(48, 24), {
-            maxVertices: 50,
+            ...options,
             maxError: 0.5,
         })
-        expect(counts.merged).toBe(23 * 48 + 2)
         expect(counts.vertices).toBeGreaterThan(500)
 
         const loose = await makeEditorModel(ball(48, 24), {
-            maxVertices: 50,
+            ...options,
             maxError: 60,
         })
         expect(loose.counts.vertices).toBeLessThanOrEqual(50)

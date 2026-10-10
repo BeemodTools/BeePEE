@@ -278,8 +278,13 @@ function register(ipcMain, mainWindow) {
     })
 }
 
+/** VTX files Portal 2 doesn't load (see mdlConverter.js) */
+const UNUSED_VTX = [".dx80.vtx", ".sw.vtx"]
+
 /**
- * Recursively copy files from source to destination
+ * Recursively copy files from source to destination. A model's VTX files
+ * Portal 2 doesn't load aren't copied, and older ones of a model copied
+ * over are removed.
  */
 function copyRecursive(src, dest, packagePath) {
     if (!fs.existsSync(src)) return
@@ -291,8 +296,15 @@ function copyRecursive(src, dest, packagePath) {
         for (const file of fs.readdirSync(src)) {
             copyRecursive(path.join(src, file), path.join(dest, file), packagePath)
         }
+    } else if (UNUSED_VTX.some((ext) => src.toLowerCase().endsWith(ext))) {
+        return
     } else {
         fs.copyFileSync(src, dest)
+        if (/\.mdl$/i.test(dest)) {
+            for (const ext of UNUSED_VTX) {
+                fs.rmSync(dest.replace(/\.mdl$/i, ext), { force: true })
+            }
+        }
     }
 }
 

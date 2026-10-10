@@ -15,6 +15,7 @@ const {
     makeEditorModel,
     modelSize,
     MAX_VERTICES,
+    BASE_ERROR,
     EDITOR_SUFFIX,
 } = require("./editorModel")
 
@@ -148,8 +149,15 @@ async function writeEditorModel(objPath, options) {
             `${grouped(counts.merged)} with the corners that are the same shared`,
         )
     }
-    if (counts.vertices < counts.merged) {
-        steps.push(`${grouped(counts.vertices)} simplified`)
+    if (counts.simplified < counts.merged) {
+        steps.push(
+            `${grouped(counts.simplified)} simplified by up to ${BASE_ERROR} unit`,
+        )
+    }
+    if (counts.vertices < counts.simplified) {
+        steps.push(
+            `${grouped(counts.vertices)} simplified more for the ${grouped(MAX_VERTICES)} cap`,
+        )
     }
     console.log(`Editor model: ${steps.join(", ")}`)
     return studiomdlObjPath
@@ -308,8 +316,11 @@ async function convertObjToMDL(objPath, outputDir, options = {}) {
             result.vtxPath = legacyVtxPath // Also keep original
         }
 
-        if (fs.existsSync(dx80VtxPath)) result.dx80_vtxPath = dx80VtxPath
-        if (fs.existsSync(swVtxPath)) result.sw_vtxPath = swVtxPath
+        // Portal 2 only loads the DX9 VTX (it has no .dx80.vtx or .sw.vtx of
+        // its own): the others would only make the package bigger
+        for (const unused of [dx80VtxPath, swVtxPath]) {
+            fs.rmSync(unused, { force: true })
+        }
 
         return result
     } catch (error) {
