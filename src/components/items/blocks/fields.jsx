@@ -286,7 +286,9 @@ export function InstanceField({
         editingNames[instance.index] !== undefined
             ? editingNames[instance.index]
             : instance.displayName || `Instance ${i}`
-    const known = instances.some((instance) =>
+    // The item's instance it names, in any case ("bee2" is "BEE2"): picked
+    // as the item has it, so the list has it
+    const known = instances.find((instance) =>
         sameInstance(instance.Name, value),
     )
     return (
@@ -294,7 +296,7 @@ export function InstanceField({
             select
             size="small"
             label={label}
-            value={value || ""}
+            value={known ? known.Name : value || ""}
             error={error}
             onChange={(e) => onChange(e.target.value)}
             slotProps={{
