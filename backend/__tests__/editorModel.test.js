@@ -53,12 +53,7 @@ describe("editor models: corners", () => {
     test("shares the corners that are the same, as studiomdl needs", async () => {
         const { studiomdlObj, previewObj, counts } =
             await makeEditorModel(square())
-        expect(counts).toEqual({
-            source: 6,
-            merged: 4,
-            simplified: 4,
-            vertices: 4,
-        })
+        expect(counts).toEqual({ source: 6, merged: 4, vertices: 4 })
         expect(corners(studiomdlObj)).toBe(4)
         expect(corners(previewObj)).toBe(4)
         expect(studiomdlObj).toContain("mtllib square.mtl")
@@ -159,46 +154,37 @@ describe("editor models: simplifying", () => {
         return lines.join("\n")
     }
 
-    test("simplifies every model by up to a unit: a flat floor to its corners", async () => {
-        const { studiomdlObj, counts } = await makeEditorModel(grid(60))
+    test("leaves a model under the cap as it is, to keep its shape", async () => {
+        const flat = await makeEditorModel(grid(10), { maxVertices: 200 })
+        expect(flat.counts.vertices).toBe(121)
+
+        const round = await makeEditorModel(ball(48, 24))
+        expect(round.counts.vertices).toBe(23 * 48 + 2)
+    })
+
+    test("simplifies a model over the cap until it fits", async () => {
+        const { studiomdlObj, counts } = await makeEditorModel(grid(60), {
+            maxVertices: 500,
+        })
         expect(counts.merged).toBe(61 * 61)
-        expect(counts.vertices).toBe(4)
+        expect(counts.vertices).toBeLessThanOrEqual(500)
+        expect(counts.vertices).toBeGreaterThan(400)
+        expect(corners(studiomdlObj)).toBe(counts.vertices)
         // Still the same floor: all of it, flat
         const points = positions(studiomdlObj)
         expect(points.every(([, , z]) => z === 0)).toBe(true)
         expect(Math.max(...points.map(([x]) => x))).toBe(480)
     })
 
-    test("simplifies a round model only as far as a unit allows", async () => {
-        const fine = await makeEditorModel(ball(48, 24), { baseError: 0.01 })
-        expect(fine.counts.merged).toBe(23 * 48 + 2)
-        expect(fine.counts.vertices).toBeGreaterThan(1000)
-
-        const { counts } = await makeEditorModel(ball(48, 24))
-        expect(counts.vertices).toBeLessThan(fine.counts.vertices)
-        expect(counts.vertices).toBeGreaterThan(400)
-    })
-
-    test("simplifies one still over the cap until it fits", async () => {
-        const { studiomdlObj, counts } = await makeEditorModel(ball(96, 48), {
-            maxVertices: 300,
-        })
-        expect(counts.simplified).toBeGreaterThan(300)
-        expect(counts.vertices).toBeLessThanOrEqual(300)
-        expect(counts.vertices).toBeGreaterThan(240)
-        expect(corners(studiomdlObj)).toBe(counts.vertices)
-    })
-
     test("stops where simplifying more would change its shape by over the max error", async () => {
-        const options = { maxVertices: 50, baseError: 0.1 }
         const { counts } = await makeEditorModel(ball(48, 24), {
-            ...options,
+            maxVertices: 50,
             maxError: 0.5,
         })
         expect(counts.vertices).toBeGreaterThan(500)
 
         const loose = await makeEditorModel(ball(48, 24), {
-            ...options,
+            maxVertices: 50,
             maxError: 60,
         })
         expect(loose.counts.vertices).toBeLessThanOrEqual(50)

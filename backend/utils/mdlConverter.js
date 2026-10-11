@@ -15,7 +15,6 @@ const {
     makeEditorModel,
     modelSize,
     MAX_VERTICES,
-    BASE_ERROR,
     EDITOR_SUFFIX,
 } = require("./editorModel")
 
@@ -149,14 +148,9 @@ async function writeEditorModel(objPath, options) {
             `${grouped(counts.merged)} with the corners that are the same shared`,
         )
     }
-    if (counts.simplified < counts.merged) {
+    if (counts.vertices < counts.merged) {
         steps.push(
-            `${grouped(counts.simplified)} simplified by up to ${BASE_ERROR} unit`,
-        )
-    }
-    if (counts.vertices < counts.simplified) {
-        steps.push(
-            `${grouped(counts.vertices)} simplified more for the ${grouped(MAX_VERTICES)} cap`,
+            `${grouped(counts.vertices)} simplified for the ${grouped(MAX_VERTICES)} cap`,
         )
     }
     console.log(`Editor model: ${steps.join(", ")}`)
