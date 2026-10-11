@@ -8,24 +8,24 @@
             ],
             "changes": {
                 "added": [
-                    "If blocks have a slot for a test, with And, Or and Not to combine them: a fixup's value, a Package Config value (also other packages'), co-op or single player, another item in the map, a random chance, or a wall, pit or goo near the item",
+                    "Test slot in If blocks with And, Or and Not",
                     "Random, Random Number, Math and Show Error blocks",
-                    "Make Model says how many vertices and MB the model takes, and warns when it's over the 10,000-vertex cap",
-                    "Exporting says how much of Portal 2's 256 MB for editor models the package's take",
-                    "Hovering text a list cuts off shows all of it"
+                    "Model size in Make Model, with a warning over 10k vertices",
+                    "The package's editor model total on export",
+                    "Hover to see full text in lists"
                 ],
                 "changed": [
-                    "Condition blocks are cards now: drag a block or test anywhere in a container, with a line showing where it lands, and error and warning badges on each card",
-                    "Simple package conditions open as blocks instead of Raw VBSP, when the blocks run the same in BEE2",
-                    "Make Model makes much lighter editor models (props at their lowest detail, shared corners, simplified to a 10,000-vertex cap), since Portal 2 loads every exported item's editor model into 256 MB: the gantry light tower went from 274,476 vertices to 18,986",
-                    "Make Model's preview shows the editor model it made",
-                    "Portal blue and orange presets use the portals' new colors",
-                    "Packages no longer get .dx80.vtx and .sw.vtx files, which Portal 2 doesn't load",
-                    "An added instance's file is named after its name in the Instances tab (the VMF's own name unless renamed), lowercase with underscores"
+                    "Condition blocks are draggable cards",
+                    "Simple package conditions open as blocks",
+                    "Make Model makes much lighter models",
+                    "The model preview shows the editor model",
+                    "Portal color presets use the new blue and orange",
+                    "Added instance files use the instance name"
                 ],
                 "fixed": [
-                    "BEE2 4.46.1 stopping the compile when Get Config read an infinite timer's slot (it's no longer offered, and Package Config warns about it)",
-                    "Props in made models getting the wrong normals, which lit them sideways"
+                    "BEE2 4.46.1 failing to compile from infinite timer slots",
+                    "Props in made models being lit wrong",
+                    "Packages getting VTX files Portal 2 doesn't use"
                 ]
             }
         },
