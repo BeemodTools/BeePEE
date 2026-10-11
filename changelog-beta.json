@@ -20,7 +20,8 @@
                     "Make Model makes much lighter editor models (props at their lowest detail, shared corners, simplified to a 10,000-vertex cap), since Portal 2 loads every exported item's editor model into 256 MB: the gantry light tower went from 274,476 vertices to 18,986",
                     "Make Model's preview shows the editor model it made",
                     "Portal blue and orange presets use the portals' new colors",
-                    "Packages no longer get .dx80.vtx and .sw.vtx files, which Portal 2 doesn't load"
+                    "Packages no longer get .dx80.vtx and .sw.vtx files, which Portal 2 doesn't load",
+                    "An added instance's file is named after its name in the Instances tab (the VMF's own name unless renamed), lowercase with underscores"
                 ],
                 "fixed": [
                     "BEE2 4.46.1 stopping the compile when Get Config read an infinite timer's slot (it's no longer offered, and Package Config warns about it)",

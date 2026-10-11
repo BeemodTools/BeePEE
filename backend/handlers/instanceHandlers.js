@@ -74,6 +74,48 @@ function fixItemInstances(item) {
     return hasChanges
 }
 
+/**
+ * An instance's file name (without ".vmf") made of its name: lowercase,
+ * with underscores for spaces and other characters
+ */
+function instanceFileStem(name) {
+    return (
+        String(name)
+            .trim()
+            .replace(/\.vmf$/i, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, "_")
+            .replace(/^_+|_+$/g, "") || "instance"
+    )
+}
+
+/**
+ * A file name for an instance of the item that none of its other instances
+ * has (in any case): the name, or the name with _1, _2... added
+ * @param {string} fileName - With or without ".vmf"
+ * @param {string[]} [alsoTaken] - File names picked for it at the same time
+ */
+function uniqueInstanceFileName(item, fileName, alsoTaken = []) {
+    const pathOf = (instance) =>
+        typeof instance === "string" ? instance : instance?.Name
+    const taken = new Set(
+        [
+            ...Object.values(item.instances ?? {}).map((instance) =>
+                path.posix.basename(
+                    String(pathOf(instance) ?? "").replace(/\\/g, "/"),
+                ),
+            ),
+            ...alsoTaken,
+        ].map((name) => name.toLowerCase()),
+    )
+    const stem = fileName.replace(/\.vmf$/i, "")
+    let candidate = `${stem}.vmf`
+    for (let n = 1; taken.has(candidate.toLowerCase()); n++) {
+        candidate = `${stem}_${n}.vmf`
+    }
+    return candidate
+}
+
 function register(ipcMain, mainWindow) {
     // Add instance
     ipcMain.handle("add-instance", async (event, { itemId, instanceName }) => {
@@ -106,9 +148,11 @@ function register(ipcMain, mainWindow) {
     })
 
     // Add instance from file path (for buffered save)
+    // instanceName: the path picked for it; displayName: the instance's name,
+    // which its file is named after (the VMF's own name by default)
     ipcMain.handle(
         "add-instance-from-file",
-        async (event, { itemId, filePath, instanceName }) => {
+        async (event, { itemId, filePath, instanceName, displayName }) => {
             try {
                 const item = packages
                     .flatMap((p) => p.items)
@@ -121,7 +165,15 @@ function register(ipcMain, mainWindow) {
                     throw new Error("Source file not found")
                 }
 
-                const actualFilePath = fixInstancePath(instanceName)
+                const pickedPath = instanceName.replace(/\\/g, "/")
+                const name =
+                    displayName?.trim() ||
+                    path.posix.basename(pickedPath).replace(/\.vmf$/i, "")
+                const instancePath = path.posix.join(
+                    path.posix.dirname(pickedPath),
+                    uniqueInstanceFileName(item, instanceFileStem(name)),
+                )
+                const actualFilePath = fixInstancePath(instancePath)
                 const targetPath = path.join(
                     item.packagePath,
                     "resources",
@@ -146,29 +198,31 @@ function register(ipcMain, mainWindow) {
 
                     if (!autopackResult.success) {
                         console.warn(
-                            `Adding ${instanceName} without all of its assets, as autopacking failed`,
+                            `Adding ${instancePath} without all of its assets, as autopacking failed`,
                         )
                     }
                 } catch (autopackError) {
                     console.warn(
-                        `Failed to autopack ${instanceName}, adding it anyway:`,
+                        `Failed to autopack ${instancePath}, adding it anyway:`,
                         autopackError,
                     )
                 }
 
-                const newIndex = item.addInstance(instanceName)
-
-                const fileName = path.basename(instanceName, ".vmf")
-                item.setInstanceName(newIndex, fileName)
+                const newIndex = item.addInstance(instancePath)
+                item.setInstanceName(newIndex, name)
                 console.log(
-                    `Added instance ${newIndex} (${instanceName}) to "${item.name}"`,
+                    `Added instance ${newIndex} (${instancePath}) to "${item.name}"`,
                 )
 
                 const updatedItem = item.toJSONWithExistence()
                 mainWindow.webContents.send("item-updated", updatedItem)
                 sendItemUpdateToEditor(itemId, updatedItem)
 
-                return { success: true, index: newIndex }
+                return {
+                    success: true,
+                    index: newIndex,
+                    instanceName: instancePath,
+                }
             } catch (error) {
                 console.error(`Failed to add instance ${instanceName}:`, error)
                 dialog.showErrorBox(
@@ -209,24 +263,8 @@ function register(ipcMain, mainWindow) {
                 return { success: false, canceled: true }
             }
 
-            const getUniqueInstanceFileName = (originalFileName) => {
-                const existingInstances = Object.values(item.instances)
-                const existingPaths = existingInstances.map((inst) =>
-                    path.basename(inst.Name),
-                )
-
-                let fileName = originalFileName
-                let counter = 1
-
-                while (existingPaths.includes(fileName)) {
-                    const nameWithoutExt = path.basename(originalFileName, ".vmf")
-                    fileName = `${nameWithoutExt}_${counter}.vmf`
-                    counter++
-                }
-
-                return fileName
-            }
-
+            // File names picked in this selection, so two don't get the same
+            const picked = []
             const results = result.filePaths.map((selectedFilePath) => {
                 const originalFileName = path.basename(selectedFilePath)
 
@@ -238,7 +276,12 @@ function register(ipcMain, mainWindow) {
                     }
                 }
 
-                const instanceFileName = getUniqueInstanceFileName(originalFileName)
+                const instanceFileName = uniqueInstanceFileName(
+                    item,
+                    originalFileName,
+                    picked,
+                )
+                picked.push(instanceFileName)
                 const instanceName = `instances/BEE2/bpee/${item.id}/${instanceFileName}`
 
                 return {
@@ -299,25 +342,10 @@ function register(ipcMain, mainWindow) {
                 throw new Error("Selected file must be a VMF file")
             }
 
-            const getUniqueInstanceFileName = (fileName) => {
-                const existingInstances = Object.values(item.instances)
-                const existingPaths = existingInstances.map((inst) =>
-                    path.basename(inst.Name),
-                )
-
-                let uniqueFileName = fileName
-                let counter = 1
-
-                while (existingPaths.includes(uniqueFileName)) {
-                    const nameWithoutExt = path.basename(fileName, ".vmf")
-                    uniqueFileName = `${nameWithoutExt}_${counter}.vmf`
-                    counter++
-                }
-
-                return uniqueFileName
-            }
-
-            const instanceFileName = getUniqueInstanceFileName(originalFileName)
+            const instanceFileName = uniqueInstanceFileName(
+                item,
+                originalFileName,
+            )
             const instanceName = `instances/BEE2/bpee/${item.id}/${instanceFileName}`
 
             const actualFilePath = fixInstancePath(instanceName)
@@ -997,4 +1025,10 @@ function register(ipcMain, mainWindow) {
     })
 }
 
-module.exports = { register, fixInstancePath, fixItemInstances }
+module.exports = {
+    register,
+    fixInstancePath,
+    fixItemInstances,
+    instanceFileStem,
+    uniqueInstanceFileName,
+}

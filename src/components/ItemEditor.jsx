@@ -745,12 +745,14 @@ function ItemEditor() {
                             console.log(
                                 `Adding instance "${instanceData.Name}" to item "${item.name}"`,
                             )
-                            // Use a new backend function to add instance from file path
+                            // Its file is named after the instance's name
                             const addResult = assertSaved(
                                 await window.package.addInstanceFromFile(
                                     item.id,
                                     instanceData._filePath,
                                     instanceData.Name,
+                                    editingNames[index] ??
+                                        instanceData.displayName,
                                 ),
                             )
                             if (

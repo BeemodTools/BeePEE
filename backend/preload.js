@@ -199,11 +199,13 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("edit-instance", instancePath),
     addInstance: (itemId, instanceName) =>
         ipcRenderer.invoke("add-instance", { itemId, instanceName }),
-    addInstanceFromFile: (itemId, filePath, instanceName) =>
+    // displayName: the instance's name, which its file is named after
+    addInstanceFromFile: (itemId, filePath, instanceName, displayName) =>
         ipcRenderer.invoke("add-instance-from-file", {
             itemId,
             filePath,
             instanceName,
+            displayName,
         }),
     addInstanceFileDialog: (itemId) =>
         ipcRenderer.invoke("add-instance-file-dialog", { itemId }),

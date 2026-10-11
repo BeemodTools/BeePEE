@@ -298,6 +298,12 @@ function Instances({
 
                 const newInstance = {
                     Name: fileResult.instanceName,
+                    // Its file is named after this when the item is saved:
+                    // the VMF's own name, unless it's renamed before
+                    displayName: fileResult.instanceName
+                        .split("/")
+                        .pop()
+                        .replace(/\.vmf$/i, ""),
                     _pending: true,
                     _filePath: fileResult.filePath,
                     behindSurface,
