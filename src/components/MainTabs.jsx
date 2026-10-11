@@ -36,7 +36,7 @@ function MainTabs() {
         window.package.onPackageExported?.((data) => {
             if (!data?.models) return
             const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
-            let text = `Exported. Editor models: ${data.models}, ${mb(data.bytes)} MB of the ${Math.round(data.cacheBytes / 1024 / 1024)} MB Portal 2 has for all of them.`
+            let text = `Exported. Editor models: ${mb(data.bytes)} MB of the ${Math.round(data.cacheBytes / 1024 / 1024)} MB Portal 2 has for all of them.`
             const over = data.overCap ?? []
             if (over.length) {
                 const names = [...new Set(over.flatMap((model) => model.items))]
