@@ -75,10 +75,15 @@ export const theme = createTheme({
         },
         MuiBackdrop: {
             styleOverrides: {
-                root: {
-                    backdropFilter: "blur(4px)",
-                    backgroundColor: "rgba(0, 0, 0, 0.6)",
-                },
+                // Dialogs dim and blur what's behind them. A dropdown's or
+                // popover's (MUI's invisible backdrop) only tints it lightly.
+                root: ({ ownerState }) =>
+                    ownerState.invisible
+                        ? { backgroundColor: "rgba(0, 0, 0, 0.2)" }
+                        : {
+                              backdropFilter: "blur(4px)",
+                              backgroundColor: "rgba(0, 0, 0, 0.6)",
+                          },
             },
         },
         MuiDialogTitle: {
