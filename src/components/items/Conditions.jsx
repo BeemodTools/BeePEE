@@ -20,11 +20,11 @@ import {
 } from "@mui/material"
 import {
     Add,
-    AltRoute,
     Close,
     Error,
     Warning,
     LibraryAdd,
+    Rule,
 } from "@mui/icons-material"
 import {
     DndContext,
@@ -54,7 +54,7 @@ import {
     removeBlock,
     updateBlock,
 } from "./blocks/blockTree"
-import { BORDER, DIM, EMPTY, FAINT } from "./blocks/look"
+import { BORDER, DIM, FAINT } from "./blocks/look"
 import { newRandomOption } from "./blocks/RandomBlock"
 import {
     conditionOf,
@@ -857,31 +857,35 @@ function Conditions({ item, formData, onUpdateConditions, editingNames = {} }) {
             ) : (
                 <Box
                     sx={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 2,
                         p: 4,
                         textAlign: "center",
-                        border: `1px dashed ${EMPTY}`,
-                        borderRadius: "8px",
                     }}>
-                    <TypeTile
-                        kind="logic"
-                        icon={AltRoute}
-                        size={32}
-                        sx={{ mx: "auto", mb: 1.5 }}
+                    <Rule
+                        sx={{
+                            fontSize: 48,
+                            color: "text.secondary",
+                            opacity: 0.5,
+                        }}
                     />
-                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                        No blocks yet
+                    <Typography variant="h6" color="text.secondary">
+                        No Conditions Yet
                     </Typography>
-                    <Typography sx={{ fontSize: 12, color: DIM, mt: 0.5 }}>
-                        Add Block adds one, like an If. Add Prefab adds a set of
-                        them for a common job.
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mb: 2 }}>
+                        Add your first block using the buttons above
                     </Typography>
                     <Button
-                        variant="outlined"
+                        variant="contained"
                         startIcon={<Add />}
                         disabled={Boolean(formData.conditionsError)}
-                        onClick={() => setAddDialogOpen(true)}
-                        sx={{ mt: 2 }}>
-                        Add Block
+                        onClick={() => setAddDialogOpen(true)}>
+                        Add First Block
                     </Button>
                 </Box>
             )}
