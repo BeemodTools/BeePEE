@@ -347,13 +347,8 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("show-model-preview", { objPath, mtlPath, title, segments }),
     listModelSegments: (itemId) =>
         ipcRenderer.invoke("list-model-segments", { itemId }),
-    // The Puzzle Maker's rotation handle, and the item's editor model
-    getHandlePreview: (itemId, handle, withModel = true) =>
-        ipcRenderer.invoke("get-handle-preview", {
-            itemId,
-            handle,
-            withModel,
-        }),
+    // The item's editor model (the Info tab's preview)
+    getItemModel: (itemId) => ipcRenderer.invoke("get-item-model", { itemId }),
 
     // ========================================
     // PORTAL 2 DETECTION

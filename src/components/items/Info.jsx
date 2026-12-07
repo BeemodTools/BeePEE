@@ -24,7 +24,7 @@ import {
 } from "@mui/icons-material"
 import ReactMarkdown from "react-markdown"
 import { useState, useEffect, useRef } from "react"
-import HandlePreview from "./HandlePreview"
+import ItemModelPreview from "./ItemModelPreview"
 
 function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }) {
     const [iconSrc, setIconSrc] = useState(null)
@@ -426,10 +426,7 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                         </MenuItem>
                     </Select>
                 </FormControl>
-                <HandlePreview
-                    itemId={item?.id}
-                    handle={formData.movementHandle}
-                />
+                <ItemModelPreview itemId={item?.id} />
 
             </Stack>
         </Box>

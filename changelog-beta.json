@@ -1,6 +1,32 @@
 {
     "versions": [
         {
+            "version": "1.2.1-beta.3",
+            "date": "2026-10-11",
+            "notes": [
+                "This is a BETA build - it is bug prone. If you encounter any bugs go to Help > Report Bug. Please stress test as much as you can."
+            ],
+            "changes": {
+                "added": [
+                    "Make model options. Such as dev textures, see-through from outside, and full detail props",
+                    "Fix button for models that have too many vertices",
+                    "Axis thingymajig for models",
+                    "Ability to change package ID"
+                ],
+                "changed": [
+                    "Optimized make models even more",
+                    "Blazingly fast (🦀) item editor opening times (no rust rewrite required)",
+                    "Closing the main window closes all BeePEE windows"
+                ],
+                "fixed": [
+                    "A failed save losing the old .bpee",
+                    "Importing items with several item blocks missing instances",
+                    "Imports not saying which instance files are missing",
+                    "Errors after closing the main window with an item editor open"
+                ]
+            }
+        },
+        {
             "version": "1.2.1-beta.2",
             "date": "2026-10-11",
             "notes": [
