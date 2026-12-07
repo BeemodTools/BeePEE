@@ -26,7 +26,13 @@ import ReactMarkdown from "react-markdown"
 import { useState, useEffect, useRef } from "react"
 import ItemModelPreview from "./ItemModelPreview"
 
-function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }) {
+function Info({
+    item,
+    formData,
+    onUpdate,
+    hideWarnings = false,
+    showId = false,
+}) {
     const [iconSrc, setIconSrc] = useState(null)
     const [iconError, setIconError] = useState(false)
     const [isPreview, setIsPreview] = useState(false)
@@ -64,8 +70,7 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                     )
                 }
             }}
-            sx={{ py: 1.5, flex: 1 }}
-        >
+            sx={{ py: 1.5, flex: 1 }}>
             Make Icon
         </Button>
     )
@@ -74,7 +79,8 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
         // Load the icon when item changes or when staged icon changes
         const iconToLoad = formData.stagedIconPath || item?.icon
         if (iconToLoad) {
-            window.package.loadFile(iconToLoad)
+            window.package
+                .loadFile(iconToLoad)
                 .then(setIconSrc)
                 .catch((error) => {
                     console.warn(
@@ -176,8 +182,10 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                     const missing = []
                     if (!formData.name?.trim()) missing.push("Name")
                     if (!formData.author?.trim()) missing.push("Author")
-                    if (!formData.stagedIconPath && !item?.icon) missing.push("Icon")
-                    if (!formData.description?.trim()) missing.push("Description")
+                    if (!formData.stagedIconPath && !item?.icon)
+                        missing.push("Icon")
+                    if (!formData.description?.trim())
+                        missing.push("Description")
                     return missing.length > 0 ? (
                         <Alert severity="warning" icon={<Warning />}>
                             Missing required fields: {missing.join(", ")}
@@ -227,16 +235,20 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                 />
 
                 {/* Icon: Preview (the widest), Make Icon, Change Icon */}
-                {(iconSrc || formData.stagedIconPath || item?.icon) ? (
+                {iconSrc || formData.stagedIconPath || item?.icon ? (
                     <Box sx={{ display: "flex", gap: 1 }}>
                         <Button
                             variant="contained"
                             startIcon={<Visibility />}
                             onClick={async () => {
-                                const iconToShow = formData.stagedIconPath || item?.icon
+                                const iconToShow =
+                                    formData.stagedIconPath || item?.icon
                                 if (iconToShow) {
                                     try {
-                                        await window.package.showIconPreview(iconToShow, item.name)
+                                        await window.package.showIconPreview(
+                                            iconToShow,
+                                            item.name,
+                                        )
                                     } catch (error) {
                                         console.error(
                                             `Failed to show the icon preview for item "${item?.name}":`,
@@ -245,8 +257,7 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                                     }
                                 }
                             }}
-                            sx={{ py: 1.5, flex: 2 }}
-                        >
+                            sx={{ py: 1.5, flex: 2 }}>
                             Preview
                         </Button>
                         {makeIconButton}
@@ -255,11 +266,22 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                             startIcon={<FolderOpen />}
                             onClick={async () => {
                                 try {
-                                    const result = await window.package.browseForIconFile()
+                                    const result =
+                                        await window.package.browseForIconFile()
                                     if (result.success) {
-                                        onUpdate("stagedIconPath", result.filePath)
-                                        onUpdate("stagedIconName", result.fileName)
-                                        onUpdate("iconChanged", true, "basicInfo")
+                                        onUpdate(
+                                            "stagedIconPath",
+                                            result.filePath,
+                                        )
+                                        onUpdate(
+                                            "stagedIconName",
+                                            result.fileName,
+                                        )
+                                        onUpdate(
+                                            "iconChanged",
+                                            true,
+                                            "basicInfo",
+                                        )
                                     } else if (!result.canceled) {
                                         console.error(
                                             `Failed to select an icon file for item "${item?.name}":`,
@@ -273,42 +295,51 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                                     )
                                 }
                             }}
-                            sx={{ py: 1.5, flex: 1 }}
-                        >
+                            sx={{ py: 1.5, flex: 1 }}>
                             Change Icon
                         </Button>
                     </Box>
                 ) : (
                     <Box sx={{ display: "flex", gap: 1 }}>
-                    {makeIconButton}
-                    <Button
-                        variant="contained"
-                        color="warning"
-                        startIcon={<FolderOpen />}
-                        onClick={async () => {
-                            try {
-                                const result = await window.package.browseForIconFile()
-                                if (result.success) {
-                                    onUpdate("stagedIconPath", result.filePath)
-                                    onUpdate("stagedIconName", result.fileName)
-                                    onUpdate("iconChanged", true, "basicInfo")
-                                } else if (!result.canceled) {
+                        {makeIconButton}
+                        <Button
+                            variant="contained"
+                            color="warning"
+                            startIcon={<FolderOpen />}
+                            onClick={async () => {
+                                try {
+                                    const result =
+                                        await window.package.browseForIconFile()
+                                    if (result.success) {
+                                        onUpdate(
+                                            "stagedIconPath",
+                                            result.filePath,
+                                        )
+                                        onUpdate(
+                                            "stagedIconName",
+                                            result.fileName,
+                                        )
+                                        onUpdate(
+                                            "iconChanged",
+                                            true,
+                                            "basicInfo",
+                                        )
+                                    } else if (!result.canceled) {
+                                        console.error(
+                                            `Failed to select an icon file for item "${item?.name}":`,
+                                            result.error,
+                                        )
+                                    }
+                                } catch (error) {
                                     console.error(
                                         `Failed to select an icon file for item "${item?.name}":`,
-                                        result.error,
+                                        error,
                                     )
                                 }
-                            } catch (error) {
-                                console.error(
-                                    `Failed to select an icon file for item "${item?.name}":`,
-                                    error,
-                                )
-                            }
-                        }}
-                        sx={{ py: 1.5, flex: 1 }}
-                    >
-                        Upload Icon
-                    </Button>
+                            }}
+                            sx={{ py: 1.5, flex: 1 }}>
+                            Upload Icon
+                        </Button>
                     </Box>
                 )}
 
@@ -427,7 +458,6 @@ function Info({ item, formData, onUpdate, hideWarnings = false, showId = false }
                     </Select>
                 </FormControl>
                 <ItemModelPreview itemId={item?.id} />
-
             </Stack>
         </Box>
     )

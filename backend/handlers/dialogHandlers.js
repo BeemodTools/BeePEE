@@ -6,7 +6,10 @@ const { dialog } = require("electron")
 const fs = require("fs")
 const path = require("path")
 const { packages } = require("../packageManager")
-const { sendItemUpdateToEditor, createModelPreviewWindow } = require("../items/itemEditor")
+const {
+    sendItemUpdateToEditor,
+    createModelPreviewWindow,
+} = require("../items/itemEditor")
 const { Instance } = require("../items/Instance")
 const { behindSurfaceParts } = require("../utils/behindSurface")
 const { convertVmfToObj } = require("../utils/vmf2obj")
@@ -38,9 +41,11 @@ function toBeepUrl(p) {
         // Handle Windows drive letters
         if (process.platform === "win32") {
             if (cleanPath.match(/^[a-z]\//)) {
-                cleanPath = cleanPath.charAt(0).toUpperCase() + ":" + cleanPath.slice(1)
+                cleanPath =
+                    cleanPath.charAt(0).toUpperCase() + ":" + cleanPath.slice(1)
             } else if (cleanPath.match(/^[a-z]:\//)) {
-                cleanPath = cleanPath.charAt(0).toUpperCase() + cleanPath.slice(1)
+                cleanPath =
+                    cleanPath.charAt(0).toUpperCase() + cleanPath.slice(1)
             }
         }
 
@@ -75,7 +80,12 @@ async function showBehindSurface({ itemId, instanceKey, vmfPath, title }) {
         if (vmf) {
             // Made now, in the item's staging folder
             const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
-            const folder = path.join(item.packagePath, ".bpee", safeId, "behind")
+            const folder = path.join(
+                item.packagePath,
+                ".bpee",
+                safeId,
+                "behind",
+            )
             fs.rmSync(folder, { recursive: true, force: true })
             model = await convertVmfToObj(vmf, {
                 outputDir: folder,
@@ -90,7 +100,9 @@ async function showBehindSurface({ itemId, instanceKey, vmfPath, title }) {
         }
     } catch (error) {
         if (!vmf || !fs.existsSync(vmf)) throw error
-        console.warn(`No model of ${path.basename(vmf)} to show: ${error.message}`)
+        console.warn(
+            `No model of ${path.basename(vmf)} to show: ${error.message}`,
+        )
         modelError = error.message
     }
 
@@ -163,66 +175,74 @@ function register(ipcMain, mainWindow) {
     )
 
     // List model segments for an item (persistent storage)
-    ipcMain.handle(
-        "list-model-segments",
-        async (event, { itemId }) => {
-            try {
-                const item = packages
-                    .flatMap((p) => p.items)
-                    .find((i) => i.id === itemId)
-                if (!item) {
-                    return { success: false, error: "Item not found", segments: [] }
-                }
-
-                const itemName = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
-                let modelsDir = path.join(item.packagePath, ".bpee", itemName, "models")
-
-                // Fall back to old tempmdl location for backward compatibility
-                if (!fs.existsSync(modelsDir)) {
-                    const legacyDir = path.join(item.packagePath, ".bpee", "tempmdl")
-                    if (fs.existsSync(legacyDir)) {
-                        modelsDir = legacyDir
-                    } else {
-                        return { success: true, segments: [], modelsDir: null }
-                    }
-                }
-
-                const files = fs.readdirSync(modelsDir)
-                const objFiles = files
-                    .filter((f) => f.endsWith(".obj") && !MADE_FROM_OBJ.test(f))
-                    .map(f => {
-                        // Parse segment index from filename: itemName_X.obj
-                        const match = f.match(/_(\d+)\.obj$/i)
-                        const index = match ? parseInt(match[1], 10) : 0
-                        // Its editor model (what the Puzzle Maker shows),
-                        // when Make Model made one
-                        const editor = f.replace(/\.obj$/i, "_editor.obj")
-                        const shown = files.includes(editor) ? editor : f
-                        const objPath = path.join(modelsDir, shown)
-                        const mtlPath = path.join(
-                            modelsDir,
-                            shown.replace(".obj", ".mtl"),
-                        )
-                        return {
-                            name: f,
-                            path: objPath,
-                            mtlPath: fs.existsSync(mtlPath) ? mtlPath : null,
-                            index,
-                            label: `Segment ${index}`
-                        }
-                    })
-                    .sort((a, b) => a.index - b.index)
-
-                return { success: true, segments: objFiles, modelsDir }
-            } catch (error) {
-                console.error(
-                    `Failed to list the model segments of item ${itemId}:`,
-                    error,
-                )
-                return { success: false, error: error.message, segments: [] }
+    ipcMain.handle("list-model-segments", async (event, { itemId }) => {
+        try {
+            const item = packages
+                .flatMap((p) => p.items)
+                .find((i) => i.id === itemId)
+            if (!item) {
+                return { success: false, error: "Item not found", segments: [] }
             }
-        },
-    )
+
+            const itemName = item.id
+                .replace(/[^a-zA-Z0-9_-]/g, "_")
+                .toLowerCase()
+            let modelsDir = path.join(
+                item.packagePath,
+                ".bpee",
+                itemName,
+                "models",
+            )
+
+            // Fall back to old tempmdl location for backward compatibility
+            if (!fs.existsSync(modelsDir)) {
+                const legacyDir = path.join(
+                    item.packagePath,
+                    ".bpee",
+                    "tempmdl",
+                )
+                if (fs.existsSync(legacyDir)) {
+                    modelsDir = legacyDir
+                } else {
+                    return { success: true, segments: [], modelsDir: null }
+                }
+            }
+
+            const files = fs.readdirSync(modelsDir)
+            const objFiles = files
+                .filter((f) => f.endsWith(".obj") && !MADE_FROM_OBJ.test(f))
+                .map((f) => {
+                    // Parse segment index from filename: itemName_X.obj
+                    const match = f.match(/_(\d+)\.obj$/i)
+                    const index = match ? parseInt(match[1], 10) : 0
+                    // Its editor model (what the Puzzle Maker shows),
+                    // when Make Model made one
+                    const editor = f.replace(/\.obj$/i, "_editor.obj")
+                    const shown = files.includes(editor) ? editor : f
+                    const objPath = path.join(modelsDir, shown)
+                    const mtlPath = path.join(
+                        modelsDir,
+                        shown.replace(".obj", ".mtl"),
+                    )
+                    return {
+                        name: f,
+                        path: objPath,
+                        mtlPath: fs.existsSync(mtlPath) ? mtlPath : null,
+                        index,
+                        label: `Segment ${index}`,
+                    }
+                })
+                .sort((a, b) => a.index - b.index)
+
+            return { success: true, segments: objFiles, modelsDir }
+        } catch (error) {
+            console.error(
+                `Failed to list the model segments of item ${itemId}:`,
+                error,
+            )
+            return { success: false, error: error.message, segments: [] }
+        }
+    })
 
     // Register model preview handler
     ipcMain.handle(
@@ -270,14 +290,19 @@ function register(ipcMain, mainWindow) {
 
                 // Convert paths to beep:// URLs
                 const objUrl = toBeepUrl(actualObjPath)
-                const mtlUrl = actualMtlPath && fs.existsSync(actualMtlPath) ? toBeepUrl(actualMtlPath) : null
+                const mtlUrl =
+                    actualMtlPath && fs.existsSync(actualMtlPath)
+                        ? toBeepUrl(actualMtlPath)
+                        : null
 
                 // Transform segments to include beep:// URLs
-                const segmentsWithUrls = segments ? segments.map(seg => ({
-                    ...seg,
-                    objUrl: toBeepUrl(seg.path),
-                    mtlUrl: seg.mtlPath ? toBeepUrl(seg.mtlPath) : null
-                })) : null
+                const segmentsWithUrls = segments
+                    ? segments.map((seg) => ({
+                          ...seg,
+                          objUrl: toBeepUrl(seg.path),
+                          mtlUrl: seg.mtlPath ? toBeepUrl(seg.mtlPath) : null,
+                      }))
+                    : null
 
                 logger.debug(
                     `Opening the model preview of ${actualObjPath} (${mtlUrl ? "with" : "without"} MTL, ${segmentsWithUrls?.length || 0} segments)`,
@@ -400,7 +425,10 @@ function register(ipcMain, mainWindow) {
                     item.icon,
                     path.extname(item.icon),
                 )
-                targetIconPath = path.join(currentDir, currentBaseName + fileExt)
+                targetIconPath = path.join(
+                    currentDir,
+                    currentBaseName + fileExt,
+                )
 
                 if (item.icon !== targetIconPath && fs.existsSync(item.icon)) {
                     fs.unlinkSync(item.icon)
@@ -447,28 +475,47 @@ function register(ipcMain, mainWindow) {
             }
 
             // Update the item's icon path in the properties file
-            const propertiesPath = path.join(item.fullItemPath, "properties.json")
+            const propertiesPath = path.join(
+                item.fullItemPath,
+                "properties.json",
+            )
             if (fs.existsSync(propertiesPath)) {
-                const properties = JSON.parse(fs.readFileSync(propertiesPath, "utf-8"))
+                const properties = JSON.parse(
+                    fs.readFileSync(propertiesPath, "utf-8"),
+                )
                 const bee2ItemsPath = path.join(
                     item.packagePath,
                     "resources",
                     "BEE2",
                     "items",
                 )
-                const relativePath = path.relative(bee2ItemsPath, targetIconPath)
+                const relativePath = path.relative(
+                    bee2ItemsPath,
+                    targetIconPath,
+                )
 
                 if (!properties.Properties) properties.Properties = {}
                 if (!properties.Properties.Icon) properties.Properties.Icon = {}
-                properties.Properties.Icon["0"] = relativePath.replace(/\\/g, "/")
+                properties.Properties.Icon["0"] = relativePath.replace(
+                    /\\/g,
+                    "/",
+                )
 
-                fs.writeFileSync(propertiesPath, JSON.stringify(properties, null, 2))
+                fs.writeFileSync(
+                    propertiesPath,
+                    JSON.stringify(properties, null, 2),
+                )
             }
 
             // Update editoritems.json to use item-specific palette path
-            const editorItemsPath = path.join(item.fullItemPath, "editoritems.json")
+            const editorItemsPath = path.join(
+                item.fullItemPath,
+                "editoritems.json",
+            )
             if (fs.existsSync(editorItemsPath)) {
-                const editorItems = JSON.parse(fs.readFileSync(editorItemsPath, "utf-8"))
+                const editorItems = JSON.parse(
+                    fs.readFileSync(editorItemsPath, "utf-8"),
+                )
                 const editor = editorItems.Item?.Editor
                 if (editor?.SubType) {
                     const subType = Array.isArray(editor.SubType)
@@ -478,7 +525,10 @@ function register(ipcMain, mainWindow) {
                     if (!subType.Palette) subType.Palette = {}
                     subType.Palette.Image = `palette/bpee/${item.id}/${item.id}`
 
-                    fs.writeFileSync(editorItemsPath, JSON.stringify(editorItems, null, 2))
+                    fs.writeFileSync(
+                        editorItemsPath,
+                        JSON.stringify(editorItems, null, 2),
+                    )
                 }
             }
 

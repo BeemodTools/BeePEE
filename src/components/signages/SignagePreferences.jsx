@@ -108,7 +108,9 @@ function PrefToggle({ name, description, checked, onChange }) {
                     mr: 1.5,
                     flexShrink: 0,
                 }}>
-                {checked && <Check sx={{ fontSize: 16, color: "primary.main" }} />}
+                {checked && (
+                    <Check sx={{ fontSize: 16, color: "primary.main" }} />
+                )}
             </Box>
             <Box>
                 <Typography variant="body2" fontWeight={600}>
@@ -172,7 +174,12 @@ export function SignagePreferencesForm({ values, onChange }) {
     return (
         <Stack spacing={4}>
             <Section title="Designer defaults">
-                <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25 }}>
+                <Box
+                    sx={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: 1.25,
+                    }}>
                     <TextField
                         label="Default shape color"
                         size="small"
@@ -231,14 +238,22 @@ export function SignagePreferencesForm({ values, onChange }) {
                         onChange={(e) =>
                             onChange(
                                 "signageDefaultShapeSize",
-                                Math.max(24, Math.min(512, +e.target.value || 128)),
+                                Math.max(
+                                    24,
+                                    Math.min(512, +e.target.value || 128),
+                                ),
                             )
                         }
                         sx={fieldSx}
                         fullWidth
                     />
                 </Box>
-                <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25 }}>
+                <Box
+                    sx={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: 1.25,
+                    }}>
                     <FormControl size="small" fullWidth sx={fieldSx}>
                         <InputLabel>Default grid</InputLabel>
                         <Select
@@ -260,7 +275,10 @@ export function SignagePreferencesForm({ values, onChange }) {
                             value={v("signageDefaultOutlineAlign")}
                             label="Default outline align"
                             onChange={(e) =>
-                                onChange("signageDefaultOutlineAlign", e.target.value)
+                                onChange(
+                                    "signageDefaultOutlineAlign",
+                                    e.target.value,
+                                )
                             }>
                             <MenuItem value="inner">Inner</MenuItem>
                             <MenuItem value="center">Center</MenuItem>
@@ -294,7 +312,9 @@ export function SignagePreferencesForm({ values, onChange }) {
                     <Select
                         value={v("signageGlowMode")}
                         label="Glow mode"
-                        onChange={(e) => onChange("signageGlowMode", e.target.value)}>
+                        onChange={(e) =>
+                            onChange("signageGlowMode", e.target.value)
+                        }>
                         <MenuItem value="brightness">
                             By brightness: bright parts glow, dark parts don't
                         </MenuItem>
@@ -324,7 +344,8 @@ export function SignagePreferencesForm({ values, onChange }) {
                 <Box sx={{ px: 1 }}>
                     <Typography variant="caption" color="text.secondary">
                         Texture resolution · {v("signageTextureSize")} px (stock
-                        signs are 128. Higher looks crisper up close but takes up more space)
+                        signs are 128. Higher looks crisper up close but takes
+                        up more space)
                     </Typography>
                     <Slider
                         size="small"
@@ -336,7 +357,9 @@ export function SignagePreferencesForm({ values, onChange }) {
                             value: n,
                             label: `${n}`,
                         }))}
-                        onChange={(e, val) => onChange("signageTextureSize", val)}
+                        onChange={(e, val) =>
+                            onChange("signageTextureSize", val)
+                        }
                     />
                 </Box>
             </Section>
@@ -351,8 +374,12 @@ export function SignagePreferencesForm({ values, onChange }) {
                             onChange("signageIconClickAction", e.target.value)
                         }>
                         <MenuItem value="ask">Ask each time</MenuItem>
-                        <MenuItem value="upload">Always upload an image</MenuItem>
-                        <MenuItem value="designer">Always open the designer</MenuItem>
+                        <MenuItem value="upload">
+                            Always upload an image
+                        </MenuItem>
+                        <MenuItem value="designer">
+                            Always open the designer
+                        </MenuItem>
                     </Select>
                 </FormControl>
                 <FormControl size="small" fullWidth sx={fieldSx}>
@@ -364,8 +391,12 @@ export function SignagePreferencesForm({ values, onChange }) {
                             onChange("signageAddAction", e.target.value)
                         }>
                         <MenuItem value="ask">Ask each time</MenuItem>
-                        <MenuItem value="upload">Always upload an image</MenuItem>
-                        <MenuItem value="designer">Always open the designer</MenuItem>
+                        <MenuItem value="upload">
+                            Always upload an image
+                        </MenuItem>
+                        <MenuItem value="designer">
+                            Always open the designer
+                        </MenuItem>
                     </Select>
                 </FormControl>
                 <PrefToggle
@@ -378,7 +409,9 @@ export function SignagePreferencesForm({ values, onChange }) {
                     name="Remember last export folder"
                     description="Export PNG / .bpsign dialogs start in the folder you last exported to"
                     checked={v("signageRememberExportDir")}
-                    onChange={(val) => onChange("signageRememberExportDir", val)}
+                    onChange={(val) =>
+                        onChange("signageRememberExportDir", val)
+                    }
                 />
             </Section>
 
@@ -415,7 +448,11 @@ export function SignagePreferencesForm({ values, onChange }) {
                             variant="outlined"
                             size="small"
                             onClick={handleOpenSvgFolder}
-                            sx={{ minWidth: 80, height: 66, alignSelf: "flex-start" }}>
+                            sx={{
+                                minWidth: 80,
+                                height: 66,
+                                alignSelf: "flex-start",
+                            }}>
                             <FolderOpen sx={{ fontSize: 18 }} />
                         </Button>
                     </Tooltip>
@@ -443,7 +480,9 @@ export function SignagePreferencesForm({ values, onChange }) {
                         sx={fieldSx}
                         value={v("signageIdPrefix")}
                         helperText={`New IDs look like ${(v("signageIdPrefix") || "SIGN_BPEE").toUpperCase()}_NAME_1A2B`}
-                        onChange={(e) => onChange("signageIdPrefix", e.target.value)}
+                        onChange={(e) =>
+                            onChange("signageIdPrefix", e.target.value)
+                        }
                         fullWidth
                     />
                 )}
@@ -457,4 +496,3 @@ export function SignagePreferencesForm({ values, onChange }) {
         </Stack>
     )
 }
-

@@ -337,7 +337,9 @@ function PackageInformationPage() {
                     <Divider />
 
                     <Box>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                        <Typography
+                            variant="subtitle1"
+                            sx={{ fontWeight: 600 }}>
                             BeePM
                         </Typography>
                         <Typography variant="body2" color="text.secondary">

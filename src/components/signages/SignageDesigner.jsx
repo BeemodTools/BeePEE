@@ -57,10 +57,7 @@ import {
     layerVb,
     measureTextGlyph,
 } from "./glyphs"
-import {
-    loadSignagePrefs,
-    SIGNAGE_PREF_DEFAULTS,
-} from "./SignagePreferences"
+import { loadSignagePrefs, SIGNAGE_PREF_DEFAULTS } from "./SignagePreferences"
 
 // On the interactive canvas, transparent (eraser) parts render as a
 // checkerboard ghost while painted parts keep their color (true erasing
@@ -89,7 +86,12 @@ const eraserGhostSvg = (l, uid) => {
 // Palette sections - extensible: add a new entry to show another category.
 const PALETTE_SECTIONS = [
     { id: "glyphs", label: "Glyphs", icon: "star", ids: Object.keys(GLYPHS) },
-    { id: "prims", label: "Primitives", icon: "square", ids: Object.keys(PRIMS) },
+    {
+        id: "prims",
+        label: "Primitives",
+        icon: "square",
+        ids: Object.keys(PRIMS),
+    },
 ]
 const DISPLAY = 360 // on-screen canvas size
 const GRID_STEPS = [0, 2, 4, 8, 16, 32, 64] // powers of 2; 0 = None (snap off)
@@ -109,7 +111,14 @@ const nextGroupId = () => `G${_sess}_${++_gid}`
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 
 // Stable accent color per group id for the layers panel link badges
-const GROUP_COLORS = ["#e05c4a", "#4a90d9", "#4caf50", "#b46be0", "#e0a13c", "#3cc9c9"]
+const GROUP_COLORS = [
+    "#e05c4a",
+    "#4a90d9",
+    "#4caf50",
+    "#b46be0",
+    "#e0a13c",
+    "#3cc9c9",
+]
 const groupColor = (gid) => {
     let h = 0
     for (let i = 0; i < gid.length; i++) h = (h * 31 + gid.charCodeAt(i)) >>> 0
@@ -131,23 +140,59 @@ const contrastFor = (hex) => {
 // align tool icon (18x18): a gold guide edge + bars aligned to it
 function AlignIcon({ type, gold, bar }) {
     const rc = (x, y, w, ht, fill, key) => (
-        <rect key={key} x={x} y={y} width={w} height={ht} rx={0.6} fill={fill} />
+        <rect
+            key={key}
+            x={x}
+            y={y}
+            width={w}
+            height={ht}
+            rx={0.6}
+            fill={fill}
+        />
     )
     let els
     if (type === "left")
-        els = [rc(2, 2.5, 2, 13, gold, "g"), rc(5.5, 4.5, 9, 3.4, bar, "a"), rc(5.5, 9.6, 6, 3.4, bar, "b")]
+        els = [
+            rc(2, 2.5, 2, 13, gold, "g"),
+            rc(5.5, 4.5, 9, 3.4, bar, "a"),
+            rc(5.5, 9.6, 6, 3.4, bar, "b"),
+        ]
     else if (type === "ch")
-        els = [rc(8.6, 2.5, 1.6, 13, gold, "g"), rc(2.5, 4.5, 13, 3.4, bar, "a"), rc(5, 9.6, 8, 3.4, bar, "b")]
+        els = [
+            rc(8.6, 2.5, 1.6, 13, gold, "g"),
+            rc(2.5, 4.5, 13, 3.4, bar, "a"),
+            rc(5, 9.6, 8, 3.4, bar, "b"),
+        ]
     else if (type === "right")
-        els = [rc(14, 2.5, 2, 13, gold, "g"), rc(3.5, 4.5, 9, 3.4, bar, "a"), rc(6.5, 9.6, 6, 3.4, bar, "b")]
+        els = [
+            rc(14, 2.5, 2, 13, gold, "g"),
+            rc(3.5, 4.5, 9, 3.4, bar, "a"),
+            rc(6.5, 9.6, 6, 3.4, bar, "b"),
+        ]
     else if (type === "top")
-        els = [rc(2.5, 2, 13, 2, gold, "g"), rc(4.5, 5.5, 3.4, 9, bar, "a"), rc(9.6, 5.5, 3.4, 6, bar, "b")]
+        els = [
+            rc(2.5, 2, 13, 2, gold, "g"),
+            rc(4.5, 5.5, 3.4, 9, bar, "a"),
+            rc(9.6, 5.5, 3.4, 6, bar, "b"),
+        ]
     else if (type === "mv")
-        els = [rc(2.5, 8.6, 13, 1.6, gold, "g"), rc(4.5, 2.5, 3.4, 13, bar, "a"), rc(9.6, 5, 3.4, 8, bar, "b")]
+        els = [
+            rc(2.5, 8.6, 13, 1.6, gold, "g"),
+            rc(4.5, 2.5, 3.4, 13, bar, "a"),
+            rc(9.6, 5, 3.4, 8, bar, "b"),
+        ]
     else
-        els = [rc(2.5, 14, 13, 2, gold, "g"), rc(4.5, 3.5, 3.4, 9, bar, "a"), rc(9.6, 6.5, 3.4, 6, bar, "b")]
+        els = [
+            rc(2.5, 14, 13, 2, gold, "g"),
+            rc(4.5, 3.5, 3.4, 9, bar, "a"),
+            rc(9.6, 6.5, 3.4, 6, bar, "b"),
+        ]
     return (
-        <svg width={18} height={18} viewBox="0 0 18 18" style={{ display: "block" }}>
+        <svg
+            width={18}
+            height={18}
+            viewBox="0 0 18 18"
+            style={{ display: "block" }}>
             {els}
         </svg>
     )
@@ -292,7 +337,9 @@ function SignageDesigner({
                     const ids = []
                     for (const f of res.files) {
                         try {
-                            const parsed = parseSvgToGlyph(f.content, { importHeuristics: true })
+                            const parsed = parseSvgToGlyph(f.content, {
+                                importHeuristics: true,
+                            })
                             if (parsed) {
                                 ids.push(
                                     registerCustomGlyph(
@@ -601,7 +648,10 @@ function SignageDesigner({
     const toCanvas = (e) => {
         const r = canvasRef.current.getBoundingClientRect()
         const scale = CANVAS_SIZE / r.width
-        return { x: (e.clientX - r.left) * scale, y: (e.clientY - r.top) * scale }
+        return {
+            x: (e.clientX - r.left) * scale,
+            y: (e.clientY - r.top) * scale,
+        }
     }
 
     const onCanvasDrop = (e) => {
@@ -619,7 +669,10 @@ function SignageDesigner({
     // Default export filename from the sign's name (filename-safe), or a
     // generic fallback for an as-yet-unnamed new design.
     const exportBaseName = (ext) => {
-        const base = name.trim().replace(/[\\/:*?"<>|]+/g, "").trim()
+        const base = name
+            .trim()
+            .replace(/[\\/:*?"<>|]+/g, "")
+            .trim()
         return `${base || "signage"}.${ext}`
     }
 
@@ -737,9 +790,7 @@ function SignageDesigner({
     // Patch one layer by id (layers panel: visibility, rename, ...)
     const setLayerProps = (id, patch, coalesceTag) => {
         pushHistory(coalesceTag)
-        setLayers((ls) =>
-            ls.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-        )
+        setLayers((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)))
     }
 
     const groupSel = () => {
@@ -870,8 +921,10 @@ function SignageDesigner({
         const rot = ((l.rot || 0) * Math.PI) / 180
         const cos = Math.cos(rot)
         const sin = Math.sin(rot)
-        const sx = handle.indexOf("l") >= 0 ? 1 : handle.indexOf("r") >= 0 ? -1 : 0
-        const sy = handle.indexOf("t") >= 0 ? 1 : handle.indexOf("b") >= 0 ? -1 : 0
+        const sx =
+            handle.indexOf("l") >= 0 ? 1 : handle.indexOf("r") >= 0 ? -1 : 0
+        const sy =
+            handle.indexOf("t") >= 0 ? 1 : handle.indexOf("b") >= 0 ? -1 : 0
         const cx = l.x + l.w / 2
         const cy = l.y + l.h / 2
         const ox = (sx * l.w) / 2
@@ -1026,7 +1079,11 @@ function SignageDesigner({
                     return ls.map((l) => {
                         const t = map.get(l.id)
                         return t
-                            ? { ...l, x: p.x - t.dx + adjX, y: p.y - t.dy + adjY }
+                            ? {
+                                  ...l,
+                                  x: p.x - t.dx + adjX,
+                                  y: p.y - t.dy + adjY,
+                              }
                             : l
                     })
                 })
@@ -1039,9 +1096,13 @@ function SignageDesigner({
                         const cx = l.x + l.w / 2
                         const cy = l.y + l.h / 2
                         let ang =
-                            (Math.atan2(p.y - cy, p.x - cx) * 180) / Math.PI + 90
+                            (Math.atan2(p.y - cy, p.x - cx) * 180) / Math.PI +
+                            90
                         if (snap) ang = Math.round(ang / 15) * 15
-                        return { ...l, rot: ((Math.round(ang) % 360) + 360) % 360 }
+                        return {
+                            ...l,
+                            rot: ((Math.round(ang) % 360) + 360) % 360,
+                        }
                     }
                     if (o.type === "resize") {
                         const { sx, sy, cos, sin } = o
@@ -1051,13 +1112,23 @@ function SignageDesigner({
                         const ry = p.y - o.ay
                         const lx = rx * cos + ry * sin
                         const ly = -rx * sin + ry * cos
-                        let nw = sx !== 0 ? clamp(Math.abs(lx), 24, MAX_LAYER) : o.w0
-                        let nh = sy !== 0 ? clamp(Math.abs(ly), 24, MAX_LAYER) : o.h0
+                        let nw =
+                            sx !== 0 ? clamp(Math.abs(lx), 24, MAX_LAYER) : o.w0
+                        let nh =
+                            sy !== 0 ? clamp(Math.abs(ly), 24, MAX_LAYER) : o.h0
                         if (snap && cell) {
                             if (sx !== 0)
-                                nw = clamp(Math.round(nw / cell) * cell, cell, MAX_LAYER)
+                                nw = clamp(
+                                    Math.round(nw / cell) * cell,
+                                    cell,
+                                    MAX_LAYER,
+                                )
                             if (sy !== 0)
-                                nh = clamp(Math.round(nh / cell) * cell, cell, MAX_LAYER)
+                                nh = clamp(
+                                    Math.round(nh / cell) * cell,
+                                    cell,
+                                    MAX_LAYER,
+                                )
                         }
                         // Shift locks the layer to a square
                         if (e.shiftKey) {
@@ -1357,10 +1428,7 @@ function SignageDesigner({
             if (!glyph) return
             const p = toCanvas(e)
             const inCanvas =
-                p.x >= 0 &&
-                p.x <= CANVAS_SIZE &&
-                p.y >= 0 &&
-                p.y <= CANVAS_SIZE
+                p.x >= 0 && p.x <= CANVAS_SIZE && p.y >= 0 && p.y <= CANVAS_SIZE
             addLayer(
                 glyph,
                 inCanvas ? p.x : CANVAS_SIZE / 2,
@@ -1462,8 +1530,7 @@ function SignageDesigner({
                     <Flip
                         sx={{
                             fontSize: 17,
-                            transform:
-                                axis === "v" ? "rotate(90deg)" : "none",
+                            transform: axis === "v" ? "rotate(90deg)" : "none",
                         }}
                     />
                 </Box>
@@ -1534,7 +1601,9 @@ function SignageDesigner({
                                 Palette
                             </Typography>
                             <Tooltip title="Collapse palette">
-                                <IconButton size="small" onClick={() => setPaletteOpen(false)}>
+                                <IconButton
+                                    size="small"
+                                    onClick={() => setPaletteOpen(false)}>
                                     <ChevronLeft fontSize="small" />
                                 </IconButton>
                             </Tooltip>
@@ -1571,7 +1640,8 @@ function SignageDesigner({
                                             onClick={() =>
                                                 setOpenSections((prev) => ({
                                                     ...prev,
-                                                    [section.id]: !prev[section.id],
+                                                    [section.id]:
+                                                        !prev[section.id],
                                                 }))
                                             }
                                             sx={{
@@ -1586,7 +1656,9 @@ function SignageDesigner({
                                                 cursor: "pointer",
                                                 color: "text.secondary",
                                                 fontFamily: "inherit",
-                                                "&:hover": { bgcolor: "action.hover" },
+                                                "&:hover": {
+                                                    bgcolor: "action.hover",
+                                                },
                                             }}>
                                             <Box
                                                 sx={{
@@ -1610,7 +1682,10 @@ function SignageDesigner({
                                             <Typography
                                                 variant="subtitle2"
                                                 fontWeight={600}
-                                                sx={{ flex: 1, textAlign: "left" }}>
+                                                sx={{
+                                                    flex: 1,
+                                                    textAlign: "left",
+                                                }}>
                                                 {section.label}
                                             </Typography>
                                             {section.id === "custom" && (
@@ -1626,14 +1701,18 @@ function SignageDesigner({
                                                             width: 22,
                                                             height: 22,
                                                             display: "flex",
-                                                            alignItems: "center",
-                                                            justifyContent: "center",
+                                                            alignItems:
+                                                                "center",
+                                                            justifyContent:
+                                                                "center",
                                                             borderRadius: 0.75,
                                                             border: 1,
-                                                            borderColor: "divider",
+                                                            borderColor:
+                                                                "divider",
                                                             flexShrink: 0,
                                                             "&:hover": {
-                                                                borderColor: "primary.main",
+                                                                borderColor:
+                                                                    "primary.main",
                                                                 color: "primary.main",
                                                             },
                                                         }}>
@@ -1648,7 +1727,8 @@ function SignageDesigner({
                                             <ExpandMore
                                                 sx={{
                                                     fontSize: 18,
-                                                    transition: "transform .15s",
+                                                    transition:
+                                                        "transform .15s",
                                                     transform: open
                                                         ? "none"
                                                         : "rotate(-90deg)",
@@ -1659,7 +1739,8 @@ function SignageDesigner({
                                             <Box
                                                 sx={{
                                                     display: "grid",
-                                                    gridTemplateColumns: "1fr 1fr",
+                                                    gridTemplateColumns:
+                                                        "1fr 1fr",
                                                     gap: 1,
                                                     px: 1.5,
                                                     pb: 1.5,
@@ -1674,8 +1755,13 @@ function SignageDesigner({
                             <Typography
                                 variant="caption"
                                 color="text.disabled"
-                                sx={{ display: "block", p: 1.5, lineHeight: 1.5 }}>
-                                Drag onto canvas, or double-click to drop in center.
+                                sx={{
+                                    display: "block",
+                                    p: 1.5,
+                                    lineHeight: 1.5,
+                                }}>
+                                Drag onto canvas, or double-click to drop in
+                                center.
                             </Typography>
                         </Box>
                     </Box>
@@ -1692,7 +1778,9 @@ function SignageDesigner({
                             py: 1.25,
                         }}>
                         <Tooltip title="Expand palette">
-                            <IconButton size="small" onClick={() => setPaletteOpen(true)}>
+                            <IconButton
+                                size="small"
+                                onClick={() => setPaletteOpen(true)}>
                                 <ChevronRight fontSize="small" />
                             </IconButton>
                         </Tooltip>
@@ -1729,7 +1817,10 @@ function SignageDesigner({
                             flexShrink: 0,
                             cursor: "col-resize",
                             zIndex: 2,
-                            "&:hover": { bgcolor: "primary.main", opacity: 0.4 },
+                            "&:hover": {
+                                bgcolor: "primary.main",
+                                opacity: 0.4,
+                            },
                         }}
                     />
                 )}
@@ -1787,7 +1878,13 @@ function SignageDesigner({
                             {alignBtn("left", "Align left")}
                             {alignBtn("ch", "Center horizontally")}
                             {alignBtn("right", "Align right")}
-                            <Box sx={{ width: "1px", alignSelf: "stretch", bgcolor: "#555" }} />
+                            <Box
+                                sx={{
+                                    width: "1px",
+                                    alignSelf: "stretch",
+                                    bgcolor: "#555",
+                                }}
+                            />
                             {alignBtn("top", "Align top")}
                             {alignBtn("mv", "Center vertically")}
                             {alignBtn("bottom", "Align bottom")}
@@ -1865,7 +1962,10 @@ function SignageDesigner({
                                         borderRight: 1,
                                         borderColor: "#555",
                                         background: "transparent",
-                                        color: zoom !== 1 ? gold : "text.secondary",
+                                        color:
+                                            zoom !== 1
+                                                ? gold
+                                                : "text.secondary",
                                         cursor: "pointer",
                                         px: 1,
                                         py: 0.5,
@@ -1941,7 +2041,8 @@ function SignageDesigner({
                                         border: 1,
                                         borderColor: "#555",
                                         borderRadius: 2,
-                                        boxShadow: "0 12px 30px rgba(0,0,0,0.5)",
+                                        boxShadow:
+                                            "0 12px 30px rgba(0,0,0,0.5)",
                                         p: 1.75,
                                         zIndex: 5,
                                     }}>
@@ -1951,11 +2052,17 @@ function SignageDesigner({
                                             justifyContent: "space-between",
                                             mb: 1,
                                         }}>
-                                        <Typography variant="caption" color="text.secondary">
+                                        <Typography
+                                            variant="caption"
+                                            color="text.secondary">
                                             Grid density
                                         </Typography>
-                                        <Typography variant="caption" fontWeight={600}>
-                                            {gridIdx === 0 ? "None (off)" : `${gridN} × ${gridN}`}
+                                        <Typography
+                                            variant="caption"
+                                            fontWeight={600}>
+                                            {gridIdx === 0
+                                                ? "None (off)"
+                                                : `${gridN} × ${gridN}`}
                                         </Typography>
                                     </Box>
                                     <Slider
@@ -1972,11 +2079,19 @@ function SignageDesigner({
                                             }
                                         }}
                                     />
-                                    <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                                        <Typography variant="caption" color="text.disabled">
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            justifyContent: "space-between",
+                                        }}>
+                                        <Typography
+                                            variant="caption"
+                                            color="text.disabled">
                                             No grid
                                         </Typography>
-                                        <Typography variant="caption" color="text.disabled">
+                                        <Typography
+                                            variant="caption"
+                                            color="text.disabled">
                                             Fine
                                         </Typography>
                                     </Box>
@@ -1999,430 +2114,552 @@ function SignageDesigner({
                             overflow: "auto",
                             display: "flex",
                         }}>
-                    {/* The canvas's frame, around it rather than its border:
+                        {/* The canvas's frame, around it rather than its border:
                         the canvas is then exactly the sign (disp square) for
                         its layers, backplate, clip and pointer math */}
-                    <Box
-                        sx={{
-                            border: dropHint ? `2px solid ${gold}` : "2px dashed #555",
-                            flexShrink: 0,
-                            m: "auto",
-                        }}>
-                    {/* Canvas */}
-                    <Box
-                        ref={canvasRef}
-                        onMouseDown={(e) => {
-                            if (e.button !== 0) return
-                            setSnapMenu(false)
-                            const additive = e.shiftKey || e.ctrlKey || e.metaKey
-                            if (!additive) setSelIds([])
-                            const p = toCanvas(e)
-                            op.current = {
-                                type: "marquee",
-                                x0: p.x,
-                                y0: p.y,
-                                base: additive ? selIds : [],
-                            }
-                        }}
-                        onDragOver={(e) => {
-                            e.preventDefault()
-                            setDropHint(true)
-                        }}
-                        onDragLeave={() => setDropHint(false)}
-                        onDrop={onCanvasDrop}
-                        sx={{
-                            width: disp,
-                            height: disp,
-                            position: "relative",
-                            // Square like the sign: no corners past its own
-                            background: "#ffffff",
-                            backgroundImage: (() => {
-                                const grid = `linear-gradient(rgba(0,0,0,0.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.09) 1px,transparent 1px)`
-                                const plate = prefs.signageShowBackplate
-                                    ? `url(${SIGN_BG})`
-                                    : null
-                                const parts = []
-                                if (snap) parts.push(grid)
-                                if (plate) parts.push(plate)
-                                return parts.join(",") || "none"
-                            })(),
-                            backgroundSize: (() => {
-                                const g = `${disp / (gridN || 8)}px ${disp / (gridN || 8)}px`
-                                const parts = []
-                                if (snap) parts.push(g, g)
-                                if (prefs.signageShowBackplate)
-                                    parts.push("100% 100%")
-                                return parts.join(",") || "auto"
-                            })(),
-                            boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)",
-                            // clip, not hidden: a hidden box can still be
-                            // scrolled, and typing text past the canvas edge
-                            // scrolled it to keep the caret in view - shifting
-                            // every layer off the grid and throwing off the
-                            // pointer math (toCanvas ignores this box's scroll)
-                            overflow: "clip",
-                        }}>
-                        {layers.length === 0 && !dropHint && (
+                        <Box
+                            sx={{
+                                border: dropHint
+                                    ? `2px solid ${gold}`
+                                    : "2px dashed #555",
+                                flexShrink: 0,
+                                m: "auto",
+                            }}>
+                            {/* Canvas */}
                             <Box
+                                ref={canvasRef}
+                                onMouseDown={(e) => {
+                                    if (e.button !== 0) return
+                                    setSnapMenu(false)
+                                    const additive =
+                                        e.shiftKey || e.ctrlKey || e.metaKey
+                                    if (!additive) setSelIds([])
+                                    const p = toCanvas(e)
+                                    op.current = {
+                                        type: "marquee",
+                                        x0: p.x,
+                                        y0: p.y,
+                                        base: additive ? selIds : [],
+                                    }
+                                }}
+                                onDragOver={(e) => {
+                                    e.preventDefault()
+                                    setDropHint(true)
+                                }}
+                                onDragLeave={() => setDropHint(false)}
+                                onDrop={onCanvasDrop}
                                 sx={{
-                                    position: "absolute",
-                                    inset: 0,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    color: "rgba(0,0,0,0.4)",
-                                    fontSize: 13,
-                                    pointerEvents: "none",
-                                    textAlign: "center",
-                                    p: 3,
+                                    width: disp,
+                                    height: disp,
+                                    position: "relative",
+                                    // Square like the sign: no corners past its own
+                                    background: "#ffffff",
+                                    backgroundImage: (() => {
+                                        const grid = `linear-gradient(rgba(0,0,0,0.09) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,0.09) 1px,transparent 1px)`
+                                        const plate = prefs.signageShowBackplate
+                                            ? `url(${SIGN_BG})`
+                                            : null
+                                        const parts = []
+                                        if (snap) parts.push(grid)
+                                        if (plate) parts.push(plate)
+                                        return parts.join(",") || "none"
+                                    })(),
+                                    backgroundSize: (() => {
+                                        const g = `${disp / (gridN || 8)}px ${disp / (gridN || 8)}px`
+                                        const parts = []
+                                        if (snap) parts.push(g, g)
+                                        if (prefs.signageShowBackplate)
+                                            parts.push("100% 100%")
+                                        return parts.join(",") || "auto"
+                                    })(),
+                                    boxShadow:
+                                        "inset 0 0 0 1px rgba(0,0,0,0.12)",
+                                    // clip, not hidden: a hidden box can still be
+                                    // scrolled, and typing text past the canvas edge
+                                    // scrolled it to keep the caret in view - shifting
+                                    // every layer off the grid and throwing off the
+                                    // pointer math (toCanvas ignores this box's scroll)
+                                    overflow: "clip",
                                 }}>
-                                Drop glyphs here to compose your signage icon
-                            </Box>
-                        )}
-                        {layers.map((l) => {
-                            if (l.hidden) return null
-                            const active = selSet.has(l.id)
-                            const showHandles = active && selIds.length === 1
-                            const handle = (hd, cursor, pos) => (
-                                <Box
-                                    key={hd}
-                                    onMouseDown={(e) => startResize(e, l, hd)}
-                                    sx={{
-                                        position: "absolute",
-                                        width: 10,
-                                        height: 10,
-                                        bgcolor: "primary.main",
-                                        border: "1.5px solid #1d1e1f",
-                                        borderRadius: "2px",
-                                        cursor,
-                                        ...pos,
-                                    }}
-                                />
-                            )
-                            return (
-                                <Box
-                                    key={l.id}
-                                    onMouseDown={(e) => startMove(e, l)}
-                                    onContextMenu={(e) => openLayerMenu(e, l)}
-                                    onDoubleClick={(e) => {
-                                        if (!isTextLayer(l)) return
-                                        e.stopPropagation()
-                                        setEditingTextId(l.id)
-                                    }}
-                                    sx={{
-                                        position: "absolute",
-                                        left: l.x * s,
-                                        top: l.y * s,
-                                        width: l.w * s,
-                                        height: l.h * s,
-                                        transform: `rotate(${l.rot || 0}deg)`,
-                                        cursor: "move",
-                                    }}>
-                                    {/* Flip only the artwork - the selection
-                                        outline and resize handles stay in
-                                        data space so drag math is unaffected */}
-                                    <LayerArt
-                                        markup={
-                                            hasEraserPart(l)
-                                                ? eraserGhostSvg(l, `cv-${l.id}`)
-                                                : layerInnerSvg(l, `cv-${l.id}`)
-                                        }
-                                        width={l.w * s}
-                                        height={l.h * s}
-                                        viewBox={layerVb(l)}
-                                        preserveAspectRatio="none"
-                                        overflow="visible"
-                                        style={{
-                                            display: "block",
-                                            width: l.w * s,
-                                            height: l.h * s,
-                                            opacity:
-                                                editingTextId === l.id
-                                                    ? 0.15
-                                                    : (l.opacity ?? 1),
-                                            transform: `scale(${l.flipH ? -1 : 1}, ${l.flipV ? -1 : 1})`,
-                                            transformOrigin: "center center",
-                                        }}
-                                    />
-                                    {/* In-place text editor - lives inside
-                                        the rotated layer box so it tracks
-                                        the object; the svg dims behind it */}
-                                    {editingTextId === l.id &&
-                                        isTextLayer(l) &&
-                                        (() => {
-                                            const vh =
-                                                Number(
-                                                    (l.textVb || "0 0 100 40")
-                                                        .split(/\s+/)[3],
-                                                ) || 100
-                                            const fontPx = Math.max(
-                                                8,
-                                                (100 * (l.h * s)) / vh,
-                                            )
-                                            return (
-                                                <input
-                                                    autoFocus
-                                                    value={l.text || ""}
-                                                    onFocus={(e) =>
-                                                        e.target.select()
-                                                    }
-                                                    onChange={(e) =>
-                                                        updateTextById(l.id, {
-                                                            text: e.target
-                                                                .value,
-                                                        })
-                                                    }
-                                                    onBlur={() =>
-                                                        setEditingTextId(null)
-                                                    }
-                                                    onKeyDown={(e) => {
-                                                        e.stopPropagation()
-                                                        if (
-                                                            e.key ===
-                                                                "Enter" ||
-                                                            e.key === "Escape"
-                                                        ) {
-                                                            setEditingTextId(
-                                                                null,
-                                                            )
-                                                        }
-                                                    }}
-                                                    onMouseDown={(e) =>
-                                                        e.stopPropagation()
-                                                    }
-                                                    onDoubleClick={(e) =>
-                                                        e.stopPropagation()
-                                                    }
-                                                    style={{
-                                                        position: "absolute",
-                                                        inset: 0,
-                                                        width: "100%",
-                                                        height: "100%",
-                                                        boxSizing:
-                                                            "border-box",
-                                                        background:
-                                                            "transparent",
-                                                        border: "none",
-                                                        outline: "none",
-                                                        textAlign: "center",
-                                                        padding: 0,
-                                                        fontFamily:
-                                                            l.fontFamily ||
-                                                            "Arial",
-                                                        fontWeight: l.bold
-                                                            ? 700
-                                                            : 400,
-                                                        fontStyle: l.italic
-                                                            ? "italic"
-                                                            : "normal",
-                                                        fontSize: fontPx,
-                                                        lineHeight: 1,
-                                                        color:
-                                                            l.color ===
-                                                            "transparent"
-                                                                ? "#666666"
-                                                                : l.color,
-                                                        caretColor: "#d2b019",
-                                                    }}
-                                                />
-                                            )
-                                        })()}
-                                    {active && (
-                                        <Box
-                                            sx={{
-                                                position: "absolute",
-                                                inset: -2,
-                                                outline: `1.5px solid ${gold}`,
-                                                borderRadius: "3px",
-                                                pointerEvents: "none",
-                                            }}
-                                        />
-                                    )}
-                                    {showHandles && (
-                                        <>
-                                            {handle("tl", "nwse-resize", { left: -5, top: -5 })}
-                                            {handle("tr", "nesw-resize", { right: -5, top: -5 })}
-                                            {handle("bl", "nesw-resize", { left: -5, bottom: -5 })}
-                                            {handle("br", "nwse-resize", { right: -5, bottom: -5 })}
-                                            {handle("t", "ns-resize", { left: "50%", top: -5, ml: "-5px" })}
-                                            {handle("b", "ns-resize", { left: "50%", bottom: -5, ml: "-5px" })}
-                                            {handle("l", "ew-resize", { top: "50%", left: -5, mt: "-5px" })}
-                                            {handle("r", "ew-resize", { top: "50%", right: -5, mt: "-5px" })}
-                                            <Box
-                                                sx={{
-                                                    position: "absolute",
-                                                    left: "50%",
-                                                    top: -24,
-                                                    width: "1.5px",
-                                                    height: 18,
-                                                    bgcolor: "primary.main",
-                                                    transform: "translateX(-50%)",
-                                                    pointerEvents: "none",
-                                                }}
-                                            />
-                                            <Tooltip title="Rotate">
-                                                <Box
-                                                    onMouseDown={(e) => startRotate(e, l)}
-                                                    sx={{
-                                                        position: "absolute",
-                                                        left: "50%",
-                                                        top: -34,
-                                                        width: 12,
-                                                        height: 12,
-                                                        ml: "-6px",
-                                                        borderRadius: "50%",
-                                                        bgcolor: "primary.main",
-                                                        border: "1.5px solid #1d1e1f",
-                                                        cursor: "grab",
-                                                    }}
-                                                />
-                                            </Tooltip>
-                                        </>
-                                    )}
-                                </Box>
-                            )
-                        })}
-                        {/* Group transform handles for multi-selection */}
-                        {groupBox &&
-                            (() => {
-                                const gx = groupBox.x * s
-                                const gy = groupBox.y * s
-                                const gw = groupBox.w * s
-                                const gh = groupBox.h * s
-                                const ghandle = (hd, cursor, pos) => (
+                                {layers.length === 0 && !dropHint && (
                                     <Box
-                                        key={hd}
-                                        onMouseDown={(e) =>
-                                            startGroupResize(e, hd)
-                                        }
                                         sx={{
                                             position: "absolute",
-                                            width: 10,
-                                            height: 10,
-                                            bgcolor: "primary.main",
-                                            border: "1.5px solid #1d1e1f",
-                                            borderRadius: "2px",
-                                            cursor,
-                                            zIndex: 4,
-                                            ...pos,
-                                        }}
-                                    />
-                                )
-                                return (
-                                    <>
+                                            inset: 0,
+                                            display: "flex",
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            color: "rgba(0,0,0,0.4)",
+                                            fontSize: 13,
+                                            pointerEvents: "none",
+                                            textAlign: "center",
+                                            p: 3,
+                                        }}>
+                                        Drop glyphs here to compose your signage
+                                        icon
+                                    </Box>
+                                )}
+                                {layers.map((l) => {
+                                    if (l.hidden) return null
+                                    const active = selSet.has(l.id)
+                                    const showHandles =
+                                        active && selIds.length === 1
+                                    const handle = (hd, cursor, pos) => (
                                         <Box
+                                            key={hd}
+                                            onMouseDown={(e) =>
+                                                startResize(e, l, hd)
+                                            }
                                             sx={{
                                                 position: "absolute",
-                                                left: gx - 2,
-                                                top: gy - 2,
-                                                width: gw + 4,
-                                                height: gh + 4,
-                                                outline: `1.5px dashed ${gold}`,
-                                                borderRadius: "3px",
-                                                pointerEvents: "none",
-                                                zIndex: 4,
-                                            }}
-                                        />
-                                        {ghandle("tl", "nwse-resize", { left: gx - 5, top: gy - 5 })}
-                                        {ghandle("tr", "nesw-resize", { left: gx + gw - 5, top: gy - 5 })}
-                                        {ghandle("bl", "nesw-resize", { left: gx - 5, top: gy + gh - 5 })}
-                                        {ghandle("br", "nwse-resize", { left: gx + gw - 5, top: gy + gh - 5 })}
-                                        {ghandle("t", "ns-resize", { left: gx + gw / 2 - 5, top: gy - 5 })}
-                                        {ghandle("b", "ns-resize", { left: gx + gw / 2 - 5, top: gy + gh - 5 })}
-                                        {ghandle("l", "ew-resize", { left: gx - 5, top: gy + gh / 2 - 5 })}
-                                        {ghandle("r", "ew-resize", { left: gx + gw - 5, top: gy + gh / 2 - 5 })}
-                                        <Box
-                                            sx={{
-                                                position: "absolute",
-                                                left: gx + gw / 2,
-                                                top: gy - 24,
-                                                width: "1.5px",
-                                                height: 18,
+                                                width: 10,
+                                                height: 10,
                                                 bgcolor: "primary.main",
-                                                transform: "translateX(-50%)",
-                                                pointerEvents: "none",
-                                                zIndex: 4,
+                                                border: "1.5px solid #1d1e1f",
+                                                borderRadius: "2px",
+                                                cursor,
+                                                ...pos,
                                             }}
                                         />
-                                        <Tooltip title="Rotate group">
-                                            <Box
-                                                onMouseDown={startGroupRotate}
-                                                sx={{
-                                                    position: "absolute",
-                                                    left: gx + gw / 2 - 6,
-                                                    top: gy - 34,
-                                                    width: 12,
-                                                    height: 12,
-                                                    borderRadius: "50%",
-                                                    bgcolor: "primary.main",
-                                                    border: "1.5px solid #1d1e1f",
-                                                    cursor: "grab",
-                                                    zIndex: 4,
+                                    )
+                                    return (
+                                        <Box
+                                            key={l.id}
+                                            onMouseDown={(e) => startMove(e, l)}
+                                            onContextMenu={(e) =>
+                                                openLayerMenu(e, l)
+                                            }
+                                            onDoubleClick={(e) => {
+                                                if (!isTextLayer(l)) return
+                                                e.stopPropagation()
+                                                setEditingTextId(l.id)
+                                            }}
+                                            sx={{
+                                                position: "absolute",
+                                                left: l.x * s,
+                                                top: l.y * s,
+                                                width: l.w * s,
+                                                height: l.h * s,
+                                                transform: `rotate(${l.rot || 0}deg)`,
+                                                cursor: "move",
+                                            }}>
+                                            {/* Flip only the artwork - the selection
+                                        outline and resize handles stay in
+                                        data space so drag math is unaffected */}
+                                            <LayerArt
+                                                markup={
+                                                    hasEraserPart(l)
+                                                        ? eraserGhostSvg(
+                                                              l,
+                                                              `cv-${l.id}`,
+                                                          )
+                                                        : layerInnerSvg(
+                                                              l,
+                                                              `cv-${l.id}`,
+                                                          )
+                                                }
+                                                width={l.w * s}
+                                                height={l.h * s}
+                                                viewBox={layerVb(l)}
+                                                preserveAspectRatio="none"
+                                                overflow="visible"
+                                                style={{
+                                                    display: "block",
+                                                    width: l.w * s,
+                                                    height: l.h * s,
+                                                    opacity:
+                                                        editingTextId === l.id
+                                                            ? 0.15
+                                                            : (l.opacity ?? 1),
+                                                    transform: `scale(${l.flipH ? -1 : 1}, ${l.flipV ? -1 : 1})`,
+                                                    transformOrigin:
+                                                        "center center",
                                                 }}
                                             />
-                                        </Tooltip>
-                                    </>
-                                )
-                            })()}
-                    </Box>
-                    </Box>
+                                            {/* In-place text editor - lives inside
+                                        the rotated layer box so it tracks
+                                        the object; the svg dims behind it */}
+                                            {editingTextId === l.id &&
+                                                isTextLayer(l) &&
+                                                (() => {
+                                                    const vh =
+                                                        Number(
+                                                            (
+                                                                l.textVb ||
+                                                                "0 0 100 40"
+                                                            ).split(/\s+/)[3],
+                                                        ) || 100
+                                                    const fontPx = Math.max(
+                                                        8,
+                                                        (100 * (l.h * s)) / vh,
+                                                    )
+                                                    return (
+                                                        <input
+                                                            autoFocus
+                                                            value={l.text || ""}
+                                                            onFocus={(e) =>
+                                                                e.target.select()
+                                                            }
+                                                            onChange={(e) =>
+                                                                updateTextById(
+                                                                    l.id,
+                                                                    {
+                                                                        text: e
+                                                                            .target
+                                                                            .value,
+                                                                    },
+                                                                )
+                                                            }
+                                                            onBlur={() =>
+                                                                setEditingTextId(
+                                                                    null,
+                                                                )
+                                                            }
+                                                            onKeyDown={(e) => {
+                                                                e.stopPropagation()
+                                                                if (
+                                                                    e.key ===
+                                                                        "Enter" ||
+                                                                    e.key ===
+                                                                        "Escape"
+                                                                ) {
+                                                                    setEditingTextId(
+                                                                        null,
+                                                                    )
+                                                                }
+                                                            }}
+                                                            onMouseDown={(e) =>
+                                                                e.stopPropagation()
+                                                            }
+                                                            onDoubleClick={(
+                                                                e,
+                                                            ) =>
+                                                                e.stopPropagation()
+                                                            }
+                                                            style={{
+                                                                position:
+                                                                    "absolute",
+                                                                inset: 0,
+                                                                width: "100%",
+                                                                height: "100%",
+                                                                boxSizing:
+                                                                    "border-box",
+                                                                background:
+                                                                    "transparent",
+                                                                border: "none",
+                                                                outline: "none",
+                                                                textAlign:
+                                                                    "center",
+                                                                padding: 0,
+                                                                fontFamily:
+                                                                    l.fontFamily ||
+                                                                    "Arial",
+                                                                fontWeight:
+                                                                    l.bold
+                                                                        ? 700
+                                                                        : 400,
+                                                                fontStyle:
+                                                                    l.italic
+                                                                        ? "italic"
+                                                                        : "normal",
+                                                                fontSize:
+                                                                    fontPx,
+                                                                lineHeight: 1,
+                                                                color:
+                                                                    l.color ===
+                                                                    "transparent"
+                                                                        ? "#666666"
+                                                                        : l.color,
+                                                                caretColor:
+                                                                    "#d2b019",
+                                                            }}
+                                                        />
+                                                    )
+                                                })()}
+                                            {active && (
+                                                <Box
+                                                    sx={{
+                                                        position: "absolute",
+                                                        inset: -2,
+                                                        outline: `1.5px solid ${gold}`,
+                                                        borderRadius: "3px",
+                                                        pointerEvents: "none",
+                                                    }}
+                                                />
+                                            )}
+                                            {showHandles && (
+                                                <>
+                                                    {handle(
+                                                        "tl",
+                                                        "nwse-resize",
+                                                        { left: -5, top: -5 },
+                                                    )}
+                                                    {handle(
+                                                        "tr",
+                                                        "nesw-resize",
+                                                        { right: -5, top: -5 },
+                                                    )}
+                                                    {handle(
+                                                        "bl",
+                                                        "nesw-resize",
+                                                        {
+                                                            left: -5,
+                                                            bottom: -5,
+                                                        },
+                                                    )}
+                                                    {handle(
+                                                        "br",
+                                                        "nwse-resize",
+                                                        {
+                                                            right: -5,
+                                                            bottom: -5,
+                                                        },
+                                                    )}
+                                                    {handle("t", "ns-resize", {
+                                                        left: "50%",
+                                                        top: -5,
+                                                        ml: "-5px",
+                                                    })}
+                                                    {handle("b", "ns-resize", {
+                                                        left: "50%",
+                                                        bottom: -5,
+                                                        ml: "-5px",
+                                                    })}
+                                                    {handle("l", "ew-resize", {
+                                                        top: "50%",
+                                                        left: -5,
+                                                        mt: "-5px",
+                                                    })}
+                                                    {handle("r", "ew-resize", {
+                                                        top: "50%",
+                                                        right: -5,
+                                                        mt: "-5px",
+                                                    })}
+                                                    <Box
+                                                        sx={{
+                                                            position:
+                                                                "absolute",
+                                                            left: "50%",
+                                                            top: -24,
+                                                            width: "1.5px",
+                                                            height: 18,
+                                                            bgcolor:
+                                                                "primary.main",
+                                                            transform:
+                                                                "translateX(-50%)",
+                                                            pointerEvents:
+                                                                "none",
+                                                        }}
+                                                    />
+                                                    <Tooltip title="Rotate">
+                                                        <Box
+                                                            onMouseDown={(e) =>
+                                                                startRotate(
+                                                                    e,
+                                                                    l,
+                                                                )
+                                                            }
+                                                            sx={{
+                                                                position:
+                                                                    "absolute",
+                                                                left: "50%",
+                                                                top: -34,
+                                                                width: 12,
+                                                                height: 12,
+                                                                ml: "-6px",
+                                                                borderRadius:
+                                                                    "50%",
+                                                                bgcolor:
+                                                                    "primary.main",
+                                                                border: "1.5px solid #1d1e1f",
+                                                                cursor: "grab",
+                                                            }}
+                                                        />
+                                                    </Tooltip>
+                                                </>
+                                            )}
+                                        </Box>
+                                    )
+                                })}
+                                {/* Group transform handles for multi-selection */}
+                                {groupBox &&
+                                    (() => {
+                                        const gx = groupBox.x * s
+                                        const gy = groupBox.y * s
+                                        const gw = groupBox.w * s
+                                        const gh = groupBox.h * s
+                                        const ghandle = (hd, cursor, pos) => (
+                                            <Box
+                                                key={hd}
+                                                onMouseDown={(e) =>
+                                                    startGroupResize(e, hd)
+                                                }
+                                                sx={{
+                                                    position: "absolute",
+                                                    width: 10,
+                                                    height: 10,
+                                                    bgcolor: "primary.main",
+                                                    border: "1.5px solid #1d1e1f",
+                                                    borderRadius: "2px",
+                                                    cursor,
+                                                    zIndex: 4,
+                                                    ...pos,
+                                                }}
+                                            />
+                                        )
+                                        return (
+                                            <>
+                                                <Box
+                                                    sx={{
+                                                        position: "absolute",
+                                                        left: gx - 2,
+                                                        top: gy - 2,
+                                                        width: gw + 4,
+                                                        height: gh + 4,
+                                                        outline: `1.5px dashed ${gold}`,
+                                                        borderRadius: "3px",
+                                                        pointerEvents: "none",
+                                                        zIndex: 4,
+                                                    }}
+                                                />
+                                                {ghandle("tl", "nwse-resize", {
+                                                    left: gx - 5,
+                                                    top: gy - 5,
+                                                })}
+                                                {ghandle("tr", "nesw-resize", {
+                                                    left: gx + gw - 5,
+                                                    top: gy - 5,
+                                                })}
+                                                {ghandle("bl", "nesw-resize", {
+                                                    left: gx - 5,
+                                                    top: gy + gh - 5,
+                                                })}
+                                                {ghandle("br", "nwse-resize", {
+                                                    left: gx + gw - 5,
+                                                    top: gy + gh - 5,
+                                                })}
+                                                {ghandle("t", "ns-resize", {
+                                                    left: gx + gw / 2 - 5,
+                                                    top: gy - 5,
+                                                })}
+                                                {ghandle("b", "ns-resize", {
+                                                    left: gx + gw / 2 - 5,
+                                                    top: gy + gh - 5,
+                                                })}
+                                                {ghandle("l", "ew-resize", {
+                                                    left: gx - 5,
+                                                    top: gy + gh / 2 - 5,
+                                                })}
+                                                {ghandle("r", "ew-resize", {
+                                                    left: gx + gw - 5,
+                                                    top: gy + gh / 2 - 5,
+                                                })}
+                                                <Box
+                                                    sx={{
+                                                        position: "absolute",
+                                                        left: gx + gw / 2,
+                                                        top: gy - 24,
+                                                        width: "1.5px",
+                                                        height: 18,
+                                                        bgcolor: "primary.main",
+                                                        transform:
+                                                            "translateX(-50%)",
+                                                        pointerEvents: "none",
+                                                        zIndex: 4,
+                                                    }}
+                                                />
+                                                <Tooltip title="Rotate group">
+                                                    <Box
+                                                        onMouseDown={
+                                                            startGroupRotate
+                                                        }
+                                                        sx={{
+                                                            position:
+                                                                "absolute",
+                                                            left:
+                                                                gx + gw / 2 - 6,
+                                                            top: gy - 34,
+                                                            width: 12,
+                                                            height: 12,
+                                                            borderRadius: "50%",
+                                                            bgcolor:
+                                                                "primary.main",
+                                                            border: "1.5px solid #1d1e1f",
+                                                            cursor: "grab",
+                                                            zIndex: 4,
+                                                        }}
+                                                    />
+                                                </Tooltip>
+                                            </>
+                                        )
+                                    })()}
+                            </Box>
+                        </Box>
 
-                    {/* Marquee - drawn at viewport level (not clipped by the
+                        {/* Marquee - drawn at viewport level (not clipped by the
                         canvas) so it stays visible when dragging over the bg,
                         and it scrolls with the zoomed canvas. The visual rect
                         is clamped to the existing scroll extents: an absolute
                         child poking past them would GROW the scrollable area
                         and flash scrollbars during a fast drag. (Selection
                         math uses the unclamped canvas coords regardless.) */}
-                    {marquee &&
-                        canvasRef.current &&
-                        (() => {
-                            const wrap = scrollWrapRef.current
-                            const maxX = wrap ? wrap.scrollWidth : Infinity
-                            const maxY = wrap ? wrap.scrollHeight : Infinity
-                            const ox = canvasRef.current.offsetLeft
-                            const oy = canvasRef.current.offsetTop
-                            const L = clamp(
-                                ox + Math.min(marquee.x0, marquee.x1) * s,
-                                0,
-                                maxX,
-                            )
-                            const T = clamp(
-                                oy + Math.min(marquee.y0, marquee.y1) * s,
-                                0,
-                                maxY,
-                            )
-                            const R = clamp(
-                                ox + Math.max(marquee.x0, marquee.x1) * s,
-                                0,
-                                maxX,
-                            )
-                            const B = clamp(
-                                oy + Math.max(marquee.y0, marquee.y1) * s,
-                                0,
-                                maxY,
-                            )
-                            return (
-                                <Box
-                                    sx={{
-                                        position: "absolute",
-                                        left: L,
-                                        top: T,
-                                        width: R - L,
-                                        height: B - T,
-                                        border: `1px dashed ${gold}`,
-                                        bgcolor: "rgba(210,176,25,0.08)",
-                                        pointerEvents: "none",
-                                        zIndex: 5,
-                                    }}
-                                />
-                            )
-                        })()}
+                        {marquee &&
+                            canvasRef.current &&
+                            (() => {
+                                const wrap = scrollWrapRef.current
+                                const maxX = wrap ? wrap.scrollWidth : Infinity
+                                const maxY = wrap ? wrap.scrollHeight : Infinity
+                                const ox = canvasRef.current.offsetLeft
+                                const oy = canvasRef.current.offsetTop
+                                const L = clamp(
+                                    ox + Math.min(marquee.x0, marquee.x1) * s,
+                                    0,
+                                    maxX,
+                                )
+                                const T = clamp(
+                                    oy + Math.min(marquee.y0, marquee.y1) * s,
+                                    0,
+                                    maxY,
+                                )
+                                const R = clamp(
+                                    ox + Math.max(marquee.x0, marquee.x1) * s,
+                                    0,
+                                    maxX,
+                                )
+                                const B = clamp(
+                                    oy + Math.max(marquee.y0, marquee.y1) * s,
+                                    0,
+                                    maxY,
+                                )
+                                return (
+                                    <Box
+                                        sx={{
+                                            position: "absolute",
+                                            left: L,
+                                            top: T,
+                                            width: R - L,
+                                            height: B - T,
+                                            border: `1px dashed ${gold}`,
+                                            bgcolor: "rgba(210,176,25,0.08)",
+                                            pointerEvents: "none",
+                                            zIndex: 5,
+                                        }}
+                                    />
+                                )
+                            })()}
                     </Box>
-                    <Typography variant="caption" color="text.disabled" sx={{ mt: 1.5 }}>
+                    <Typography
+                        variant="caption"
+                        color="text.disabled"
+                        sx={{ mt: 1.5 }}>
                         {layers.length} layer{layers.length === 1 ? "" : "s"}
-                        {selIds.length > 1 ? ` · ${selIds.length} selected` : ""} ·{" "}
-                        {snap ? `snapping to ${gridN}×${gridN} grid` : "free placement"}
+                        {selIds.length > 1
+                            ? ` · ${selIds.length} selected`
+                            : ""}{" "}
+                        ·{" "}
+                        {snap
+                            ? `snapping to ${gridN}×${gridN} grid`
+                            : "free placement"}
                         {zoom !== 1 ? ` · ${Math.round(zoom * 100)}%` : ""}
                     </Typography>
                 </Box>
@@ -2470,697 +2707,959 @@ function SignageDesigner({
                             flexDirection: "column",
                             gap: 2,
                         }}>
-                    {selLayer ? (
-                        <Stack spacing={1.75}>
-                            <Typography variant="subtitle2" fontWeight={600}>
-                                Transform ·{" "}
-                                {selLayer.name ||
-                                    (isTextLayer(selLayer)
-                                        ? "Text"
-                                        : SHAPES[selLayer.glyph]?.label ||
-                                          selLayer.glyph)}
-                            </Typography>
-                            {isTextLayer(selLayer) && (
-                                <>
-                                    <Typography
-                                        variant="caption"
-                                        color="text.disabled">
-                                        Double-click the text on the canvas to
-                                        edit it.
-                                    </Typography>
-                                    <TextField
-                                        select
-                                        label="Font"
-                                        size="small"
-                                        fullWidth
-                                        value={selLayer.fontFamily || "Arial"}
-                                        onChange={(e) =>
-                                            updateTextLayer({
-                                                fontFamily: e.target.value,
-                                            })
-                                        }>
-                                        {TEXT_FONTS.map((f) => (
-                                            <MenuItem
-                                                key={f}
-                                                value={f}
-                                                sx={{ fontFamily: f }}>
-                                                {f}
-                                            </MenuItem>
-                                        ))}
-                                    </TextField>
-                                    <Box sx={{ display: "flex", gap: 0.5 }}>
-                                        <FormControlLabel
-                                            sx={{ ml: -0.75, mr: 1 }}
-                                            control={
-                                                <Checkbox
-                                                    size="small"
-                                                    checked={!!selLayer.bold}
-                                                    onChange={(e) =>
-                                                        updateTextLayer({
-                                                            bold: e.target
-                                                                .checked,
-                                                        })
-                                                    }
-                                                />
-                                            }
-                                            label={
-                                                <Typography
-                                                    variant="caption"
-                                                    fontWeight={700}>
-                                                    Bold
-                                                </Typography>
-                                            }
-                                        />
-                                        <FormControlLabel
-                                            sx={{ mr: 0 }}
-                                            control={
-                                                <Checkbox
-                                                    size="small"
-                                                    checked={!!selLayer.italic}
-                                                    onChange={(e) =>
-                                                        updateTextLayer({
-                                                            italic:
-                                                                e.target
-                                                                    .checked,
-                                                        })
-                                                    }
-                                                />
-                                            }
-                                            label={
-                                                <Typography
-                                                    variant="caption"
-                                                    fontStyle="italic">
-                                                    Italic
-                                                </Typography>
-                                            }
-                                        />
-                                    </Box>
-                                </>
-                            )}
-                            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25 }}>
-                                <NumField
-                                    label="Width"
-                                    value={Math.round(selLayer.w)}
-                                    min={24}
-                                    max={MAX_LAYER}
-                                    onChange={(v) =>
-                                        updateSel((l) =>
-                                            snapLayer({ ...l, w: clamp(v, 24, MAX_LAYER) }, snap),
-                                        )
-                                    }
-                                />
-                                <NumField
-                                    label="Height"
-                                    value={Math.round(selLayer.h)}
-                                    min={24}
-                                    max={MAX_LAYER}
-                                    onChange={(v) =>
-                                        updateSel((l) =>
-                                            snapLayer({ ...l, h: clamp(v, 24, MAX_LAYER) }, snap),
-                                        )
-                                    }
-                                />
-                            </Box>
-                            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1.25, alignItems: "center" }}>
-                                <NumField
-                                    label="Rotate°"
-                                    value={Math.round(selLayer.rot || 0)}
-                                    min={0}
-                                    max={359}
-                                    onChange={(v) =>
-                                        updateSel((l) => ({
-                                            ...l,
-                                            rot: ((v % 360) + 360) % 360,
-                                        }))
-                                    }
-                                />
-                                <Button
-                                    variant="outlined"
-                                    onClick={() =>
-                                        updateSel((l) => snapLayer({ ...l, h: l.w }, snap))
-                                    }
-                                    sx={{ fontSize: 11.5, px: 0.5, height: 40 }}>
-                                    Make square
-                                </Button>
-                            </Box>
-                            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 0.5 }}>
+                        {selLayer ? (
+                            <Stack spacing={1.75}>
                                 <Typography
-                                    variant="caption"
-                                    color="text.secondary"
-                                    sx={{ whiteSpace: "nowrap" }}>
-                                    Opacity
+                                    variant="subtitle2"
+                                    fontWeight={600}>
+                                    Transform ·{" "}
+                                    {selLayer.name ||
+                                        (isTextLayer(selLayer)
+                                            ? "Text"
+                                            : SHAPES[selLayer.glyph]?.label ||
+                                              selLayer.glyph)}
                                 </Typography>
-                                <Slider
-                                    size="small"
-                                    min={5}
-                                    max={100}
-                                    value={Math.round((selLayer.opacity ?? 1) * 100)}
-                                    onChange={(e, v) =>
-                                        updateSel((l) => ({ ...l, opacity: v / 100 }))
-                                    }
-                                    sx={{ flex: 1 }}
-                                />
-                                <Typography
-                                    variant="caption"
-                                    sx={{ minWidth: 32, textAlign: "right" }}>
-                                    {Math.round((selLayer.opacity ?? 1) * 100)}%
-                                </Typography>
-                            </Box>
-                            {(() => {
-                                const mode =
-                                    selLayer.styleMode ||
-                                    (selLayer.outline ? "outline" : "fill")
-                                const fillOn = mode === "fill" || mode === "both"
-                                const outlineOn =
-                                    mode === "outline" || mode === "both"
-                                const setStyle = (fill, outline) => {
-                                    // a layer must render something - turning
-                                    // the last one off flips to the other
-                                    if (!fill && !outline) {
-                                        fill = !fillOn
-                                        outline = !outlineOn
-                                    }
-                                    updateSel((l) => {
-                                        const styleMode =
-                                            fill && outline
-                                                ? "both"
-                                                : outline
-                                                  ? "outline"
-                                                  : "fill"
-                                        const next = { ...l, styleMode }
-                                        // Outline over a same-colored fill is
-                                        // invisible - auto-pick a contrasting
-                                        // color unless the user set one
-                                        if (styleMode === "both") {
-                                            const oc = l.outlineColor
-                                            if (
-                                                !oc ||
-                                                oc.toLowerCase() ===
-                                                    (l.color || "").toLowerCase()
-                                            ) {
-                                                next.outlineColor = contrastFor(
-                                                    l.color,
-                                                )
-                                            }
-                                        }
-                                        return next
-                                    })
-                                }
-                                // Snap outline thickness to grid units: one
-                                // grid cell in this layer's path space is
-                                // 24*cell/w, halved for center strokes
-                                const rawStep =
-                                    snap && cell && selLayer.w
-                                        ? (24 * cell) / selLayer.w / 2
-                                        : 0.5
-                                const thickStep = clamp(
-                                    Math.round(rawStep * 4) / 4,
-                                    0.5,
-                                    4,
-                                )
-                                return (
-                                    <Box>
+                                {isTextLayer(selLayer) && (
+                                    <>
                                         <Typography
                                             variant="caption"
-                                            color="text.secondary"
-                                            sx={{ display: "block", mb: 0.25 }}>
-                                            Style
+                                            color="text.disabled">
+                                            Double-click the text on the canvas
+                                            to edit it.
                                         </Typography>
-                                        <FormControlLabel
-                                            sx={{ ml: -0.75, mr: 0, display: "flex" }}
-                                            control={
-                                                <Checkbox
-                                                    size="small"
-                                                    checked={fillOn}
-                                                    onChange={(e) =>
-                                                        setStyle(
-                                                            e.target.checked,
-                                                            outlineOn,
-                                                        )
-                                                    }
-                                                />
+                                        <TextField
+                                            select
+                                            label="Font"
+                                            size="small"
+                                            fullWidth
+                                            value={
+                                                selLayer.fontFamily || "Arial"
                                             }
-                                            label={
-                                                <Typography variant="caption">
-                                                    Fill
-                                                </Typography>
-                                            }
-                                        />
-                                        <Box
-                                            component="button"
-                                            type="button"
-                                            onClick={() =>
-                                                setOutlineOpen((v) => !v)
-                                            }
-                                            sx={{
-                                                width: "100%",
-                                                display: "flex",
-                                                alignItems: "center",
-                                                gap: 0.75,
-                                                mt: 0.25,
-                                                px: 0.5,
-                                                py: 0.75,
-                                                background: "transparent",
-                                                border: "none",
-                                                cursor: "pointer",
-                                                color: "text.secondary",
-                                                fontFamily: "inherit",
-                                                borderRadius: 1,
-                                                "&:hover": {
-                                                    bgcolor: "action.hover",
-                                                },
-                                            }}>
-                                            <Typography
-                                                variant="subtitle2"
-                                                fontWeight={600}
-                                                sx={{
-                                                    flex: 1,
-                                                    textAlign: "left",
-                                                    color: outlineOn
-                                                        ? "primary.main"
-                                                        : "inherit",
-                                                }}>
-                                                Outline{outlineOn ? " · on" : ""}
-                                            </Typography>
-                                            <ExpandMore
-                                                sx={{
-                                                    fontSize: 18,
-                                                    transition:
-                                                        "transform .15s",
-                                                    transform: outlineOpen
-                                                        ? "none"
-                                                        : "rotate(-90deg)",
-                                                }}
-                                            />
-                                        </Box>
-                                        {outlineOpen && (
-                                            <Box sx={{ px: 0.5, pt: 0.25 }}>
-                                                <Box sx={{ position: "relative" }}>
-                                                <Box
-                                                    sx={{
-                                                        opacity: outlineOn
-                                                            ? 1
-                                                            : 0.45,
-                                                        pointerEvents: outlineOn
-                                                            ? "auto"
-                                                            : "none",
-                                                    }}>
-                                        {/* Text outlines are always centered strokes */}
-                                        {!isTextLayer(selLayer) && (
-                                            <ToggleButtonGroup
-                                                size="small"
-                                                exclusive
-                                                fullWidth
-                                                sx={{ mt: 0.5 }}
-                                                value={selLayer.outlineAlign || "center"}
-                                                onChange={(e, v) =>
-                                                    v &&
-                                                    updateSel((l) => ({
-                                                        ...l,
-                                                        outlineAlign: v,
-                                                    }))
-                                                }>
-                                                <ToggleButton value="inner" sx={{ fontSize: 10.5 }}>
-                                                    Inner
-                                                </ToggleButton>
-                                                <ToggleButton value="center" sx={{ fontSize: 10.5 }}>
-                                                    Center
-                                                </ToggleButton>
-                                                <ToggleButton value="outer" sx={{ fontSize: 10.5 }}>
-                                                    Outer
-                                                </ToggleButton>
-                                            </ToggleButtonGroup>
-                                        )}
-                                        <Box
-                                            sx={{
-                                                display: "flex",
-                                                alignItems: "center",
-                                                gap: 1.25,
-                                                mt: 0.5,
-                                                px: 0.5,
-                                            }}>
-                                            <Typography
-                                                variant="caption"
-                                                color="text.secondary"
-                                                sx={{ whiteSpace: "nowrap" }}>
-                                                Thickness
-                                            </Typography>
-                                            <Slider
-                                                size="small"
-                                                min={thickStep}
-                                                max={8}
-                                                step={thickStep}
-                                                value={selLayer.outlineWidth || 3}
-                                                onChange={(e, v) =>
-                                                    updateSel((l) => ({
-                                                        ...l,
-                                                        outlineWidth:
-                                                            Math.round(
-                                                                v / thickStep,
-                                                            ) * thickStep,
-                                                    }))
-                                                }
-                                                sx={{ flex: 1 }}
-                                            />
-                                        </Box>
-                                        {fillOn && (
-                                            <Box sx={{ mt: 0.75 }}>
-                                                <Typography
-                                                    variant="caption"
-                                                    color="text.secondary"
-                                                    sx={{ display: "block", mb: 0.75 }}>
-                                                    Outline color
-                                                </Typography>
-                                                <Box
-                                                    sx={{
-                                                        display: "flex",
-                                                        flexWrap: "wrap",
-                                                        gap: 1,
-                                                        alignItems: "center",
-                                                    }}>
-                                                    {["#000000", "#ffffff", gold, ...CUSTOM_PRESET].map((c) => {
-                                                        const on =
-                                                            (selLayer.outlineColor || "#000000").toLowerCase() ===
-                                                            c.toLowerCase()
-                                                        return (
-                                                            <Box
-                                                                key={c}
-                                                                title={c}
-                                                                onClick={() =>
-                                                                    updateSel((l) => ({
-                                                                        ...l,
-                                                                        outlineColor: c,
-                                                                    }))
-                                                                }
-                                                                sx={{
-                                                                    width: 24,
-                                                                    height: 24,
-                                                                    borderRadius: "5px",
-                                                                    background: c,
-                                                                    cursor: "pointer",
-                                                                    border: on
-                                                                        ? `2px solid ${gold}`
-                                                                        : "1px solid #555",
-                                                                    boxSizing: "border-box",
-                                                                }}
-                                                            />
-                                                        )
-                                                    })}
-                                                    <Tooltip title="Transparent: the outline erases the layers below">
-                                                        <Box
-                                                            onClick={() =>
-                                                                updateSel((l) => ({
-                                                                    ...l,
-                                                                    outlineColor:
-                                                                        "transparent",
-                                                                }))
-                                                            }
-                                                            sx={{
-                                                                width: 24,
-                                                                height: 24,
-                                                                borderRadius: "5px",
-                                                                cursor: "pointer",
-                                                                boxSizing: "border-box",
-                                                                border:
-                                                                    selLayer.outlineColor ===
-                                                                    "transparent"
-                                                                        ? `2px solid ${gold}`
-                                                                        : "1px solid #555",
-                                                                backgroundImage:
-                                                                    "linear-gradient(45deg,#c4c4c4 25%,transparent 25%,transparent 75%,#c4c4c4 75%),linear-gradient(45deg,#c4c4c4 25%,#f0f0f0 25%,#f0f0f0 75%,#c4c4c4 75%)",
-                                                                backgroundSize: "8px 8px",
-                                                                backgroundPosition: "0 0, 4px 4px",
-                                                            }}
-                                                        />
-                                                    </Tooltip>
-                                                    <ColorPickerButton
-                                                        title="Custom outline color"
-                                                        value={
-                                                            selLayer.outlineColor &&
-                                                            selLayer.outlineColor[0] === "#" &&
-                                                            selLayer.outlineColor.length === 7
-                                                                ? selLayer.outlineColor
-                                                                : "#000000"
+                                            onChange={(e) =>
+                                                updateTextLayer({
+                                                    fontFamily: e.target.value,
+                                                })
+                                            }>
+                                            {TEXT_FONTS.map((f) => (
+                                                <MenuItem
+                                                    key={f}
+                                                    value={f}
+                                                    sx={{ fontFamily: f }}>
+                                                    {f}
+                                                </MenuItem>
+                                            ))}
+                                        </TextField>
+                                        <Box sx={{ display: "flex", gap: 0.5 }}>
+                                            <FormControlLabel
+                                                sx={{ ml: -0.75, mr: 1 }}
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={
+                                                            !!selLayer.bold
                                                         }
-                                                        onChange={(v) =>
-                                                            updateSel((l) => ({
-                                                                ...l,
-                                                                outlineColor: v,
-                                                            }))
+                                                        onChange={(e) =>
+                                                            updateTextLayer({
+                                                                bold: e.target
+                                                                    .checked,
+                                                            })
                                                         }
-                                                        presets={["#000000", "#ffffff", gold, ...CUSTOM_PRESET]}
-                                                        sx={{
-                                                            width: 24,
-                                                            height: 24,
-                                                            borderRadius: "5px",
-                                                            boxSizing: "border-box",
-                                                            border: "1px solid #555",
-                                                            background:
-                                                                "conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
-                                                        }}
                                                     />
-                                                </Box>
-                                            </Box>
-                                        )}
-                                                </Box>
-                                                {!outlineOn && (
-                                                    <Tooltip title="Click to enable the outline">
-                                                        <Box
-                                                            onClick={() =>
-                                                                setStyle(
-                                                                    fillOn,
-                                                                    true,
-                                                                )
-                                                            }
-                                                            sx={{
-                                                                position:
-                                                                    "absolute",
-                                                                inset: 0,
-                                                                cursor: "pointer",
-                                                                zIndex: 1,
-                                                            }}
-                                                        />
-                                                    </Tooltip>
-                                                )}
-                                                </Box>
-                                                <FormControlLabel
-                                                    sx={{ mt: 0.25, ml: -0.75, display: "flex" }}
-                                                    control={
-                                                        <Checkbox
-                                                            size="small"
-                                                            checked={outlineOn}
-                                                            onChange={(e) =>
-                                                                setStyle(
-                                                                    fillOn,
-                                                                    e.target
-                                                                        .checked,
-                                                                )
-                                                            }
-                                                        />
-                                                    }
-                                                    label={
-                                                        <Typography variant="caption">
-                                                            Enable outline
-                                                        </Typography>
-                                                    }
-                                                />
-                                            </Box>
-                                        )}
-                                        <FormControlLabel
-                                            sx={{ mt: 0.25, ml: -0.75 }}
-                                            control={
-                                                <Checkbox
-                                                    size="small"
-                                                    checked={!!selLayer.rounded}
-                                                    onChange={(e) =>
-                                                        updateSel((l) => ({
-                                                            ...l,
-                                                            rounded:
-                                                                e.target.checked,
-                                                        }))
-                                                    }
-                                                />
-                                            }
-                                            label={
-                                                <Typography variant="caption">
-                                                    Rounded corners
-                                                </Typography>
-                                            }
-                                        />
-                                    </Box>
-                                )
-                            })()}
-                            <Box>
-                                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.75 }}>
-                                    Color
-                                </Typography>
-                                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
-                                    {["#000000", "#ffffff", gold, ...CUSTOM_PRESET].map((c) => {
-                                        const on =
-                                            (selLayer.color || "").toLowerCase() === c.toLowerCase()
-                                        return (
-                                            <Box
-                                                key={c}
-                                                title={c}
-                                                onClick={() =>
-                                                    updateSel((l) => ({ ...l, color: c }))
                                                 }
-                                                sx={{
-                                                    width: 24,
-                                                    height: 24,
-                                                    borderRadius: "5px",
-                                                    background: c,
-                                                    cursor: "pointer",
-                                                    border: on
-                                                        ? `2px solid ${gold}`
-                                                        : "1px solid #555",
-                                                    boxSizing: "border-box",
-                                                }}
+                                                label={
+                                                    <Typography
+                                                        variant="caption"
+                                                        fontWeight={700}>
+                                                        Bold
+                                                    </Typography>
+                                                }
                                             />
-                                        )
-                                    })}
-                                    <Tooltip title="Transparent: erases the layers below">
-                                        <Box
-                                            onClick={() =>
-                                                updateSel((l) => ({
-                                                    ...l,
-                                                    color: "transparent",
-                                                }))
-                                            }
-                                            sx={{
-                                                width: 24,
-                                                height: 24,
-                                                borderRadius: "5px",
-                                                cursor: "pointer",
-                                                boxSizing: "border-box",
-                                                border: selLayer.color === "transparent"
-                                                    ? `2px solid ${gold}`
-                                                    : "1px solid #555",
-                                                backgroundImage:
-                                                    "linear-gradient(45deg,#c4c4c4 25%,transparent 25%,transparent 75%,#c4c4c4 75%),linear-gradient(45deg,#c4c4c4 25%,#f0f0f0 25%,#f0f0f0 75%,#c4c4c4 75%)",
-                                                backgroundSize: "8px 8px",
-                                                backgroundPosition: "0 0, 4px 4px",
-                                            }}
-                                        />
-                                    </Tooltip>
-                                    {(() => {
-                                        const presets = ["#000000", "#ffffff", gold, ...CUSTOM_PRESET].map(
-                                            (x) => x.toLowerCase(),
-                                        )
-                                        const isCustom =
-                                            selLayer.color &&
-                                            selLayer.color !== "transparent" &&
-                                            presets.indexOf(selLayer.color.toLowerCase()) < 0
-                                        return (
-                                            <ColorPickerButton
-                                                title="Custom color"
-                                                value={
-                                                    selLayer.color &&
-                                                    selLayer.color[0] === "#" &&
-                                                    selLayer.color.length === 7
-                                                        ? selLayer.color
-                                                        : "#d2b019"
+                                            <FormControlLabel
+                                                sx={{ mr: 0 }}
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={
+                                                            !!selLayer.italic
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateTextLayer({
+                                                                italic: e.target
+                                                                    .checked,
+                                                            })
+                                                        }
+                                                    />
                                                 }
-                                                onChange={(v) =>
-                                                    updateSel((l) => ({ ...l, color: v }))
+                                                label={
+                                                    <Typography
+                                                        variant="caption"
+                                                        fontStyle="italic">
+                                                        Italic
+                                                    </Typography>
                                                 }
-                                                presets={presets}
-                                                sx={{
-                                                    width: 24,
-                                                    height: 24,
-                                                    borderRadius: "5px",
-                                                    boxSizing: "border-box",
-                                                    border: isCustom
-                                                        ? `2px solid ${gold}`
-                                                        : "1px solid #555",
-                                                    background: isCustom
-                                                        ? selLayer.color
-                                                        : "conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
-                                                }}
                                             />
-                                        )
-                                    })()}
+                                        </Box>
+                                    </>
+                                )}
+                                <Box
+                                    sx={{
+                                        display: "grid",
+                                        gridTemplateColumns: "1fr 1fr",
+                                        gap: 1.25,
+                                    }}>
+                                    <NumField
+                                        label="Width"
+                                        value={Math.round(selLayer.w)}
+                                        min={24}
+                                        max={MAX_LAYER}
+                                        onChange={(v) =>
+                                            updateSel((l) =>
+                                                snapLayer(
+                                                    {
+                                                        ...l,
+                                                        w: clamp(
+                                                            v,
+                                                            24,
+                                                            MAX_LAYER,
+                                                        ),
+                                                    },
+                                                    snap,
+                                                ),
+                                            )
+                                        }
+                                    />
+                                    <NumField
+                                        label="Height"
+                                        value={Math.round(selLayer.h)}
+                                        min={24}
+                                        max={MAX_LAYER}
+                                        onChange={(v) =>
+                                            updateSel((l) =>
+                                                snapLayer(
+                                                    {
+                                                        ...l,
+                                                        h: clamp(
+                                                            v,
+                                                            24,
+                                                            MAX_LAYER,
+                                                        ),
+                                                    },
+                                                    snap,
+                                                ),
+                                            )
+                                        }
+                                    />
                                 </Box>
-                            </Box>
-                        </Stack>
-                    ) : selIds.length > 1 ? (
-                        <Stack spacing={1.75}>
-                            <Typography variant="subtitle2" fontWeight={600}>
-                                {selIds.length} layers selected
-                            </Typography>
-                            {(() => {
-                                const sel = layers.filter((l) =>
-                                    selSet.has(l.id),
-                                )
-                                const anyGrouped = sel.some((l) => l.group)
-                                return (
-                                    <Box
+                                <Box
+                                    sx={{
+                                        display: "grid",
+                                        gridTemplateColumns: "1fr 1fr",
+                                        gap: 1.25,
+                                        alignItems: "center",
+                                    }}>
+                                    <NumField
+                                        label="Rotate°"
+                                        value={Math.round(selLayer.rot || 0)}
+                                        min={0}
+                                        max={359}
+                                        onChange={(v) =>
+                                            updateSel((l) => ({
+                                                ...l,
+                                                rot: ((v % 360) + 360) % 360,
+                                            }))
+                                        }
+                                    />
+                                    <Button
+                                        variant="outlined"
+                                        onClick={() =>
+                                            updateSel((l) =>
+                                                snapLayer(
+                                                    { ...l, h: l.w },
+                                                    snap,
+                                                ),
+                                            )
+                                        }
                                         sx={{
-                                            display: "grid",
-                                            gridTemplateColumns: "1fr 1fr",
-                                            gap: 1,
+                                            fontSize: 11.5,
+                                            px: 0.5,
+                                            height: 40,
                                         }}>
-                                        <Button
-                                            variant="outlined"
-                                            size="small"
-                                            startIcon={
-                                                <LinkIcon sx={{ fontSize: 15 }} />
-                                            }
-                                            onClick={groupSel}
-                                            sx={{ fontSize: 11.5, px: 0.5 }}>
-                                            Group
-                                        </Button>
-                                        <Button
-                                            variant="outlined"
-                                            size="small"
-                                            disabled={!anyGrouped}
-                                            startIcon={
-                                                <LinkOff sx={{ fontSize: 15 }} />
-                                            }
-                                            onClick={ungroupSel}
-                                            sx={{ fontSize: 11.5, px: 0.5 }}>
-                                            Ungroup
-                                        </Button>
-                                    </Box>
-                                )
-                            })()}
-                            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, px: 0.5 }}>
-                                <Typography
-                                    variant="caption"
-                                    color="text.secondary"
-                                    sx={{ whiteSpace: "nowrap" }}>
-                                    Opacity
-                                </Typography>
-                                <Slider
-                                    size="small"
-                                    min={5}
-                                    max={100}
-                                    value={Math.round(
-                                        (layers.find((l) => selSet.has(l.id))
-                                            ?.opacity ?? 1) * 100,
-                                    )}
-                                    onChange={(e, v) =>
-                                        updateSel((l) => ({ ...l, opacity: v / 100 }))
-                                    }
-                                    sx={{ flex: 1 }}
-                                />
-                            </Box>
-                            <Box>
-                                <Typography
-                                    variant="caption"
-                                    color="text.secondary"
-                                    sx={{ display: "block", mb: 0.75 }}>
-                                    Color
-                                </Typography>
+                                        Make square
+                                    </Button>
+                                </Box>
                                 <Box
                                     sx={{
                                         display: "flex",
-                                        flexWrap: "wrap",
-                                        gap: 1,
                                         alignItems: "center",
+                                        gap: 1.25,
+                                        px: 0.5,
                                     }}>
-                                    {["#000000", "#ffffff", gold, ...CUSTOM_PRESET].map(
-                                        (c) => (
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ whiteSpace: "nowrap" }}>
+                                        Opacity
+                                    </Typography>
+                                    <Slider
+                                        size="small"
+                                        min={5}
+                                        max={100}
+                                        value={Math.round(
+                                            (selLayer.opacity ?? 1) * 100,
+                                        )}
+                                        onChange={(e, v) =>
+                                            updateSel((l) => ({
+                                                ...l,
+                                                opacity: v / 100,
+                                            }))
+                                        }
+                                        sx={{ flex: 1 }}
+                                    />
+                                    <Typography
+                                        variant="caption"
+                                        sx={{
+                                            minWidth: 32,
+                                            textAlign: "right",
+                                        }}>
+                                        {Math.round(
+                                            (selLayer.opacity ?? 1) * 100,
+                                        )}
+                                        %
+                                    </Typography>
+                                </Box>
+                                {(() => {
+                                    const mode =
+                                        selLayer.styleMode ||
+                                        (selLayer.outline ? "outline" : "fill")
+                                    const fillOn =
+                                        mode === "fill" || mode === "both"
+                                    const outlineOn =
+                                        mode === "outline" || mode === "both"
+                                    const setStyle = (fill, outline) => {
+                                        // a layer must render something - turning
+                                        // the last one off flips to the other
+                                        if (!fill && !outline) {
+                                            fill = !fillOn
+                                            outline = !outlineOn
+                                        }
+                                        updateSel((l) => {
+                                            const styleMode =
+                                                fill && outline
+                                                    ? "both"
+                                                    : outline
+                                                      ? "outline"
+                                                      : "fill"
+                                            const next = { ...l, styleMode }
+                                            // Outline over a same-colored fill is
+                                            // invisible - auto-pick a contrasting
+                                            // color unless the user set one
+                                            if (styleMode === "both") {
+                                                const oc = l.outlineColor
+                                                if (
+                                                    !oc ||
+                                                    oc.toLowerCase() ===
+                                                        (
+                                                            l.color || ""
+                                                        ).toLowerCase()
+                                                ) {
+                                                    next.outlineColor =
+                                                        contrastFor(l.color)
+                                                }
+                                            }
+                                            return next
+                                        })
+                                    }
+                                    // Snap outline thickness to grid units: one
+                                    // grid cell in this layer's path space is
+                                    // 24*cell/w, halved for center strokes
+                                    const rawStep =
+                                        snap && cell && selLayer.w
+                                            ? (24 * cell) / selLayer.w / 2
+                                            : 0.5
+                                    const thickStep = clamp(
+                                        Math.round(rawStep * 4) / 4,
+                                        0.5,
+                                        4,
+                                    )
+                                    return (
+                                        <Box>
+                                            <Typography
+                                                variant="caption"
+                                                color="text.secondary"
+                                                sx={{
+                                                    display: "block",
+                                                    mb: 0.25,
+                                                }}>
+                                                Style
+                                            </Typography>
+                                            <FormControlLabel
+                                                sx={{
+                                                    ml: -0.75,
+                                                    mr: 0,
+                                                    display: "flex",
+                                                }}
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={fillOn}
+                                                        onChange={(e) =>
+                                                            setStyle(
+                                                                e.target
+                                                                    .checked,
+                                                                outlineOn,
+                                                            )
+                                                        }
+                                                    />
+                                                }
+                                                label={
+                                                    <Typography variant="caption">
+                                                        Fill
+                                                    </Typography>
+                                                }
+                                            />
+                                            <Box
+                                                component="button"
+                                                type="button"
+                                                onClick={() =>
+                                                    setOutlineOpen((v) => !v)
+                                                }
+                                                sx={{
+                                                    width: "100%",
+                                                    display: "flex",
+                                                    alignItems: "center",
+                                                    gap: 0.75,
+                                                    mt: 0.25,
+                                                    px: 0.5,
+                                                    py: 0.75,
+                                                    background: "transparent",
+                                                    border: "none",
+                                                    cursor: "pointer",
+                                                    color: "text.secondary",
+                                                    fontFamily: "inherit",
+                                                    borderRadius: 1,
+                                                    "&:hover": {
+                                                        bgcolor: "action.hover",
+                                                    },
+                                                }}>
+                                                <Typography
+                                                    variant="subtitle2"
+                                                    fontWeight={600}
+                                                    sx={{
+                                                        flex: 1,
+                                                        textAlign: "left",
+                                                        color: outlineOn
+                                                            ? "primary.main"
+                                                            : "inherit",
+                                                    }}>
+                                                    Outline
+                                                    {outlineOn ? " · on" : ""}
+                                                </Typography>
+                                                <ExpandMore
+                                                    sx={{
+                                                        fontSize: 18,
+                                                        transition:
+                                                            "transform .15s",
+                                                        transform: outlineOpen
+                                                            ? "none"
+                                                            : "rotate(-90deg)",
+                                                    }}
+                                                />
+                                            </Box>
+                                            {outlineOpen && (
+                                                <Box sx={{ px: 0.5, pt: 0.25 }}>
+                                                    <Box
+                                                        sx={{
+                                                            position:
+                                                                "relative",
+                                                        }}>
+                                                        <Box
+                                                            sx={{
+                                                                opacity:
+                                                                    outlineOn
+                                                                        ? 1
+                                                                        : 0.45,
+                                                                pointerEvents:
+                                                                    outlineOn
+                                                                        ? "auto"
+                                                                        : "none",
+                                                            }}>
+                                                            {/* Text outlines are always centered strokes */}
+                                                            {!isTextLayer(
+                                                                selLayer,
+                                                            ) && (
+                                                                <ToggleButtonGroup
+                                                                    size="small"
+                                                                    exclusive
+                                                                    fullWidth
+                                                                    sx={{
+                                                                        mt: 0.5,
+                                                                    }}
+                                                                    value={
+                                                                        selLayer.outlineAlign ||
+                                                                        "center"
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                        v,
+                                                                    ) =>
+                                                                        v &&
+                                                                        updateSel(
+                                                                            (
+                                                                                l,
+                                                                            ) => ({
+                                                                                ...l,
+                                                                                outlineAlign:
+                                                                                    v,
+                                                                            }),
+                                                                        )
+                                                                    }>
+                                                                    <ToggleButton
+                                                                        value="inner"
+                                                                        sx={{
+                                                                            fontSize: 10.5,
+                                                                        }}>
+                                                                        Inner
+                                                                    </ToggleButton>
+                                                                    <ToggleButton
+                                                                        value="center"
+                                                                        sx={{
+                                                                            fontSize: 10.5,
+                                                                        }}>
+                                                                        Center
+                                                                    </ToggleButton>
+                                                                    <ToggleButton
+                                                                        value="outer"
+                                                                        sx={{
+                                                                            fontSize: 10.5,
+                                                                        }}>
+                                                                        Outer
+                                                                    </ToggleButton>
+                                                                </ToggleButtonGroup>
+                                                            )}
+                                                            <Box
+                                                                sx={{
+                                                                    display:
+                                                                        "flex",
+                                                                    alignItems:
+                                                                        "center",
+                                                                    gap: 1.25,
+                                                                    mt: 0.5,
+                                                                    px: 0.5,
+                                                                }}>
+                                                                <Typography
+                                                                    variant="caption"
+                                                                    color="text.secondary"
+                                                                    sx={{
+                                                                        whiteSpace:
+                                                                            "nowrap",
+                                                                    }}>
+                                                                    Thickness
+                                                                </Typography>
+                                                                <Slider
+                                                                    size="small"
+                                                                    min={
+                                                                        thickStep
+                                                                    }
+                                                                    max={8}
+                                                                    step={
+                                                                        thickStep
+                                                                    }
+                                                                    value={
+                                                                        selLayer.outlineWidth ||
+                                                                        3
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                        v,
+                                                                    ) =>
+                                                                        updateSel(
+                                                                            (
+                                                                                l,
+                                                                            ) => ({
+                                                                                ...l,
+                                                                                outlineWidth:
+                                                                                    Math.round(
+                                                                                        v /
+                                                                                            thickStep,
+                                                                                    ) *
+                                                                                    thickStep,
+                                                                            }),
+                                                                        )
+                                                                    }
+                                                                    sx={{
+                                                                        flex: 1,
+                                                                    }}
+                                                                />
+                                                            </Box>
+                                                            {fillOn && (
+                                                                <Box
+                                                                    sx={{
+                                                                        mt: 0.75,
+                                                                    }}>
+                                                                    <Typography
+                                                                        variant="caption"
+                                                                        color="text.secondary"
+                                                                        sx={{
+                                                                            display:
+                                                                                "block",
+                                                                            mb: 0.75,
+                                                                        }}>
+                                                                        Outline
+                                                                        color
+                                                                    </Typography>
+                                                                    <Box
+                                                                        sx={{
+                                                                            display:
+                                                                                "flex",
+                                                                            flexWrap:
+                                                                                "wrap",
+                                                                            gap: 1,
+                                                                            alignItems:
+                                                                                "center",
+                                                                        }}>
+                                                                        {[
+                                                                            "#000000",
+                                                                            "#ffffff",
+                                                                            gold,
+                                                                            ...CUSTOM_PRESET,
+                                                                        ].map(
+                                                                            (
+                                                                                c,
+                                                                            ) => {
+                                                                                const on =
+                                                                                    (
+                                                                                        selLayer.outlineColor ||
+                                                                                        "#000000"
+                                                                                    ).toLowerCase() ===
+                                                                                    c.toLowerCase()
+                                                                                return (
+                                                                                    <Box
+                                                                                        key={
+                                                                                            c
+                                                                                        }
+                                                                                        title={
+                                                                                            c
+                                                                                        }
+                                                                                        onClick={() =>
+                                                                                            updateSel(
+                                                                                                (
+                                                                                                    l,
+                                                                                                ) => ({
+                                                                                                    ...l,
+                                                                                                    outlineColor:
+                                                                                                        c,
+                                                                                                }),
+                                                                                            )
+                                                                                        }
+                                                                                        sx={{
+                                                                                            width: 24,
+                                                                                            height: 24,
+                                                                                            borderRadius:
+                                                                                                "5px",
+                                                                                            background:
+                                                                                                c,
+                                                                                            cursor: "pointer",
+                                                                                            border: on
+                                                                                                ? `2px solid ${gold}`
+                                                                                                : "1px solid #555",
+                                                                                            boxSizing:
+                                                                                                "border-box",
+                                                                                        }}
+                                                                                    />
+                                                                                )
+                                                                            },
+                                                                        )}
+                                                                        <Tooltip title="Transparent: the outline erases the layers below">
+                                                                            <Box
+                                                                                onClick={() =>
+                                                                                    updateSel(
+                                                                                        (
+                                                                                            l,
+                                                                                        ) => ({
+                                                                                            ...l,
+                                                                                            outlineColor:
+                                                                                                "transparent",
+                                                                                        }),
+                                                                                    )
+                                                                                }
+                                                                                sx={{
+                                                                                    width: 24,
+                                                                                    height: 24,
+                                                                                    borderRadius:
+                                                                                        "5px",
+                                                                                    cursor: "pointer",
+                                                                                    boxSizing:
+                                                                                        "border-box",
+                                                                                    border:
+                                                                                        selLayer.outlineColor ===
+                                                                                        "transparent"
+                                                                                            ? `2px solid ${gold}`
+                                                                                            : "1px solid #555",
+                                                                                    backgroundImage:
+                                                                                        "linear-gradient(45deg,#c4c4c4 25%,transparent 25%,transparent 75%,#c4c4c4 75%),linear-gradient(45deg,#c4c4c4 25%,#f0f0f0 25%,#f0f0f0 75%,#c4c4c4 75%)",
+                                                                                    backgroundSize:
+                                                                                        "8px 8px",
+                                                                                    backgroundPosition:
+                                                                                        "0 0, 4px 4px",
+                                                                                }}
+                                                                            />
+                                                                        </Tooltip>
+                                                                        <ColorPickerButton
+                                                                            title="Custom outline color"
+                                                                            value={
+                                                                                selLayer.outlineColor &&
+                                                                                selLayer
+                                                                                    .outlineColor[0] ===
+                                                                                    "#" &&
+                                                                                selLayer
+                                                                                    .outlineColor
+                                                                                    .length ===
+                                                                                    7
+                                                                                    ? selLayer.outlineColor
+                                                                                    : "#000000"
+                                                                            }
+                                                                            onChange={(
+                                                                                v,
+                                                                            ) =>
+                                                                                updateSel(
+                                                                                    (
+                                                                                        l,
+                                                                                    ) => ({
+                                                                                        ...l,
+                                                                                        outlineColor:
+                                                                                            v,
+                                                                                    }),
+                                                                                )
+                                                                            }
+                                                                            presets={[
+                                                                                "#000000",
+                                                                                "#ffffff",
+                                                                                gold,
+                                                                                ...CUSTOM_PRESET,
+                                                                            ]}
+                                                                            sx={{
+                                                                                width: 24,
+                                                                                height: 24,
+                                                                                borderRadius:
+                                                                                    "5px",
+                                                                                boxSizing:
+                                                                                    "border-box",
+                                                                                border: "1px solid #555",
+                                                                                background:
+                                                                                    "conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+                                                                            }}
+                                                                        />
+                                                                    </Box>
+                                                                </Box>
+                                                            )}
+                                                        </Box>
+                                                        {!outlineOn && (
+                                                            <Tooltip title="Click to enable the outline">
+                                                                <Box
+                                                                    onClick={() =>
+                                                                        setStyle(
+                                                                            fillOn,
+                                                                            true,
+                                                                        )
+                                                                    }
+                                                                    sx={{
+                                                                        position:
+                                                                            "absolute",
+                                                                        inset: 0,
+                                                                        cursor: "pointer",
+                                                                        zIndex: 1,
+                                                                    }}
+                                                                />
+                                                            </Tooltip>
+                                                        )}
+                                                    </Box>
+                                                    <FormControlLabel
+                                                        sx={{
+                                                            mt: 0.25,
+                                                            ml: -0.75,
+                                                            display: "flex",
+                                                        }}
+                                                        control={
+                                                            <Checkbox
+                                                                size="small"
+                                                                checked={
+                                                                    outlineOn
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setStyle(
+                                                                        fillOn,
+                                                                        e.target
+                                                                            .checked,
+                                                                    )
+                                                                }
+                                                            />
+                                                        }
+                                                        label={
+                                                            <Typography variant="caption">
+                                                                Enable outline
+                                                            </Typography>
+                                                        }
+                                                    />
+                                                </Box>
+                                            )}
+                                            <FormControlLabel
+                                                sx={{ mt: 0.25, ml: -0.75 }}
+                                                control={
+                                                    <Checkbox
+                                                        size="small"
+                                                        checked={
+                                                            !!selLayer.rounded
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateSel((l) => ({
+                                                                ...l,
+                                                                rounded:
+                                                                    e.target
+                                                                        .checked,
+                                                            }))
+                                                        }
+                                                    />
+                                                }
+                                                label={
+                                                    <Typography variant="caption">
+                                                        Rounded corners
+                                                    </Typography>
+                                                }
+                                            />
+                                        </Box>
+                                    )
+                                })()}
+                                <Box>
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ display: "block", mb: 0.75 }}>
+                                        Color
+                                    </Typography>
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            flexWrap: "wrap",
+                                            gap: 1,
+                                            alignItems: "center",
+                                        }}>
+                                        {[
+                                            "#000000",
+                                            "#ffffff",
+                                            gold,
+                                            ...CUSTOM_PRESET,
+                                        ].map((c) => {
+                                            const on =
+                                                (
+                                                    selLayer.color || ""
+                                                ).toLowerCase() ===
+                                                c.toLowerCase()
+                                            return (
+                                                <Box
+                                                    key={c}
+                                                    title={c}
+                                                    onClick={() =>
+                                                        updateSel((l) => ({
+                                                            ...l,
+                                                            color: c,
+                                                        }))
+                                                    }
+                                                    sx={{
+                                                        width: 24,
+                                                        height: 24,
+                                                        borderRadius: "5px",
+                                                        background: c,
+                                                        cursor: "pointer",
+                                                        border: on
+                                                            ? `2px solid ${gold}`
+                                                            : "1px solid #555",
+                                                        boxSizing: "border-box",
+                                                    }}
+                                                />
+                                            )
+                                        })}
+                                        <Tooltip title="Transparent: erases the layers below">
+                                            <Box
+                                                onClick={() =>
+                                                    updateSel((l) => ({
+                                                        ...l,
+                                                        color: "transparent",
+                                                    }))
+                                                }
+                                                sx={{
+                                                    width: 24,
+                                                    height: 24,
+                                                    borderRadius: "5px",
+                                                    cursor: "pointer",
+                                                    boxSizing: "border-box",
+                                                    border:
+                                                        selLayer.color ===
+                                                        "transparent"
+                                                            ? `2px solid ${gold}`
+                                                            : "1px solid #555",
+                                                    backgroundImage:
+                                                        "linear-gradient(45deg,#c4c4c4 25%,transparent 25%,transparent 75%,#c4c4c4 75%),linear-gradient(45deg,#c4c4c4 25%,#f0f0f0 25%,#f0f0f0 75%,#c4c4c4 75%)",
+                                                    backgroundSize: "8px 8px",
+                                                    backgroundPosition:
+                                                        "0 0, 4px 4px",
+                                                }}
+                                            />
+                                        </Tooltip>
+                                        {(() => {
+                                            const presets = [
+                                                "#000000",
+                                                "#ffffff",
+                                                gold,
+                                                ...CUSTOM_PRESET,
+                                            ].map((x) => x.toLowerCase())
+                                            const isCustom =
+                                                selLayer.color &&
+                                                selLayer.color !==
+                                                    "transparent" &&
+                                                presets.indexOf(
+                                                    selLayer.color.toLowerCase(),
+                                                ) < 0
+                                            return (
+                                                <ColorPickerButton
+                                                    title="Custom color"
+                                                    value={
+                                                        selLayer.color &&
+                                                        selLayer.color[0] ===
+                                                            "#" &&
+                                                        selLayer.color
+                                                            .length === 7
+                                                            ? selLayer.color
+                                                            : "#d2b019"
+                                                    }
+                                                    onChange={(v) =>
+                                                        updateSel((l) => ({
+                                                            ...l,
+                                                            color: v,
+                                                        }))
+                                                    }
+                                                    presets={presets}
+                                                    sx={{
+                                                        width: 24,
+                                                        height: 24,
+                                                        borderRadius: "5px",
+                                                        boxSizing: "border-box",
+                                                        border: isCustom
+                                                            ? `2px solid ${gold}`
+                                                            : "1px solid #555",
+                                                        background: isCustom
+                                                            ? selLayer.color
+                                                            : "conic-gradient(from 0deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+                                                    }}
+                                                />
+                                            )
+                                        })()}
+                                    </Box>
+                                </Box>
+                            </Stack>
+                        ) : selIds.length > 1 ? (
+                            <Stack spacing={1.75}>
+                                <Typography
+                                    variant="subtitle2"
+                                    fontWeight={600}>
+                                    {selIds.length} layers selected
+                                </Typography>
+                                {(() => {
+                                    const sel = layers.filter((l) =>
+                                        selSet.has(l.id),
+                                    )
+                                    const anyGrouped = sel.some((l) => l.group)
+                                    return (
+                                        <Box
+                                            sx={{
+                                                display: "grid",
+                                                gridTemplateColumns: "1fr 1fr",
+                                                gap: 1,
+                                            }}>
+                                            <Button
+                                                variant="outlined"
+                                                size="small"
+                                                startIcon={
+                                                    <LinkIcon
+                                                        sx={{ fontSize: 15 }}
+                                                    />
+                                                }
+                                                onClick={groupSel}
+                                                sx={{
+                                                    fontSize: 11.5,
+                                                    px: 0.5,
+                                                }}>
+                                                Group
+                                            </Button>
+                                            <Button
+                                                variant="outlined"
+                                                size="small"
+                                                disabled={!anyGrouped}
+                                                startIcon={
+                                                    <LinkOff
+                                                        sx={{ fontSize: 15 }}
+                                                    />
+                                                }
+                                                onClick={ungroupSel}
+                                                sx={{
+                                                    fontSize: 11.5,
+                                                    px: 0.5,
+                                                }}>
+                                                Ungroup
+                                            </Button>
+                                        </Box>
+                                    )
+                                })()}
+                                <Box
+                                    sx={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: 1.25,
+                                        px: 0.5,
+                                    }}>
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ whiteSpace: "nowrap" }}>
+                                        Opacity
+                                    </Typography>
+                                    <Slider
+                                        size="small"
+                                        min={5}
+                                        max={100}
+                                        value={Math.round(
+                                            (layers.find((l) =>
+                                                selSet.has(l.id),
+                                            )?.opacity ?? 1) * 100,
+                                        )}
+                                        onChange={(e, v) =>
+                                            updateSel((l) => ({
+                                                ...l,
+                                                opacity: v / 100,
+                                            }))
+                                        }
+                                        sx={{ flex: 1 }}
+                                    />
+                                </Box>
+                                <Box>
+                                    <Typography
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ display: "block", mb: 0.75 }}>
+                                        Color
+                                    </Typography>
+                                    <Box
+                                        sx={{
+                                            display: "flex",
+                                            flexWrap: "wrap",
+                                            gap: 1,
+                                            alignItems: "center",
+                                        }}>
+                                        {[
+                                            "#000000",
+                                            "#ffffff",
+                                            gold,
+                                            ...CUSTOM_PRESET,
+                                        ].map((c) => (
                                             <Box
                                                 key={c}
                                                 title={c}
@@ -3180,27 +3679,29 @@ function SignageDesigner({
                                                     boxSizing: "border-box",
                                                 }}
                                             />
-                                        ),
-                                    )}
+                                        ))}
+                                    </Box>
                                 </Box>
-                            </Box>
+                                <Typography
+                                    variant="caption"
+                                    color="text.disabled"
+                                    sx={{ lineHeight: 1.6 }}>
+                                    Drag any selected layer to move the group.
+                                    Select a single layer to edit its transform
+                                    and style.
+                                </Typography>
+                            </Stack>
+                        ) : (
                             <Typography
                                 variant="caption"
                                 color="text.disabled"
                                 sx={{ lineHeight: 1.6 }}>
-                                Drag any selected layer to move the group.
-                                Select a single layer to edit its transform
-                                and style.
+                                No layer selected. Drag a glyph from the
+                                palette, then use the handles to move, resize
+                                and rotate it. Drag on empty canvas to select
+                                multiple - Ctrl-click toggles, Shift-click adds.
                             </Typography>
-                        </Stack>
-                    ) : (
-                        <Typography variant="caption" color="text.disabled" sx={{ lineHeight: 1.6 }}>
-                            No layer selected. Drag a glyph from the palette,
-                            then use the handles to move, resize and rotate
-                            it. Drag on empty canvas to select multiple -
-                            Ctrl-click toggles, Shift-click adds.
-                        </Typography>
-                    )}
+                        )}
                     </Box>
 
                     {/* Splitter - drag to resize the layers pane */}
@@ -3219,7 +3720,10 @@ function SignageDesigner({
                             flexShrink: 0,
                             cursor: "row-resize",
                             zIndex: 2,
-                            "&:hover": { bgcolor: "primary.main", opacity: 0.4 },
+                            "&:hover": {
+                                bgcolor: "primary.main",
+                                opacity: 0.4,
+                            },
                         }}
                     />
 
@@ -3483,8 +3987,7 @@ function SignageDesigner({
                                                     )
                                                 }
                                                 onBlur={() => {
-                                                    const v =
-                                                        renameDraft.trim()
+                                                    const v = renameDraft.trim()
                                                     if (v && v !== label) {
                                                         setLayerProps(l.id, {
                                                             name: v,
@@ -3565,7 +4068,9 @@ function SignageDesigner({
                     e.target.value = ""
                     if (!file) return
                     try {
-                        const parsed = parseSvgToGlyph(await file.text(), { importHeuristics: true })
+                        const parsed = parseSvgToGlyph(await file.text(), {
+                            importHeuristics: true,
+                        })
                         if (!parsed) {
                             console.warn(
                                 "Skipped SVG import, no usable paths found:",
@@ -3707,8 +4212,8 @@ function SignageDesigner({
                 <DialogTitle>Discard design?</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        You have unsaved changes. Close the designer and
-                        discard them?
+                        You have unsaved changes. Close the designer and discard
+                        them?
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

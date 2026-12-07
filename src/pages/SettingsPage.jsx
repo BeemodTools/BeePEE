@@ -49,7 +49,14 @@ import {
 } from "../components/signages/SignagePreferences"
 
 // Custom toggle button component for settings
-function SettingToggle({ name, description, checked, onChange, disabled, color = "primary" }) {
+function SettingToggle({
+    name,
+    description,
+    checked,
+    onChange,
+    disabled,
+    color = "primary",
+}) {
     const isError = color === "error"
     const activeColor = isError ? "error.main" : "primary.main"
 
@@ -217,11 +224,18 @@ function SettingsPage() {
             beemodPath !== originalBeemodPath
 
         const appSettingsChanged = Object.keys(appSettings).some(
-            (key) => appSettings[key] !== originalAppSettings[key]
+            (key) => appSettings[key] !== originalAppSettings[key],
         )
 
         setHasChanges(pathsChanged || appSettingsChanged)
-    }, [portal2Path, beemodPath, originalPortal2Path, originalBeemodPath, appSettings, originalAppSettings])
+    }, [
+        portal2Path,
+        beemodPath,
+        originalPortal2Path,
+        originalBeemodPath,
+        appSettings,
+        originalAppSettings,
+    ])
 
     // "*" in the window title while there are unsaved changes
     useEffect(() => {
@@ -270,7 +284,9 @@ function SettingsPage() {
         try {
             // Save Portal 2 path if changed
             if (portal2Path !== originalPortal2Path) {
-                const p2Result = await window.package.setPortal2Path(portal2Path || null)
+                const p2Result = await window.package.setPortal2Path(
+                    portal2Path || null,
+                )
                 if (!p2Result.success) {
                     setPortal2Error(p2Result.error)
                     setSaving(false)
@@ -400,7 +416,11 @@ function SettingsPage() {
                         <Tab icon={<BugReport />} />
                     </Tooltip>
                     <Tooltip title="Danger Zone" placement="right">
-                        <Tab icon={<DeleteForever sx={{ color: "error.main" }} />} />
+                        <Tab
+                            icon={
+                                <DeleteForever sx={{ color: "error.main" }} />
+                            }
+                        />
                     </Tooltip>
                 </Tabs>
 
@@ -427,15 +447,24 @@ function SettingsPage() {
                                     spacing={1}
                                     sx={{ mb: 0.5 }}>
                                     <SportsEsports
-                                        sx={{ fontSize: 18, color: "text.secondary" }}
+                                        sx={{
+                                            fontSize: 18,
+                                            color: "text.secondary",
+                                        }}
                                     />
-                                    <Typography variant="subtitle2" fontWeight={600}>
+                                    <Typography
+                                        variant="subtitle2"
+                                        fontWeight={600}>
                                         Portal 2
                                     </Typography>
                                     {portal2AutoDetected && (
                                         <Chip
                                             size="small"
-                                            icon={<AutoAwesome sx={{ fontSize: 12 }} />}
+                                            icon={
+                                                <AutoAwesome
+                                                    sx={{ fontSize: 12 }}
+                                                />
+                                            }
                                             label="Auto-detected"
                                             color="success"
                                             variant="outlined"
@@ -463,16 +492,17 @@ function SettingsPage() {
                                         placeholder="C:\...\Portal 2"
                                         error={!!portal2Error}
                                         InputProps={{
-                                            endAdornment: portal2Path && !portal2Error && (
-                                                <InputAdornment position="end">
-                                                    <CheckCircle
-                                                        sx={{
-                                                            color: "success.main",
-                                                            fontSize: 18,
-                                                        }}
-                                                    />
-                                                </InputAdornment>
-                                            ),
+                                            endAdornment: portal2Path &&
+                                                !portal2Error && (
+                                                    <InputAdornment position="end">
+                                                        <CheckCircle
+                                                            sx={{
+                                                                color: "success.main",
+                                                                fontSize: 18,
+                                                            }}
+                                                        />
+                                                    </InputAdornment>
+                                                ),
                                         }}
                                     />
                                     <Button
@@ -486,7 +516,9 @@ function SettingsPage() {
                                     <Alert
                                         severity="error"
                                         sx={{ mt: 1, py: 0 }}
-                                        icon={<ErrorIcon sx={{ fontSize: 16 }} />}>
+                                        icon={
+                                            <ErrorIcon sx={{ fontSize: 16 }} />
+                                        }>
                                         <Typography variant="caption">
                                             {portal2Error}
                                         </Typography>
@@ -502,9 +534,14 @@ function SettingsPage() {
                                     spacing={1}
                                     sx={{ mb: 0.5 }}>
                                     <Extension
-                                        sx={{ fontSize: 18, color: "text.secondary" }}
+                                        sx={{
+                                            fontSize: 18,
+                                            color: "text.secondary",
+                                        }}
                                     />
-                                    <Typography variant="subtitle2" fontWeight={600}>
+                                    <Typography
+                                        variant="subtitle2"
+                                        fontWeight={600}>
                                         BEEMod
                                     </Typography>
                                 </Stack>
@@ -519,20 +556,23 @@ function SettingsPage() {
                                         fullWidth
                                         variant="outlined"
                                         value={beemodPath}
-                                        onChange={(e) => setBeemodPath(e.target.value)}
+                                        onChange={(e) =>
+                                            setBeemodPath(e.target.value)
+                                        }
                                         placeholder="C:\BEEMod"
                                         error={!!beemodError}
                                         InputProps={{
-                                            endAdornment: beemodPath && !beemodError && (
-                                                <InputAdornment position="end">
-                                                    <CheckCircle
-                                                        sx={{
-                                                            color: "success.main",
-                                                            fontSize: 18,
-                                                        }}
-                                                    />
-                                                </InputAdornment>
-                                            ),
+                                            endAdornment: beemodPath &&
+                                                !beemodError && (
+                                                    <InputAdornment position="end">
+                                                        <CheckCircle
+                                                            sx={{
+                                                                color: "success.main",
+                                                                fontSize: 18,
+                                                            }}
+                                                        />
+                                                    </InputAdornment>
+                                                ),
                                         }}
                                     />
                                     <Button
@@ -546,7 +586,9 @@ function SettingsPage() {
                                     <Alert
                                         severity="error"
                                         sx={{ mt: 1, py: 0 }}
-                                        icon={<ErrorIcon sx={{ fontSize: 16 }} />}>
+                                        icon={
+                                            <ErrorIcon sx={{ fontSize: 16 }} />
+                                        }>
                                         <Typography variant="caption">
                                             {beemodError}
                                         </Typography>
@@ -571,7 +613,9 @@ function SettingsPage() {
                                 alignItems: "center",
                                 mb: 2,
                             }}>
-                            <Typography variant="h6">Export Settings</Typography>
+                            <Typography variant="h6">
+                                Export Settings
+                            </Typography>
                         </Box>
 
                         <Stack spacing={1.5}>
@@ -581,10 +625,17 @@ function SettingsPage() {
                                     value={appSettings.exportFormat}
                                     label="Export Format"
                                     onChange={(e) =>
-                                        updateAppSetting("exportFormat", e.target.value)
+                                        updateAppSetting(
+                                            "exportFormat",
+                                            e.target.value,
+                                        )
                                     }>
-                                    <MenuItem value="zip">.zip (Standard)</MenuItem>
-                                    <MenuItem value="bee_pack">.bee_pack (BEEMod)</MenuItem>
+                                    <MenuItem value="zip">
+                                        .zip (Standard)
+                                    </MenuItem>
+                                    <MenuItem value="bee_pack">
+                                        .bee_pack (BEEMod)
+                                    </MenuItem>
                                 </Select>
                             </FormControl>
 
@@ -592,21 +643,36 @@ function SettingsPage() {
                                 name="Launch BEEMod after export"
                                 description="Export straight to the BEEMod packages folder (no save dialog) and open BEE2 afterwards"
                                 checked={appSettings.launchBeemodAfterExport}
-                                onChange={(value) => updateAppSetting("launchBeemodAfterExport", value)}
+                                onChange={(value) =>
+                                    updateAppSetting(
+                                        "launchBeemodAfterExport",
+                                        value,
+                                    )
+                                }
                             />
 
                             <SettingToggle
                                 name="Open folder after export"
                                 description="Show the exported file in your file explorer"
                                 checked={appSettings.openFolderAfterExport}
-                                onChange={(value) => updateAppSetting("openFolderAfterExport", value)}
+                                onChange={(value) =>
+                                    updateAppSetting(
+                                        "openFolderAfterExport",
+                                        value,
+                                    )
+                                }
                             />
 
                             <SettingToggle
                                 name="Auto-backup before export"
                                 description="Create a backup copy of your package before exporting"
                                 checked={appSettings.autoBackupBeforeExport}
-                                onChange={(value) => updateAppSetting("autoBackupBeforeExport", value)}
+                                onChange={(value) =>
+                                    updateAppSetting(
+                                        "autoBackupBeforeExport",
+                                        value,
+                                    )
+                                }
                             />
                         </Stack>
                     </Box>
@@ -628,7 +694,12 @@ function SettingsPage() {
                                 name="Open last package on startup"
                                 description="Remember the most recently opened package and load it automatically when BeePEE starts"
                                 checked={appSettings.openLastPackageOnStartup}
-                                onChange={(value) => updateAppSetting("openLastPackageOnStartup", value)}
+                                onChange={(value) =>
+                                    updateAppSetting(
+                                        "openLastPackageOnStartup",
+                                        value,
+                                    )
+                                }
                             />
                         </Stack>
                     </Box>
@@ -642,7 +713,9 @@ function SettingsPage() {
                                 alignItems: "center",
                                 mb: 2,
                             }}>
-                            <Typography variant="h6">Warnings & Confirmations</Typography>
+                            <Typography variant="h6">
+                                Warnings & Confirmations
+                            </Typography>
                         </Box>
 
                         <Stack spacing={1.5}>
@@ -650,14 +723,21 @@ function SettingsPage() {
                                 name="Hide non-critical warnings"
                                 description="Suppress minor warning messages throughout the app"
                                 checked={appSettings.hideWarnings}
-                                onChange={(value) => updateAppSetting("hideWarnings", value)}
+                                onChange={(value) =>
+                                    updateAppSetting("hideWarnings", value)
+                                }
                             />
 
                             <SettingToggle
                                 name="Skip delete confirmations"
                                 description="Delete items immediately without asking for confirmation"
                                 checked={appSettings.skipDeleteConfirmations}
-                                onChange={(value) => updateAppSetting("skipDeleteConfirmations", value)}
+                                onChange={(value) =>
+                                    updateAppSetting(
+                                        "skipDeleteConfirmations",
+                                        value,
+                                    )
+                                }
                                 color="error"
                             />
                         </Stack>
@@ -710,21 +790,27 @@ function SettingsPage() {
                                 name="Developer mode"
                                 description="Show DevTools console and enable debugging features"
                                 checked={appSettings.devMode}
-                                onChange={(value) => updateAppSetting("devMode", value)}
+                                onChange={(value) =>
+                                    updateAppSetting("devMode", value)
+                                }
                             />
 
                             <SettingToggle
                                 name="Show item IDs"
                                 description="Display the locked item/signage ID field in the editor"
                                 checked={appSettings.showItemIds}
-                                onChange={(value) => updateAppSetting("showItemIds", value)}
+                                onChange={(value) =>
+                                    updateAppSetting("showItemIds", value)
+                                }
                             />
 
                             <SettingToggle
                                 name="Verbose logging"
                                 description="Output detailed logs for troubleshooting issues"
                                 checked={appSettings.verboseLogging}
-                                onChange={(value) => updateAppSetting("verboseLogging", value)}
+                                onChange={(value) =>
+                                    updateAppSetting("verboseLogging", value)
+                                }
                             />
                         </Stack>
                     </Box>
@@ -749,15 +835,18 @@ function SettingsPage() {
                                     variant="outlined"
                                     color="error"
                                     startIcon={<DeleteForever />}
-                                    onClick={() => setDeleteConfigDialogOpen(true)}>
+                                    onClick={() =>
+                                        setDeleteConfigDialogOpen(true)
+                                    }>
                                     Delete All Settings
                                 </Button>
                                 <Typography
                                     variant="caption"
                                     color="text.secondary"
                                     sx={{ display: "block", mt: 1 }}>
-                                    This will reset all settings to defaults and clear saved
-                                    paths. You will need to run through setup again.
+                                    This will reset all settings to defaults and
+                                    clear saved paths. You will need to run
+                                    through setup again.
                                 </Typography>
                             </Box>
                         </Stack>
@@ -768,29 +857,42 @@ function SettingsPage() {
             {/* Footer with Save/Close Buttons */}
             <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
                 <Stack direction="row" spacing={1}>
-                    <Tooltip title={hasChanges ? "Save changes" : "No unsaved changes"}>
+                    <Tooltip
+                        title={
+                            hasChanges ? "Save changes" : "No unsaved changes"
+                        }>
                         {/* span: the tooltip still works while it's disabled */}
                         <span style={{ flex: 1, display: "flex" }}>
-                        <Button
-                            variant="contained"
-                            startIcon={
-                                saving ? (
-                                    <CircularProgress size={20} color="inherit" />
-                                ) : showSaveSuccess ? (
-                                    <CheckCircle />
-                                ) : (
-                                    <Save />
-                                )
-                            }
-                            onClick={handleSave}
-                            color={showSaveSuccess ? "success" : "primary"}
-                            disabled={!hasChanges || saving}
-                            sx={{ flex: 1 }}>
-                            {saving ? "Saving..." : showSaveSuccess ? "Saved!" : "Save"}
-                        </Button>
+                            <Button
+                                variant="contained"
+                                startIcon={
+                                    saving ? (
+                                        <CircularProgress
+                                            size={20}
+                                            color="inherit"
+                                        />
+                                    ) : showSaveSuccess ? (
+                                        <CheckCircle />
+                                    ) : (
+                                        <Save />
+                                    )
+                                }
+                                onClick={handleSave}
+                                color={showSaveSuccess ? "success" : "primary"}
+                                disabled={!hasChanges || saving}
+                                sx={{ flex: 1 }}>
+                                {saving
+                                    ? "Saving..."
+                                    : showSaveSuccess
+                                      ? "Saved!"
+                                      : "Save"}
+                            </Button>
                         </span>
                     </Tooltip>
-                    <Tooltip title={hasChanges ? "Discard changes and close" : "Close"}>
+                    <Tooltip
+                        title={
+                            hasChanges ? "Discard changes and close" : "Close"
+                        }>
                         <Button
                             variant="outlined"
                             startIcon={<Close />}
@@ -810,7 +912,8 @@ function SettingsPage() {
                 <DialogTitle>Delete All Settings?</DialogTitle>
                 <DialogContent>
                     <DialogContentText>
-                        This will permanently delete all your settings, including:
+                        This will permanently delete all your settings,
+                        including:
                     </DialogContentText>
                     <Alert severity="warning" sx={{ mt: 2 }}>
                         <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -821,9 +924,9 @@ function SettingsPage() {
                         </ul>
                     </Alert>
                     <DialogContentText sx={{ mt: 2 }}>
-                        BeePEE will restart and take you through setup again.
-                        If a package is open it will be saved first and
-                        reopened after setup.
+                        BeePEE will restart and take you through setup again. If
+                        a package is open it will be saved first and reopened
+                        after setup.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

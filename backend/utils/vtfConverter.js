@@ -132,7 +132,8 @@ async function convertImageToVTF(imagePath, outputPath, options = {}) {
                 ]
                 // Mipmaps are skipped by default (editor-icon textures);
                 // pass mips: true for in-game textures viewed at a distance.
-                if (!options.mips) maretfArgs.splice(maretfArgs.length - 1, 0, "--no-mips")
+                if (!options.mips)
+                    maretfArgs.splice(maretfArgs.length - 1, 0, "--no-mips")
                 maretfProcess = spawn(maretfPath, maretfArgs)
 
                 // Set up timeout to kill process if it takes too long

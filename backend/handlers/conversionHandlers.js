@@ -29,8 +29,12 @@ async function mkdirWithRetry(dirPath, maxAttempts = 5) {
         } catch (error) {
             if (error.code === "EPERM" || error.code === "EBUSY") {
                 if (attempt < maxAttempts - 1) {
-                    console.warn(`Could not create ${dirPath} (${error.code}), retrying in ${(attempt + 1) * 200} ms`)
-                    await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 200))
+                    console.warn(
+                        `Could not create ${dirPath} (${error.code}), retrying in ${(attempt + 1) * 200} ms`,
+                    )
+                    await new Promise((resolve) =>
+                        setTimeout(resolve, (attempt + 1) * 200),
+                    )
                 } else {
                     throw error
                 }
@@ -52,7 +56,9 @@ function register(ipcMain, mainWindow) {
             } catch (error) {
                 const details = [
                     error.message,
-                    error.stack && !error.userFacing ? `stack:\n${error.stack}` : null,
+                    error.stack && !error.userFacing
+                        ? `stack:\n${error.stack}`
+                        : null,
                     error.cmd ? `cmd: ${error.cmd}` : null,
                     error.cwd ? `cwd: ${error.cwd}` : null,
                 ]
@@ -97,7 +103,9 @@ function register(ipcMain, mainWindow) {
             } catch (error) {
                 const details = [
                     error.message,
-                    error.stack && !error.userFacing ? `stack:\n${error.stack}` : null,
+                    error.stack && !error.userFacing
+                        ? `stack:\n${error.stack}`
+                        : null,
                     error.cmd ? `cmd: ${error.cmd}` : null,
                     error.cwd ? `cwd: ${error.cwd}` : null,
                 ]
@@ -167,7 +175,8 @@ async function convertIconModel(item, instanceKey) {
     await closeAllModelPreviewWindows()
 
     const { objPath, mtlPath, made } = await instanceModel(item, instanceKey)
-    if (!made) console.log(`Using the model the icon maker made before: ${objPath}`)
+    if (!made)
+        console.log(`Using the model the icon maker made before: ${objPath}`)
 
     const mdlResult = await makeModel(item, objPath, {})
     if (!mdlResult.success || !mdlResult.stagedEditorItems) {
@@ -298,7 +307,10 @@ async function makeModel(item, objPath, options) {
             mdlResult.stagedEditorItems = editorItems
             console.log("Staged as the item's model (applied on Save)")
         } catch (error) {
-            console.error("Failed to set the new model in the item's editoritems:", error)
+            console.error(
+                "Failed to set the new model in the item's editoritems:",
+                error,
+            )
             return { success: false, error: error.message }
         }
     }
@@ -346,7 +358,10 @@ async function handleVariableConversion(event, item, instanceKey, options) {
             message: `No instances found for variable "${instanceKey}".`,
             detail: "The item's VBSP conditions remove its instance for every value.",
         })
-        return { success: false, error: `No instances found for variable "${instanceKey}"` }
+        return {
+            success: false,
+            error: `No instances found for variable "${instanceKey}"`,
+        }
     }
 
     return handleAtlasConversion(event, item, plan, finalInstanceMap, options)
@@ -356,7 +371,6 @@ async function handleVariableConversion(event, item, instanceKey, options) {
  * Handle DEFAULT/First Instance conversion
  */
 async function handleDefaultConversion(event, item, options) {
-
     const instanceKeys = Object.keys(item.instances).sort(
         (a, b) => parseInt(a, 10) - parseInt(b, 10),
     )
@@ -407,7 +421,13 @@ async function handleDefaultConversion(event, item, options) {
 /**
  * Handle multi-model conversion: one model per unique instance
  */
-async function handleAtlasConversion(event, item, plan, finalInstanceMap, options) {
+async function handleAtlasConversion(
+    event,
+    item,
+    plan,
+    finalInstanceMap,
+    options,
+) {
     const instanceKey = plan.property
 
     const uniqueInstances = [...new Set(finalInstanceMap.values())]
@@ -557,7 +577,9 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
     const failedResults = conversionResults.filter((r) => r.error)
 
     if (successfulResults.length === 0) {
-        console.error(`None of the ${plural(conversionResults.length, "model")} could be made`)
+        console.error(
+            `None of the ${plural(conversionResults.length, "model")} could be made`,
+        )
         dialog.showMessageBox({
             type: "error",
             title: "All Conversions Failed",
@@ -576,7 +598,9 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         editorItems.Item.Editor.SubType = [editorItems.Item.Editor.SubType]
     }
 
-    const baseSubType = JSON.parse(JSON.stringify(editorItems.Item.Editor.SubType[0]))
+    const baseSubType = JSON.parse(
+        JSON.stringify(editorItems.Item.Editor.SubType[0]),
+    )
 
     // The property that picks the SubType
     editorItems.Item.Editor.SubTypeProperty = plan.property
@@ -609,7 +633,11 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         })
     }
 
-    return { success: true, results: conversionResults, stagedEditorItems: editorItems }
+    return {
+        success: true,
+        results: conversionResults,
+        stagedEditorItems: editorItems,
+    }
 }
 
 /**

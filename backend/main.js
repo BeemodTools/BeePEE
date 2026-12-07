@@ -5,7 +5,11 @@ const fs = require("fs")
 const { reg_events } = require("./events.js")
 const { createSetupWindow } = require("./items/itemEditor.js")
 const { WindowTitleManager } = require("./windowTitleManager.js")
-const { setMainWindow, clearPackagesDirectory, cleanupDeletedDirectories } = require("./packageManager.js")
+const {
+    setMainWindow,
+    clearPackagesDirectory,
+    cleanupDeletedDirectories,
+} = require("./packageManager.js")
 const { logger, initializeLogger } = require("./utils/logger.js")
 const { ensurePackagesDir, getPackagesDir } = require("./utils/packagesDir.js")
 const { isDev } = require("./utils/isDev.js")
@@ -74,9 +78,7 @@ const createWindow = () => {
                     // Star is cleared now, so this close sails through
                     if (saved) win.close()
                 })
-                .catch((err) =>
-                    dialog.showErrorBox("Save Failed", err.message),
-                )
+                .catch((err) => dialog.showErrorBox("Save Failed", err.message))
         }
     })
 
@@ -229,8 +231,12 @@ app.whenReady().then(async () => {
             const normalizedProjectRoot = path.normalize(projectRoot)
             const normalizedPackagesRoot = path.normalize(packagesRoot)
 
-            const isInProject = normalizedFilePath.startsWith(normalizedProjectRoot)
-            const isInPackages = normalizedFilePath.startsWith(normalizedPackagesRoot)
+            const isInProject = normalizedFilePath.startsWith(
+                normalizedProjectRoot,
+            )
+            const isInPackages = normalizedFilePath.startsWith(
+                normalizedPackagesRoot,
+            )
 
             if (!isInProject && !isInPackages) {
                 logger.warn(
@@ -249,7 +255,10 @@ app.whenReady().then(async () => {
 
                 stats = fs.statSync(filePath)
             } catch (fsError) {
-                logger.error(`Could not read beep:// file ${filePath}:`, fsError)
+                logger.error(
+                    `Could not read beep:// file ${filePath}:`,
+                    fsError,
+                )
                 return new Response(
                     "Internal Server Error: File access error",
                     { status: 500 },
@@ -268,7 +277,10 @@ app.whenReady().then(async () => {
             try {
                 fs.accessSync(filePath, fs.constants.R_OK)
             } catch (accessError) {
-                logger.error(`beep:// file is not readable: ${filePath}`, accessError)
+                logger.error(
+                    `beep:// file is not readable: ${filePath}`,
+                    accessError,
+                )
                 return new Response("Forbidden: File not readable", {
                     status: 403,
                 })
@@ -300,7 +312,8 @@ app.whenReady().then(async () => {
             return new Response(fileBuffer, {
                 status: 200,
                 headers: {
-                    "content-type": mimeTypes[ext] || "application/octet-stream",
+                    "content-type":
+                        mimeTypes[ext] || "application/octet-stream",
                     "content-length": fileBuffer.length.toString(),
                 },
             })
@@ -363,7 +376,10 @@ app.whenReady().then(async () => {
     }
 
     // Check for version change and show changelog if needed
-    const { getLastSeenVersion, setLastSeenVersion } = require("./utils/settings.js")
+    const {
+        getLastSeenVersion,
+        setLastSeenVersion,
+    } = require("./utils/settings.js")
     const { createChangelogWindow } = require("./items/itemEditor.js")
     const packageJson = require("../package.json")
     const currentVersion = packageJson.version
@@ -537,8 +553,8 @@ app.on("before-quit", () => {
 // Check if a file was passed on startup (before app is ready)
 if (process.platform === "win32" || process.platform === "linux") {
     const args = process.argv.slice(1) // Skip electron executable
-    const startupFilePath = args.find(arg =>
-        arg.endsWith(".bpee") || arg.endsWith(".bee_pack")
+    const startupFilePath = args.find(
+        (arg) => arg.endsWith(".bpee") || arg.endsWith(".bee_pack"),
     )
     if (startupFilePath && !startupFilePath.startsWith("--")) {
         isLoadingFileOnStartup = true
@@ -560,7 +576,7 @@ async function handleFileOpen(filePath, isStartup = false) {
     // Get or create main window
     if (!mainWindow || mainWindow.isDestroyed()) {
         // Window will be created by app.whenReady, wait a bit
-        await new Promise(resolve => setTimeout(resolve, 1000))
+        await new Promise((resolve) => setTimeout(resolve, 1000))
     }
 
     if (!mainWindow || mainWindow.isDestroyed()) {
@@ -644,7 +660,6 @@ if (!gotTheLock) {
 } else {
     // Handle second-instance event (when user tries to open another file while app is running)
     app.on("second-instance", (event, commandLine, workingDirectory) => {
-
         // Focus the existing window
         if (mainWindow) {
             if (mainWindow.isMinimized()) mainWindow.restore()
@@ -653,8 +668,8 @@ if (!gotTheLock) {
 
         // Find the file path in command line arguments
         // On Windows, the file path is typically the last argument
-        const filePath = commandLine.find(arg =>
-            arg.endsWith(".bpee") || arg.endsWith(".bee_pack")
+        const filePath = commandLine.find(
+            (arg) => arg.endsWith(".bpee") || arg.endsWith(".bee_pack"),
         )
 
         if (filePath) {
@@ -674,8 +689,8 @@ if (!gotTheLock) {
     // Check if a file was passed as argument on startup
     if (process.platform === "win32" || process.platform === "linux") {
         const args = process.argv.slice(1) // Skip electron executable
-        const filePath = args.find(arg =>
-            arg.endsWith(".bpee") || arg.endsWith(".bee_pack")
+        const filePath = args.find(
+            (arg) => arg.endsWith(".bpee") || arg.endsWith(".bee_pack"),
         )
 
         if (filePath && !filePath.startsWith("--")) {

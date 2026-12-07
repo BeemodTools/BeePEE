@@ -375,7 +375,9 @@ function createSignageDesignerWindow(mainWindow, editPayload = null) {
     })
 
     // Give the designer its own native File/Edit menu bar
-    signageDesignerWindow.setMenu(buildSignageDesignerMenu(signageDesignerWindow))
+    signageDesignerWindow.setMenu(
+        buildSignageDesignerMenu(signageDesignerWindow),
+    )
 
     signageDesignerWindow.on("closed", () => {
         signageDesignerWindow = null
@@ -448,16 +450,15 @@ function createPackageCreationWindow(mainWindow) {
     })
 
     if (isDev) {
-        createPackageWindow.loadURL(`http://localhost:5173/?route=create-package`)
+        createPackageWindow.loadURL(
+            `http://localhost:5173/?route=create-package`,
+        )
     } else {
         // Use app.getAppPath() for reliable path resolution in packaged app
         const appPath = app.getAppPath()
-        createPackageWindow.loadFile(
-            path.join(appPath, "dist", "index.html"),
-            {
-                query: { route: "create-package" },
-            },
-        )
+        createPackageWindow.loadFile(path.join(appPath, "dist", "index.html"), {
+            query: { route: "create-package" },
+        })
     }
 
     createPackageWindow.setMenuBarVisibility(false)
@@ -649,9 +650,20 @@ function createModelPreviewWindow(modelData) {
     // Also clean up when window is about to close
     previewWindow.on("close", () => {
         try {
-            if (previewWindow.webContents && !previewWindow.webContents.isDestroyed()) {
+            if (
+                previewWindow.webContents &&
+                !previewWindow.webContents.isDestroyed()
+            ) {
                 previewWindow.webContents.session.clearStorageData({
-                    storages: ["cachestorage", "filesystem", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers"],
+                    storages: [
+                        "cachestorage",
+                        "filesystem",
+                        "indexdb",
+                        "localstorage",
+                        "shadercache",
+                        "websql",
+                        "serviceworkers",
+                    ],
                 })
             }
         } catch (e) {
@@ -770,7 +782,17 @@ async function closeAllModelPreviewWindows() {
                 const session = window.webContents.session
                 await session.clearCache()
                 await session.clearStorageData({
-                    storages: ["appcache", "cookies", "filesystem", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers", "cachestorage"],
+                    storages: [
+                        "appcache",
+                        "cookies",
+                        "filesystem",
+                        "indexdb",
+                        "localstorage",
+                        "shadercache",
+                        "websql",
+                        "serviceworkers",
+                        "cachestorage",
+                    ],
                 })
             } catch (e) {
                 // Ignore cleanup errors
@@ -780,7 +802,7 @@ async function closeAllModelPreviewWindows() {
                 new Promise((resolve) => {
                     window.once("closed", resolve)
                     window.close()
-                })
+                }),
             )
         } else {
             openModelPreviewWindows.delete(key)
@@ -812,7 +834,17 @@ async function closeAllEditorWindows() {
                 const session = window.webContents.session
                 await session.clearCache()
                 await session.clearStorageData({
-                    storages: ["appcache", "cookies", "filesystem", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers", "cachestorage"],
+                    storages: [
+                        "appcache",
+                        "cookies",
+                        "filesystem",
+                        "indexdb",
+                        "localstorage",
+                        "shadercache",
+                        "websql",
+                        "serviceworkers",
+                        "cachestorage",
+                    ],
                 })
             } catch (e) {
                 // Ignore cleanup errors
@@ -822,7 +854,7 @@ async function closeAllEditorWindows() {
                 new Promise((resolve) => {
                     window.once("closed", resolve)
                     window.close()
-                })
+                }),
             )
         } else {
             openEditors.delete(key)
@@ -856,7 +888,7 @@ async function closeAllSignageEditorWindows() {
                 new Promise((resolve) => {
                     window.once("closed", resolve)
                     window.close()
-                })
+                }),
             )
         } else {
             openSignageEditors.delete(key)
@@ -1093,9 +1125,7 @@ function createImportItemsWindow(mainWindow) {
     })
 
     if (isDev) {
-        importItemsWindow.loadURL(
-            `http://localhost:5173/?route=import-items`,
-        )
+        importItemsWindow.loadURL(`http://localhost:5173/?route=import-items`)
     } else {
         const appPath = app.getAppPath()
         importItemsWindow.loadFile(path.join(appPath, "dist", "index.html"), {

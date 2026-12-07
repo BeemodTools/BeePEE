@@ -74,7 +74,9 @@ function App() {
     useEffect(() => {
         // window.package should be available immediately after preload script loads
         if (!window.package) {
-            console.error("window.package is not available - preload script may have failed")
+            console.error(
+                "window.package is not available - preload script may have failed",
+            )
             return
         }
 

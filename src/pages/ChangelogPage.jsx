@@ -133,10 +133,7 @@ function ChangelogPage() {
                                     {version.date}
                                 </Typography>
                                 {versionIndex === 0 && (
-                                    <Chip
-                                        label="Latest"
-                                        size="small"
-                                    />
+                                    <Chip label="Latest" size="small" />
                                 )}
                             </Stack>
 
@@ -171,17 +168,19 @@ function ChangelogPage() {
                                         </Typography>
                                     </Stack>
                                     <Stack spacing={0.5}>
-                                        {version.notes.map((note, noteIndex) => (
-                                            <Typography
-                                                key={noteIndex}
-                                                variant="body2"
-                                                sx={{
-                                                    color: "text.secondary",
-                                                    pl: 3.5,
-                                                }}>
-                                                {note}
-                                            </Typography>
-                                        ))}
+                                        {version.notes.map(
+                                            (note, noteIndex) => (
+                                                <Typography
+                                                    key={noteIndex}
+                                                    variant="body2"
+                                                    sx={{
+                                                        color: "text.secondary",
+                                                        pl: 3.5,
+                                                    }}>
+                                                    {note}
+                                                </Typography>
+                                            ),
+                                        )}
                                     </Stack>
                                 </Box>
                             )}
@@ -206,35 +205,38 @@ function ChangelogPage() {
                                                 </Typography>
                                             </Stack>
                                             <Stack spacing={0.5} sx={{ pl: 3 }}>
-                                                {items.map((item, itemIndex) => (
-                                                    <Box
-                                                        key={itemIndex}
-                                                        sx={{
-                                                            display: "flex",
-                                                            alignItems:
-                                                                "flex-start",
-                                                            gap: 1,
-                                                        }}>
+                                                {items.map(
+                                                    (item, itemIndex) => (
                                                         <Box
+                                                            key={itemIndex}
                                                             sx={{
-                                                                width: 4,
-                                                                height: 4,
-                                                                borderRadius:
-                                                                    "50%",
-                                                                bgcolor: "text.secondary",
-                                                                mt: 1,
-                                                                flexShrink: 0,
-                                                            }}
-                                                        />
-                                                        <Typography
-                                                            variant="body2"
-                                                            sx={{
-                                                                lineHeight: 1.6,
+                                                                display: "flex",
+                                                                alignItems:
+                                                                    "flex-start",
+                                                                gap: 1,
                                                             }}>
-                                                            {item}
-                                                        </Typography>
-                                                    </Box>
-                                                ))}
+                                                            <Box
+                                                                sx={{
+                                                                    width: 4,
+                                                                    height: 4,
+                                                                    borderRadius:
+                                                                        "50%",
+                                                                    bgcolor:
+                                                                        "text.secondary",
+                                                                    mt: 1,
+                                                                    flexShrink: 0,
+                                                                }}
+                                                            />
+                                                            <Typography
+                                                                variant="body2"
+                                                                sx={{
+                                                                    lineHeight: 1.6,
+                                                                }}>
+                                                                {item}
+                                                            </Typography>
+                                                        </Box>
+                                                    ),
+                                                )}
                                             </Stack>
                                         </Box>
                                     ),

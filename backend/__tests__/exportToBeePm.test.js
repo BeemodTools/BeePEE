@@ -81,7 +81,11 @@ describe("Export to BeePM", () => {
         fs.mkdirSync(configDir, { recursive: true })
         fs.writeFileSync(
             path.join(configDir, "credentials-app.json"),
-            JSON.stringify({ user: { handle, displayName }, token: "x", encrypted: true }),
+            JSON.stringify({
+                user: { handle, displayName },
+                token: "x",
+                encrypted: true,
+            }),
         )
     }
 
@@ -93,8 +97,9 @@ describe("Export to BeePM", () => {
     }
 
     const authorNow = () =>
-        JSON.parse(fs.readFileSync(path.join(mockPackageDir, "info.json"), "utf8"))
-            .Author
+        JSON.parse(
+            fs.readFileSync(path.join(mockPackageDir, "info.json"), "utf8"),
+        ).Author
 
     beforeEach(() => {
         dir = fs.mkdtempSync(path.join(os.tmpdir(), "beepee-export-beepm-"))
@@ -105,11 +110,20 @@ describe("Export to BeePM", () => {
         fs.mkdirSync(mockPackageDir, { recursive: true })
         fs.writeFileSync(
             path.join(mockPackageDir, "info.json"),
-            JSON.stringify({ ID: "BETTER_UNDERGROUND_A1B2", Name: "Better Underground Assets" }),
+            JSON.stringify({
+                ID: "BETTER_UNDERGROUND_A1B2",
+                Name: "Better Underground Assets",
+            }),
         )
         mockBeePmHandler = "BeePM"
         mockBackupSetting = false
-        for (const mock of [mockOpenExternal, mockShowMessageBox, mockShowErrorBox, mockExport, mockBackup]) {
+        for (const mock of [
+            mockOpenExternal,
+            mockShowMessageBox,
+            mockShowErrorBox,
+            mockExport,
+            mockBackup,
+        ]) {
             mock.mockClear()
         }
         fileMenu = createMainMenu({
@@ -126,7 +140,12 @@ describe("Export to BeePM", () => {
     describe("checks the author against the BeePM login", () => {
         test("goes on when the author is them", async () => {
             logInToBeePm("areng", "Areng Dev")
-            for (const author of ["areng", "@Areng", "Areng & friends", "Areng Dev"]) {
+            for (const author of [
+                "areng",
+                "@Areng",
+                "Areng & friends",
+                "Areng Dev",
+            ]) {
                 setAuthor(author)
                 await exportToBeePm()
             }

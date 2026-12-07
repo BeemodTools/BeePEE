@@ -104,7 +104,8 @@ class AutoUpdater {
 
     parseUpdateError(err) {
         const errorMessage = err.message || err.toString()
-        let userMessage = "An unexpected error occurred while checking for updates."
+        let userMessage =
+            "An unexpected error occurred while checking for updates."
         let troubleshooting = []
         let errorType = "unknown"
 
@@ -147,8 +148,7 @@ class AutoUpdater {
             errorMessage.includes("no space")
         ) {
             errorType = "disk_space"
-            userMessage =
-                "Not enough disk space to download the update."
+            userMessage = "Not enough disk space to download the update."
             troubleshooting = [
                 "Free up some disk space",
                 "Check available storage on your drive",

@@ -26,7 +26,10 @@ export const GLYPHS = {
             "M12 24C4 17 0 12.5 0 7.5 0 3.4 3 .5 6.75.5c2.1 0 4.1 1 5.25 2.7C13.15 1.5 15.15.5 17.25.5 21 .5 24 3.4 24 7.5c0 5-4 9.5-12 16.5z",
         ],
     },
-    sphere: { label: "Sphere", paths: ["M12 0a12 12 0 100 24 12 12 0 000-24z"] },
+    sphere: {
+        label: "Sphere",
+        paths: ["M12 0a12 12 0 100 24 12 12 0 000-24z"],
+    },
     triangle: {
         label: "Hazard",
         paths: ["M12 0l12 24H0z", "M11 9h2v7h-2zM11 18h2v3h-2z"],
@@ -37,9 +40,7 @@ export const GLYPHS = {
     },
     cross: {
         label: "Cross",
-        paths: [
-            "M24 3l-3-3-9 9-9-9-3 3 9 9-9 9 3 3 9-9 9 9 3-3-9-9z",
-        ],
+        paths: ["M24 3l-3-3-9 9-9-9-3 3 9 9-9 9 3 3 9-9 9 9 3-3-9-9z"],
     },
     star: {
         label: "Star",
@@ -75,7 +76,10 @@ export const GLYPHS = {
 export const PRIMS = {
     square: { label: "Square", paths: ["M0 0h24v24H0z"] },
     rect: { label: "Rectangle", paths: ["M0 6h24v12H0z"] },
-    circle: { label: "Circle", paths: ["M12 0a12 12 0 100 24 12 12 0 000-24z"] },
+    circle: {
+        label: "Circle",
+        paths: ["M12 0a12 12 0 100 24 12 12 0 000-24z"],
+    },
     tri: { label: "Triangle", paths: ["M12 0l12 24H0z"] },
     roundsq: {
         label: "Rounded",
@@ -89,7 +93,9 @@ export const PRIMS = {
     hexP: { label: "Hexagon", paths: ["M6 0h12l6 12-6 12H6L0 12z"] },
     ringP: {
         label: "Ring",
-        paths: ["M12 0a12 12 0 100 24 12 12 0 000-24zm0 6a6 6 0 110 12 6 6 0 010-12z"],
+        paths: [
+            "M12 0a12 12 0 100 24 12 12 0 000-24zm0 6a6 6 0 110 12 6 6 0 010-12z",
+        ],
     },
 }
 
@@ -135,7 +141,12 @@ export function registerCustomGlyph(label, paths, vbString, fillRule, image) {
     // remounting the designer (edit reload, HMR), or re-opening a .bpsign
     // would otherwise register the same shape again under a fresh id and
     // the palette would show duplicates.
-    const sig = JSON.stringify([paths, vbString, fillRule || null, image || null])
+    const sig = JSON.stringify([
+        paths,
+        vbString,
+        fillRule || null,
+        image || null,
+    ])
     for (const [id, entry] of Object.entries(CUSTOM)) {
         if (entry._sig === sig) return id
     }
@@ -285,9 +296,7 @@ export function parseSvgToGlyph(svgText, opts = {}) {
             for (const decl of m[2].split(";")) {
                 const i = decl.indexOf(":")
                 if (i > 0) {
-                    props[decl.slice(0, i).trim()] = decl
-                        .slice(i + 1)
-                        .trim()
+                    props[decl.slice(0, i).trim()] = decl.slice(i + 1).trim()
                 }
             }
         }
@@ -392,8 +401,7 @@ export function parseSvgToGlyph(svgText, opts = {}) {
             if (bb.width > 0 && bb.height > 0) {
                 // getBBox ignores stroke extents - pad by the widest half-
                 // stroke, plus a hair of breathing room
-                const pad =
-                    maxSw / 2 + Math.max(bb.width, bb.height) * 0.02
+                const pad = maxSw / 2 + Math.max(bb.width, bb.height) * 0.02
                 vb = `${bb.x - pad} ${bb.y - pad} ${bb.width + 2 * pad} ${bb.height + 2 * pad}`
             }
         } catch {
@@ -540,9 +548,7 @@ const textLayerSvg = (l) => {
     const w = (l.outlineWidth || 3) * sc
     if (mode === "fill") return tEl(l.color)
     if (mode === "outline") return tEl("none", l.color, w)
-    return (
-        tEl("none", l.outlineColor || "#000000", w * 2) + tEl(l.color)
-    )
+    return tEl("none", l.outlineColor || "#000000", w * 2) + tEl(l.color)
 }
 
 export function ShapeSvg({ id, color, w, h }) {
@@ -667,8 +673,7 @@ const layerParts = (l) => {
     const mode = l.styleMode || (l.outline ? "outline" : "fill")
     const hasFill = mode === "fill" || mode === "both"
     const hasOutline = mode === "outline" || mode === "both"
-    const strokeColor =
-        mode === "both" ? l.outlineColor || "#000000" : l.color
+    const strokeColor = mode === "both" ? l.outlineColor || "#000000" : l.color
     return {
         mode,
         hasFill,
@@ -849,7 +854,10 @@ export function layersSvgMarkup(layers, uidPrefix) {
         // (inset ring), while a painted outline is never carved by the
         // layer's own transparent fill.
         if (p.hasFill && !p.fillTrans) {
-            acc += wrap(l, layerInnerSvg({ ...l, styleMode: "fill" }, `${uid}f`))
+            acc += wrap(
+                l,
+                layerInnerSvg({ ...l, styleMode: "fill" }, `${uid}f`),
+            )
         }
 
         let cutSpec = null
@@ -861,7 +869,12 @@ export function layersSvgMarkup(layers, uidPrefix) {
             !p.fillTrans &&
             (l.outlineAlign || "center") === "inner"
         if (p.fillTrans && p.outlineTrans) {
-            cutSpec = { ...l, styleMode: "both", color: "#000", outlineColor: "#000" }
+            cutSpec = {
+                ...l,
+                styleMode: "both",
+                color: "#000",
+                outlineColor: "#000",
+            }
         } else if (p.fillTrans) {
             cutSpec = { ...l, styleMode: "fill", color: "#000" }
         } else if (innerOnlyCut) {
@@ -1022,7 +1035,11 @@ export function rasterizeLayers(layers, size = CANVAS_SIZE) {
 //
 // Returns { base, hasGlow }: base is the data-URL PNG, hasGlow tells the
 // backend whether to write $selfillum.
-export function rasterizeSignageTextures(layers, size = CANVAS_SIZE, opts = {}) {
+export function rasterizeSignageTextures(
+    layers,
+    size = CANVAS_SIZE,
+    opts = {},
+) {
     const glowMode = opts.glowMode || "brightness"
     const inner = layersSvgMarkup(layers, "m")
     const svg =

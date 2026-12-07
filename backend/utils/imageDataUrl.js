@@ -18,10 +18,7 @@ function imageDataUrl(file) {
     const bytes = fs.readFileSync(file)
     const ext = path.extname(file).toLowerCase()
     if (ext === ".vtf") {
-        const {
-            decodeVtf,
-            encodePng,
-        } = require("./vmfConverter/textures")
+        const { decodeVtf, encodePng } = require("./vmfConverter/textures")
         const { width, height, rgba } = decodeVtf(bytes)
         const png = encodePng(width, height, rgba, true)
         return `data:image/png;base64,${png.toString("base64")}`

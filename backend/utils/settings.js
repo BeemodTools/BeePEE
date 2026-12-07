@@ -26,7 +26,11 @@ function loadSettings() {
 function saveSettings(settings) {
     try {
         const settingsPath = getSettingsPath()
-        fs.writeFileSync(settingsPath, JSON.stringify(settings, null, 2), "utf-8")
+        fs.writeFileSync(
+            settingsPath,
+            JSON.stringify(settings, null, 2),
+            "utf-8",
+        )
         return true
     } catch (error) {
         console.error("Failed to save settings:", error)

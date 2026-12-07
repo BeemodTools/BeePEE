@@ -32,11 +32,14 @@ export default function CrashReportPage() {
             setIsManual(data.isManual)
         })
         // Check if the app needs an update - block reports on outdated versions
-        window.package.isUpdateAvailable?.().then((result) => {
-            if (result?.updateAvailable) {
-                setUpdateInfo(result)
-            }
-        }).catch(() => {})
+        window.package
+            .isUpdateAvailable?.()
+            .then((result) => {
+                if (result?.updateAvailable) {
+                    setUpdateInfo(result)
+                }
+            })
+            .catch(() => {})
     }, [])
 
     const handleSubmit = async () => {
@@ -83,8 +86,7 @@ export default function CrashReportPage() {
                 height: "100vh",
                 bgcolor: "#1e1e1e",
                 color: "white",
-            }}
-        >
+            }}>
             {/* Header */}
             <Box
                 sx={{
@@ -93,12 +95,13 @@ export default function CrashReportPage() {
                     px: 3,
                     pt: 2.5,
                     pb: 1,
-                }}
-            >
+                }}>
                 {isManual ? (
                     <BugReportIcon sx={{ mr: 1, fontSize: 28 }} />
                 ) : (
-                    <ErrorOutlineIcon sx={{ mr: 1, fontSize: 28, color: "#ff6666" }} />
+                    <ErrorOutlineIcon
+                        sx={{ mr: 1, fontSize: 28, color: "#ff6666" }}
+                    />
                 )}
                 <Typography variant="h6" fontWeight="bold">
                     {heading}
@@ -115,8 +118,7 @@ export default function CrashReportPage() {
                     px: 3,
                     py: 1.5,
                     overflow: "auto",
-                }}
-            >
+                }}>
                 {/* Error details (for auto-triggered reports) */}
                 {errorDetails && (
                     <Box>
@@ -126,15 +128,15 @@ export default function CrashReportPage() {
                                 bgcolor: "rgba(255,68,68,0.1)",
                                 color: "#ff6666",
                                 "& .MuiAlert-icon": { color: "#ff6666" },
-                            }}
-                        >
+                            }}>
                             {/* The package's name, when the error doesn't say it */}
                             {failedPackage &&
                                 errorDetails.package &&
                                 !errorDetails.message?.includes(
                                     errorDetails.package,
                                 ) && <strong>{errorDetails.package}: </strong>}
-                            {errorDetails.message || "An unknown error occurred"}
+                            {errorDetails.message ||
+                                "An unknown error occurred"}
                         </Alert>
 
                         {errorDetails.stack && (
@@ -143,17 +145,21 @@ export default function CrashReportPage() {
                                     size="small"
                                     onClick={() => setShowStack(!showStack)}
                                     endIcon={
-                                        showStack ? <ExpandLessIcon /> : <ExpandMoreIcon />
+                                        showStack ? (
+                                            <ExpandLessIcon />
+                                        ) : (
+                                            <ExpandMoreIcon />
+                                        )
                                     }
                                     sx={{
                                         textTransform: "none",
                                         color: "rgba(255,255,255,0.6)",
                                         p: 0,
                                         minWidth: 0,
-                                    }}
-                                >
+                                    }}>
                                     <Typography variant="caption">
-                                        {showStack ? "Hide" : "Show"} technical details
+                                        {showStack ? "Hide" : "Show"} technical
+                                        details
                                     </Typography>
                                 </Button>
                                 <Collapse in={showStack}>
@@ -165,8 +171,7 @@ export default function CrashReportPage() {
                                             borderRadius: 1,
                                             maxHeight: 150,
                                             overflow: "auto",
-                                        }}
-                                    >
+                                        }}>
                                         <Typography
                                             variant="caption"
                                             sx={{
@@ -175,8 +180,7 @@ export default function CrashReportPage() {
                                                 color: "rgba(255,255,255,0.7)",
                                                 whiteSpace: "pre-wrap",
                                                 wordBreak: "break-all",
-                                            }}
-                                        >
+                                            }}>
                                             {errorDetails.stack}
                                         </Typography>
                                     </Box>
@@ -195,17 +199,20 @@ export default function CrashReportPage() {
                             bgcolor: "rgba(255,152,0,0.1)",
                             color: "#ffb74d",
                             "& .MuiAlert-icon": { color: "#ffb74d" },
-                        }}
-                    >
-                        A newer version ({updateInfo.latestVersion}) is available.
-                        Please update BeePEE before submitting a report - your
-                        issue may already be fixed.
+                        }}>
+                        A newer version ({updateInfo.latestVersion}) is
+                        available. Please update BeePEE before submitting a
+                        report - your issue may already be fixed.
                     </Alert>
                 )}
 
                 {/* User description field */}
                 <TextField
-                    label={isManual ? "What's wrong?" : "What were you doing when this happened?"}
+                    label={
+                        isManual
+                            ? "What's wrong?"
+                            : "What were you doing when this happened?"
+                    }
                     multiline
                     rows={4}
                     value={userDescription}
@@ -220,12 +227,22 @@ export default function CrashReportPage() {
                     sx={{
                         "& .MuiOutlinedInput-root": {
                             color: "white",
-                            "& fieldset": { borderColor: "rgba(255,255,255,0.3)" },
-                            "&:hover fieldset": { borderColor: "rgba(255,255,255,0.5)" },
-                            "&.Mui-focused fieldset": { borderColor: "primary.main" },
+                            "& fieldset": {
+                                borderColor: "rgba(255,255,255,0.3)",
+                            },
+                            "&:hover fieldset": {
+                                borderColor: "rgba(255,255,255,0.5)",
+                            },
+                            "&.Mui-focused fieldset": {
+                                borderColor: "primary.main",
+                            },
                         },
-                        "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
-                        "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
+                        "& .MuiInputLabel-root": {
+                            color: "rgba(255,255,255,0.7)",
+                        },
+                        "& .MuiInputLabel-root.Mui-focused": {
+                            color: "primary.main",
+                        },
                     }}
                 />
 
@@ -241,20 +258,36 @@ export default function CrashReportPage() {
                     sx={{
                         "& .MuiOutlinedInput-root": {
                             color: "white",
-                            "& fieldset": { borderColor: "rgba(255,255,255,0.3)" },
-                            "&:hover fieldset": { borderColor: "rgba(255,255,255,0.5)" },
-                            "&.Mui-focused fieldset": { borderColor: "primary.main" },
+                            "& fieldset": {
+                                borderColor: "rgba(255,255,255,0.3)",
+                            },
+                            "&:hover fieldset": {
+                                borderColor: "rgba(255,255,255,0.5)",
+                            },
+                            "&.Mui-focused fieldset": {
+                                borderColor: "primary.main",
+                            },
                         },
-                        "& .MuiInputLabel-root": { color: "rgba(255,255,255,0.7)" },
-                        "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
+                        "& .MuiInputLabel-root": {
+                            color: "rgba(255,255,255,0.7)",
+                        },
+                        "& .MuiInputLabel-root.Mui-focused": {
+                            color: "primary.main",
+                        },
                     }}
                 />
 
                 <Typography
                     variant="caption"
-                    sx={{ color: "rgba(255,255,255,0.5)" }}
-                >
-                    Please be as descriptive as possible - it helps a lot! Your logs and {failedPackage ? "the package that failed to open" : "current package"} will be included automatically (with your user name, PC name and other personal details taken out), with an ID for this PC that doesn't say who you are, so spam can be blocked.
+                    sx={{ color: "rgba(255,255,255,0.5)" }}>
+                    Please be as descriptive as possible - it helps a lot! Your
+                    logs and{" "}
+                    {failedPackage
+                        ? "the package that failed to open"
+                        : "current package"}{" "}
+                    will be included automatically (with your user name, PC name
+                    and other personal details taken out), with an ID for this
+                    PC that doesn't say who you are, so spam can be blocked.
                 </Typography>
 
                 {/* Submission result feedback */}
@@ -267,10 +300,11 @@ export default function CrashReportPage() {
                                 : "rgba(255,68,68,0.1)",
                             color: submitResult.success ? "#81c784" : "#ff6666",
                             "& .MuiAlert-icon": {
-                                color: submitResult.success ? "#81c784" : "#ff6666",
+                                color: submitResult.success
+                                    ? "#81c784"
+                                    : "#ff6666",
                             },
-                        }}
-                    >
+                        }}>
                         {submitResult.success
                             ? "Report sent successfully. Thank you!"
                             : submitResult.reason === "No endpoint configured"
@@ -289,25 +323,27 @@ export default function CrashReportPage() {
                     px: 3,
                     py: 2,
                     borderTop: "1px solid rgba(255,255,255,0.1)",
-                }}
-            >
+                }}>
                 <Button
                     onClick={handleCancel}
                     disabled={isSubmitting}
-                    sx={{ color: "rgba(255,255,255,0.7)" }}
-                >
+                    sx={{ color: "rgba(255,255,255,0.7)" }}>
                     Cancel
                 </Button>
                 <Button
                     onClick={handleSubmit}
                     variant="contained"
-                    disabled={isSubmitting || hasSubmitted || !userDescription.trim() || !!updateInfo}
+                    disabled={
+                        isSubmitting ||
+                        hasSubmitted ||
+                        !userDescription.trim() ||
+                        !!updateInfo
+                    }
                     startIcon={
                         isSubmitting ? (
                             <CircularProgress size={16} color="inherit" />
                         ) : null
-                    }
-                >
+                    }>
                     {isSubmitting ? "Sending..." : "Send Report"}
                 </Button>
             </Box>

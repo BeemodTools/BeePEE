@@ -25,7 +25,12 @@ const { sendTo } = require("../utils/windowSafe")
  */
 function designPath(packageDir, signageId, styleId) {
     const suffix = styleId && styleId !== "BEE2_CLEAN" ? `__${styleId}` : ""
-    return path.join(packageDir, ".bpee", "signs", `${signageId}${suffix}.bpsign`)
+    return path.join(
+        packageDir,
+        ".bpee",
+        "signs",
+        `${signageId}${suffix}.bpsign`,
+    )
 }
 
 // The SVG import folder defaults to a dedicated spot in the app's user-data
@@ -71,15 +76,18 @@ function register(ipcMain, mainWindow) {
 
     // Open the signage designer window. An optional edit payload
     // ({ editId, name, design }) opens it loaded with an existing design.
-    ipcMain.handle("open-signage-designer-window", async (event, editPayload) => {
-        try {
-            createSignageDesignerWindow(mainWindow, editPayload || null)
-            return { success: true }
-        } catch (error) {
-            console.error("Failed to open signage designer window:", error)
-            return { success: false, error: error.message }
-        }
-    })
+    ipcMain.handle(
+        "open-signage-designer-window",
+        async (event, editPayload) => {
+            try {
+                createSignageDesignerWindow(mainWindow, editPayload || null)
+                return { success: true }
+            } catch (error) {
+                console.error("Failed to open signage designer window:", error)
+                return { success: false, error: error.message }
+            }
+        },
+    )
 
     // Read a signage's editable design source (.bpsign), if it has one.
     // Presence of a design is what marks a signage as "made with BeePEE".
@@ -206,242 +214,288 @@ function register(ipcMain, mainWindow) {
 
     // Create a new signage, or update an existing designed one when editId
     // is provided (re-opening a .bpsign in the designer and saving).
-    ipcMain.handle("create-signage", async (event, { name, iconPath, iconData, design, editId, materialData, maskData, materialOptions, styleId }) => {
-        const title = `${editId ? "Updating" : "Creating"} signage "${name}"`
-        return logger.section(title, async () => {
-            try {
-                const packageDir = getCurrentPackageDir()
-                if (!packageDir) {
-                    throw new Error("No package is currently loaded")
-                }
-                if (!name || !name.trim()) {
-                    throw new Error("Signage name is required")
-                }
-
-                const infoPath = path.join(packageDir, "info.json")
-                const packageInfo = JSON.parse(fs.readFileSync(infoPath, "utf-8"))
-
-                // Ensure Signage array exists
-                if (!packageInfo.Signage) {
-                    packageInfo.Signage = []
-                } else if (!Array.isArray(packageInfo.Signage)) {
-                    packageInfo.Signage = [packageInfo.Signage]
-                }
-
-                const isEdit = !!editId
-                const existingIndex = isEdit
-                    ? packageInfo.Signage.findIndex((s) => s.ID === editId)
-                    : -1
-                if (isEdit && existingIndex === -1) {
-                    throw new Error(`Signage not found for editing: ${editId}`)
-                }
-
-                let signageId
-                if (isEdit) {
-                    signageId = editId
-                } else {
-                    // Generate a unique ID: <PREFIX>_<NAME>_<4-hex chars>.
-                    // The prefix is configurable (signageIdPrefix setting).
-                    const rawPrefix = getSetting("signageIdPrefix", "SIGN_BPEE")
-                    const prefix =
-                        String(rawPrefix)
-                            .replace(/[^a-zA-Z0-9_]/g, "")
-                            .replace(/_+$/, "")
-                            .toUpperCase() || "SIGN_BPEE"
-                    const sanitizedName = name
-                        .replace(/[^a-zA-Z0-9]/g, "")
-                        .toUpperCase()
-                    const existingIds = new Set([
-                        ...packageInfo.Signage.map((s) => s.ID),
-                        ...packages
-                            .flatMap((p) => p.signages || [])
-                            .map((s) => s.id),
-                    ])
-                    do {
-                        const uuid = crypto
-                            .randomBytes(2)
-                            .toString("hex")
-                            .toUpperCase()
-                        signageId = `${prefix}_${sanitizedName}_${uuid}`
-                    } while (existingIds.has(signageId))
-                }
-
-                // Which style this save targets. Designer edits carry the style
-                // whose icon was edited; everything else lands on Clean. Icon,
-                // material, and .bpsign filenames get a per-style suffix so a
-                // 1950s edit can never overwrite the Clean assets.
-                const styleKey =
-                    isEdit && styleId && /^[A-Za-z0-9_]+$/.test(styleId)
-                        ? styleId
-                        : "BEE2_CLEAN"
-                const bpsignSuffix =
-                    styleKey === "BEE2_CLEAN" ? "" : `__${styleKey}`
-                const texName =
-                    signageId.toLowerCase() +
-                    (styleKey === "BEE2_CLEAN"
-                        ? ""
-                        : `__${styleKey.toLowerCase()}`)
-
-                // Start from the existing entry when editing so other styles,
-                // Hidden, Secondary, etc. are preserved
-                const newSignage = isEdit
-                    ? { ...packageInfo.Signage[existingIndex], Name: name.trim() }
-                    : { ID: signageId, Name: name.trim() }
-                const resolvedStyles = {}
-
-                // Optional starting icon - stored on the Clean style, written
-                // into resources/BEE2 the same way save-signage stages icons.
-                // Either a picked file (iconPath) or a designer-rasterized PNG
-                // (iconData, a data URL).
-                let iconFilename = null
-                const bee2Dir = path.join(packageDir, "resources", "BEE2")
-                if (iconPath && fs.existsSync(iconPath)) {
-                    if (!fs.existsSync(bee2Dir)) {
-                        fs.mkdirSync(bee2Dir, { recursive: true })
+    ipcMain.handle(
+        "create-signage",
+        async (
+            event,
+            {
+                name,
+                iconPath,
+                iconData,
+                design,
+                editId,
+                materialData,
+                maskData,
+                materialOptions,
+                styleId,
+            },
+        ) => {
+            const title = `${editId ? "Updating" : "Creating"} signage "${name}"`
+            return logger.section(title, async () => {
+                try {
+                    const packageDir = getCurrentPackageDir()
+                    if (!packageDir) {
+                        throw new Error("No package is currently loaded")
                     }
-                    iconFilename = path.basename(iconPath)
-                    fs.copyFileSync(iconPath, path.join(bee2Dir, iconFilename))
-                } else if (
-                    typeof iconData === "string" &&
-                    iconData.startsWith("data:image/png;base64,")
-                ) {
-                    if (!fs.existsSync(bee2Dir)) {
-                        fs.mkdirSync(bee2Dir, { recursive: true })
+                    if (!name || !name.trim()) {
+                        throw new Error("Signage name is required")
                     }
-                    iconFilename = `${texName}.png`
-                    fs.writeFileSync(
-                        path.join(bee2Dir, iconFilename),
-                        Buffer.from(iconData.split(",")[1], "base64"),
+
+                    const infoPath = path.join(packageDir, "info.json")
+                    const packageInfo = JSON.parse(
+                        fs.readFileSync(infoPath, "utf-8"),
                     )
-                }
-                if (iconFilename) {
-                    const overlay = `signage/${iconFilename.replace(/\.[^.]+$/, "")}`
-                    // Merge so this save only replaces the style being edited
-                    newSignage.Styles = {
-                        ...(newSignage.Styles || {}),
-                        [styleKey]: {
+
+                    // Ensure Signage array exists
+                    if (!packageInfo.Signage) {
+                        packageInfo.Signage = []
+                    } else if (!Array.isArray(packageInfo.Signage)) {
+                        packageInfo.Signage = [packageInfo.Signage]
+                    }
+
+                    const isEdit = !!editId
+                    const existingIndex = isEdit
+                        ? packageInfo.Signage.findIndex((s) => s.ID === editId)
+                        : -1
+                    if (isEdit && existingIndex === -1) {
+                        throw new Error(
+                            `Signage not found for editing: ${editId}`,
+                        )
+                    }
+
+                    let signageId
+                    if (isEdit) {
+                        signageId = editId
+                    } else {
+                        // Generate a unique ID: <PREFIX>_<NAME>_<4-hex chars>.
+                        // The prefix is configurable (signageIdPrefix setting).
+                        const rawPrefix = getSetting(
+                            "signageIdPrefix",
+                            "SIGN_BPEE",
+                        )
+                        const prefix =
+                            String(rawPrefix)
+                                .replace(/[^a-zA-Z0-9_]/g, "")
+                                .replace(/_+$/, "")
+                                .toUpperCase() || "SIGN_BPEE"
+                        const sanitizedName = name
+                            .replace(/[^a-zA-Z0-9]/g, "")
+                            .toUpperCase()
+                        const existingIds = new Set([
+                            ...packageInfo.Signage.map((s) => s.ID),
+                            ...packages
+                                .flatMap((p) => p.signages || [])
+                                .map((s) => s.id),
+                        ])
+                        do {
+                            const uuid = crypto
+                                .randomBytes(2)
+                                .toString("hex")
+                                .toUpperCase()
+                            signageId = `${prefix}_${sanitizedName}_${uuid}`
+                        } while (existingIds.has(signageId))
+                    }
+
+                    // Which style this save targets. Designer edits carry the style
+                    // whose icon was edited; everything else lands on Clean. Icon,
+                    // material, and .bpsign filenames get a per-style suffix so a
+                    // 1950s edit can never overwrite the Clean assets.
+                    const styleKey =
+                        isEdit && styleId && /^[A-Za-z0-9_]+$/.test(styleId)
+                            ? styleId
+                            : "BEE2_CLEAN"
+                    const bpsignSuffix =
+                        styleKey === "BEE2_CLEAN" ? "" : `__${styleKey}`
+                    const texName =
+                        signageId.toLowerCase() +
+                        (styleKey === "BEE2_CLEAN"
+                            ? ""
+                            : `__${styleKey.toLowerCase()}`)
+
+                    // Start from the existing entry when editing so other styles,
+                    // Hidden, Secondary, etc. are preserved
+                    const newSignage = isEdit
+                        ? {
+                              ...packageInfo.Signage[existingIndex],
+                              Name: name.trim(),
+                          }
+                        : { ID: signageId, Name: name.trim() }
+                    const resolvedStyles = {}
+
+                    // Optional starting icon - stored on the Clean style, written
+                    // into resources/BEE2 the same way save-signage stages icons.
+                    // Either a picked file (iconPath) or a designer-rasterized PNG
+                    // (iconData, a data URL).
+                    let iconFilename = null
+                    const bee2Dir = path.join(packageDir, "resources", "BEE2")
+                    if (iconPath && fs.existsSync(iconPath)) {
+                        if (!fs.existsSync(bee2Dir)) {
+                            fs.mkdirSync(bee2Dir, { recursive: true })
+                        }
+                        iconFilename = path.basename(iconPath)
+                        fs.copyFileSync(
+                            iconPath,
+                            path.join(bee2Dir, iconFilename),
+                        )
+                    } else if (
+                        typeof iconData === "string" &&
+                        iconData.startsWith("data:image/png;base64,")
+                    ) {
+                        if (!fs.existsSync(bee2Dir)) {
+                            fs.mkdirSync(bee2Dir, { recursive: true })
+                        }
+                        iconFilename = `${texName}.png`
+                        fs.writeFileSync(
+                            path.join(bee2Dir, iconFilename),
+                            Buffer.from(iconData.split(",")[1], "base64"),
+                        )
+                    }
+                    if (iconFilename) {
+                        const overlay = `signage/${iconFilename.replace(/\.[^.]+$/, "")}`
+                        // Merge so this save only replaces the style being edited
+                        newSignage.Styles = {
+                            ...(newSignage.Styles || {}),
+                            [styleKey]: {
+                                type: "square",
+                                overlay,
+                                icon: iconFilename,
+                            },
+                        }
+                        resolvedStyles[styleKey] = {
                             type: "square",
                             overlay,
-                            icon: iconFilename,
-                        },
+                            icon: path.join(bee2Dir, iconFilename),
+                        }
                     }
-                    resolvedStyles[styleKey] = {
-                        type: "square",
-                        overlay,
-                        icon: path.join(bee2Dir, iconFilename),
+
+                    if (isEdit) {
+                        packageInfo.Signage[existingIndex] = newSignage
+                    } else {
+                        packageInfo.Signage.push(newSignage)
                     }
-                }
+                    fs.writeFileSync(
+                        infoPath,
+                        JSON.stringify(packageInfo, null, 2),
+                    )
 
-                if (isEdit) {
-                    packageInfo.Signage[existingIndex] = newSignage
-                } else {
-                    packageInfo.Signage.push(newSignage)
-                }
-                fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
+                    // Store the editable design source (.bpsign) in the package's
+                    // .bpee staging folder (excluded from exports) so designer-made
+                    // signage can be reopened and edited later. Non-Clean styles get
+                    // their own design file next to the base one.
+                    if (design) {
+                        try {
+                            const signsDir = path.join(
+                                packageDir,
+                                ".bpee",
+                                "signs",
+                            )
+                            fs.mkdirSync(signsDir, { recursive: true })
+                            fs.writeFileSync(
+                                path.join(
+                                    signsDir,
+                                    `${signageId}${bpsignSuffix}.bpsign`,
+                                ),
+                                JSON.stringify(design, null, 2),
+                            )
+                        } catch (err) {
+                            console.warn(
+                                `Failed to save the design source ${signageId}${bpsignSuffix}.bpsign:`,
+                                err,
+                            )
+                        }
+                    }
 
-                // Store the editable design source (.bpsign) in the package's
-                // .bpee staging folder (excluded from exports) so designer-made
-                // signage can be reopened and edited later. Non-Clean styles get
-                // their own design file next to the base one.
-                if (design) {
-                    try {
-                        const signsDir = path.join(packageDir, ".bpee", "signs")
-                        fs.mkdirSync(signsDir, { recursive: true })
-                        fs.writeFileSync(
-                            path.join(signsDir, `${signageId}${bpsignSuffix}.bpsign`),
-                            JSON.stringify(design, null, 2),
+                    // Generate the in-game Source material (VTF + VMT) from the
+                    // designer's transparent render. Non-fatal: if MareTF fails the
+                    // signage still saves (the editor thumbnail is unaffected).
+                    // texName keys the files, so each style gets its own material.
+                    if (materialData) {
+                        try {
+                            await generateSignageMaterial({
+                                packageDir,
+                                signageId: texName,
+                                baseData: materialData,
+                                maskData: maskData || null,
+                                options: materialOptions || {},
+                            })
+                        } catch (err) {
+                            console.warn(
+                                `Failed to generate the in-game material ${texName}:`,
+                                err,
+                            )
+                        }
+                    }
+
+                    // Update in-memory package
+                    const pkg = packages.find(
+                        (p) => p.packageDir === packageDir,
+                    )
+                    let memSignage
+                    if (isEdit && pkg && pkg.signages) {
+                        const memIdx = pkg.signages.findIndex(
+                            (s) => s.id === signageId,
                         )
-                    } catch (err) {
-                        console.warn(
-                            `Failed to save the design source ${signageId}${bpsignSuffix}.bpsign:`,
-                            err,
-                        )
+                        const prev = memIdx !== -1 ? pkg.signages[memIdx] : {}
+                        memSignage = {
+                            ...prev,
+                            id: signageId,
+                            name: name.trim(),
+                            // keep other resolved styles, update Clean
+                            styles: {
+                                ...(prev.styles || {}),
+                                ...resolvedStyles,
+                            },
+                        }
+                        if (memIdx !== -1) pkg.signages[memIdx] = memSignage
+                        else pkg.signages.push(memSignage)
+                    } else {
+                        memSignage = {
+                            id: signageId,
+                            name: name.trim(),
+                            hidden: false,
+                            secondary: null,
+                            styles: resolvedStyles,
+                        }
+                        if (pkg) {
+                            if (!pkg.signages) pkg.signages = []
+                            pkg.signages.push(memSignage)
+                        }
                     }
-                }
 
-                // Generate the in-game Source material (VTF + VMT) from the
-                // designer's transparent render. Non-fatal: if MareTF fails the
-                // signage still saves (the editor thumbnail is unaffected).
-                // texName keys the files, so each style gets its own material.
-                if (materialData) {
-                    try {
-                        await generateSignageMaterial({
-                            packageDir,
-                            signageId: texName,
-                            baseData: materialData,
-                            maskData: maskData || null,
-                            options: materialOptions || {},
-                        })
-                    } catch (err) {
-                        console.warn(
-                            `Failed to generate the in-game material ${texName}:`,
-                            err,
-                        )
+                    // Package changed on disk (working dir) but not the .bpee
+                    global.titleManager?.setUnsavedChanges(true)
+
+                    // Refresh browser UI
+                    sendTo(mainWindow, "package:loaded", {
+                        items: packages
+                            .flatMap((p) => p.items)
+                            .map((i) => i.toJSONWithExistence()),
+                        signages: packages.flatMap((p) => p.signages || []),
+                    })
+
+                    // Close the designer window if the save came from it
+                    const designerWindow = getSignageDesignerWindow()
+                    if (designerWindow && !designerWindow.isDestroyed()) {
+                        designerWindow.close()
                     }
-                }
 
-                // Update in-memory package
-                const pkg = packages.find((p) => p.packageDir === packageDir)
-                let memSignage
-                if (isEdit && pkg && pkg.signages) {
-                    const memIdx = pkg.signages.findIndex((s) => s.id === signageId)
-                    const prev = memIdx !== -1 ? pkg.signages[memIdx] : {}
-                    memSignage = {
-                        ...prev,
-                        id: signageId,
-                        name: name.trim(),
-                        // keep other resolved styles, update Clean
-                        styles: { ...(prev.styles || {}), ...resolvedStyles },
+                    if (isEdit) {
+                        // Refresh an already-open editor for this signage, or open one
+                        sendSignageUpdateToEditor(signageId, memSignage)
+                        createSignageEditor(memSignage, mainWindow)
+                    } else {
+                        // Open the editor so the user can configure styles right away
+                        createSignageEditor(memSignage, mainWindow)
                     }
-                    if (memIdx !== -1) pkg.signages[memIdx] = memSignage
-                    else pkg.signages.push(memSignage)
-                } else {
-                    memSignage = {
-                        id: signageId,
-                        name: name.trim(),
-                        hidden: false,
-                        secondary: null,
-                        styles: resolvedStyles,
-                    }
-                    if (pkg) {
-                        if (!pkg.signages) pkg.signages = []
-                        pkg.signages.push(memSignage)
-                    }
+
+                    return { success: true, signageId }
+                } catch (error) {
+                    console.error(`Failed to save signage "${name}":`, error)
+                    return { success: false, error: error.message }
                 }
-
-                // Package changed on disk (working dir) but not the .bpee
-                global.titleManager?.setUnsavedChanges(true)
-
-                // Refresh browser UI
-                sendTo(mainWindow, "package:loaded", {
-                    items: packages
-                        .flatMap((p) => p.items)
-                        .map((i) => i.toJSONWithExistence()),
-                    signages: packages.flatMap((p) => p.signages || []),
-                })
-
-                // Close the designer window if the save came from it
-                const designerWindow = getSignageDesignerWindow()
-                if (designerWindow && !designerWindow.isDestroyed()) {
-                    designerWindow.close()
-                }
-
-                if (isEdit) {
-                    // Refresh an already-open editor for this signage, or open one
-                    sendSignageUpdateToEditor(signageId, memSignage)
-                    createSignageEditor(memSignage, mainWindow)
-                } else {
-                    // Open the editor so the user can configure styles right away
-                    createSignageEditor(memSignage, mainWindow)
-                }
-
-                return { success: true, signageId }
-            } catch (error) {
-                console.error(`Failed to save signage "${name}":`, error)
-                return { success: false, error: error.message }
-            }
-        })
-    })
+            })
+        },
+    )
 
     // Delete a signage: remove its info.json entry, clean up the assets we
     // generate (designer icon, material VTF/VMT, .bpsign source), refresh the
@@ -451,17 +505,23 @@ function register(ipcMain, mainWindow) {
         return logger.section(`Deleting signage ${signageId}`, async () => {
             try {
                 const packageDir = getCurrentPackageDir()
-                if (!packageDir) throw new Error("No package is currently loaded")
+                if (!packageDir)
+                    throw new Error("No package is currently loaded")
 
                 const infoPath = path.join(packageDir, "info.json")
-                const packageInfo = JSON.parse(fs.readFileSync(infoPath, "utf-8"))
+                const packageInfo = JSON.parse(
+                    fs.readFileSync(infoPath, "utf-8"),
+                )
                 if (!Array.isArray(packageInfo.Signage)) {
                     packageInfo.Signage = packageInfo.Signage
                         ? [packageInfo.Signage]
                         : []
                 }
-                const idx = packageInfo.Signage.findIndex((s) => s.ID === signageId)
-                if (idx === -1) throw new Error(`Signage not found: ${signageId}`)
+                const idx = packageInfo.Signage.findIndex(
+                    (s) => s.ID === signageId,
+                )
+                if (idx === -1)
+                    throw new Error(`Signage not found: ${signageId}`)
                 const removedEntry = packageInfo.Signage[idx]
                 packageInfo.Signage.splice(idx, 1)
                 fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
@@ -513,9 +573,17 @@ function register(ipcMain, mainWindow) {
                 }
                 for (const overlay of mine.overlays) {
                     if (stillUsed.overlays.has(norm(overlay))) continue
-                    for (const suffix of [".vmt", ".vtf", "_selfillummask.vtf"]) {
+                    for (const suffix of [
+                        ".vmt",
+                        ".vtf",
+                        "_selfillummask.vtf",
+                    ]) {
                         const full = inPkg(
-                            path.join("resources", "materials", overlay + suffix),
+                            path.join(
+                                "resources",
+                                "materials",
+                                overlay + suffix,
+                            ),
                         )
                         if (full) rm(full)
                     }
@@ -537,7 +605,11 @@ function register(ipcMain, mainWindow) {
                         }
                     }
                 }
-                rmMatching(path.join(packageDir, "resources", "BEE2"), signageId, idl)
+                rmMatching(
+                    path.join(packageDir, "resources", "BEE2"),
+                    signageId,
+                    idl,
+                )
                 rmMatching(
                     path.join(packageDir, "resources", "materials", "signage"),
                     signageId,
@@ -552,7 +624,9 @@ function register(ipcMain, mainWindow) {
                 // Update in-memory package
                 const pkg = packages.find((p) => p.packageDir === packageDir)
                 if (pkg && pkg.signages) {
-                    pkg.signages = pkg.signages.filter((s) => s.id !== signageId)
+                    pkg.signages = pkg.signages.filter(
+                        (s) => s.id !== signageId,
+                    )
                 }
 
                 // Package changed on disk (working dir) but not the .bpee
@@ -662,7 +736,9 @@ function register(ipcMain, mainWindow) {
                 }
 
                 const infoPath = path.join(packageDir, "info.json")
-                const packageInfo = JSON.parse(fs.readFileSync(infoPath, "utf-8"))
+                const packageInfo = JSON.parse(
+                    fs.readFileSync(infoPath, "utf-8"),
+                )
 
                 // Ensure Signage array exists
                 if (!packageInfo.Signage) {
@@ -673,7 +749,7 @@ function register(ipcMain, mainWindow) {
 
                 // Find and update signage in Signage array
                 const signageIndex = packageInfo.Signage.findIndex(
-                    (s) => s.ID === signageData.originalId
+                    (s) => s.ID === signageData.originalId,
                 )
 
                 if (signageIndex !== -1) {
@@ -688,7 +764,7 @@ function register(ipcMain, mainWindow) {
                     }
 
                     for (const [styleId, styleConfig] of Object.entries(
-                        signageData.styles || {}
+                        signageData.styles || {},
                     )) {
                         if (typeof styleConfig === "string") {
                             // Style inheritance reference
@@ -700,7 +776,10 @@ function register(ipcMain, mainWindow) {
                             if (styleConfig._stagedIconPath) {
                                 const stagedPath = styleConfig._stagedIconPath
                                 iconFilename = path.basename(stagedPath)
-                                const destPath = path.join(bee2Dir, iconFilename)
+                                const destPath = path.join(
+                                    bee2Dir,
+                                    iconFilename,
+                                )
 
                                 // Copy the file
                                 fs.copyFileSync(stagedPath, destPath)
@@ -736,17 +815,24 @@ function register(ipcMain, mainWindow) {
                                     iconPath.includes("resources\\BEE2")
                                 ) {
                                     const match = iconPath.match(
-                                        /resources[/\\]BEE2[/\\](.+)/
+                                        /resources[/\\]BEE2[/\\](.+)/,
                                     )
-                                    iconFilename = match ? match[1].replace(/\\/g, "/") : path.basename(iconPath)
+                                    iconFilename = match
+                                        ? match[1].replace(/\\/g, "/")
+                                        : path.basename(iconPath)
                                 } else {
                                     iconFilename = path.basename(iconPath)
                                 }
                             }
 
                             // Auto-generate overlay from icon filename (without extension)
-                            const iconBaseName = iconFilename.replace(/\.[^.]+$/, "")
-                            const overlay = iconBaseName ? `signage/${iconBaseName}` : ""
+                            const iconBaseName = iconFilename.replace(
+                                /\.[^.]+$/,
+                                "",
+                            )
+                            const overlay = iconBaseName
+                                ? `signage/${iconBaseName}`
+                                : ""
 
                             processedStyles[styleId] = {
                                 type: "square",
@@ -775,19 +861,24 @@ function register(ipcMain, mainWindow) {
                     packageInfo.Signage[signageIndex] = updatedSignage
 
                     // Write to disk
-                    fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
+                    fs.writeFileSync(
+                        infoPath,
+                        JSON.stringify(packageInfo, null, 2),
+                    )
 
                     // Update in-memory signage in package
-                    const pkg = packages.find((p) => p.packageDir === packageDir)
+                    const pkg = packages.find(
+                        (p) => p.packageDir === packageDir,
+                    )
                     if (pkg && pkg.signages) {
                         const memSignageIndex = pkg.signages.findIndex(
-                            (s) => s.id === signageData.originalId
+                            (s) => s.id === signageData.originalId,
                         )
                         if (memSignageIndex !== -1) {
                             // Re-resolve icon paths for in-memory version
                             const resolvedStyles = {}
                             for (const [styleId, styleConfig] of Object.entries(
-                                signageData.styles || {}
+                                signageData.styles || {},
                             )) {
                                 if (typeof styleConfig === "string") {
                                     resolvedStyles[styleId] = styleConfig
@@ -809,11 +900,12 @@ function register(ipcMain, mainWindow) {
                                         styleConfig.icon &&
                                         !styleConfig.icon.includes(packageDir)
                                     ) {
-                                        resolvedStyles[styleId].icon = path.join(
-                                            packageDir,
-                                            "resources/BEE2",
-                                            styleConfig.icon
-                                        )
+                                        resolvedStyles[styleId].icon =
+                                            path.join(
+                                                packageDir,
+                                                "resources/BEE2",
+                                                styleConfig.icon,
+                                            )
                                     }
                                 }
                             }
@@ -829,7 +921,7 @@ function register(ipcMain, mainWindow) {
                             // Send update to editor
                             sendSignageUpdateToEditor(
                                 signageData.originalId,
-                                pkg.signages[memSignageIndex]
+                                pkg.signages[memSignageIndex],
                             )
 
                             // Package changed but the .bpee wasn't rewritten
@@ -840,7 +932,9 @@ function register(ipcMain, mainWindow) {
                                 items: packages
                                     .flatMap((p) => p.items)
                                     .map((i) => i.toJSONWithExistence()),
-                                signages: packages.flatMap((p) => p.signages || []),
+                                signages: packages.flatMap(
+                                    (p) => p.signages || [],
+                                ),
                             })
                         }
                     }
@@ -848,7 +942,7 @@ function register(ipcMain, mainWindow) {
                     return { success: true }
                 } else {
                     throw new Error(
-                        `Signage not found in info.json: ${signageData.originalId}`
+                        `Signage not found in info.json: ${signageData.originalId}`,
                     )
                 }
             } catch (error) {

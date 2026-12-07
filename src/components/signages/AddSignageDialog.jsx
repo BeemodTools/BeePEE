@@ -59,7 +59,10 @@ export function ChoiceCard({ title, desc, icon, onClick }) {
             <Typography fontWeight={700} sx={{ fontSize: 15.5 }}>
                 {title}
             </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.5 }}>
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ lineHeight: 1.5 }}>
                 {desc}
             </Typography>
         </Box>
@@ -161,7 +164,10 @@ export function AddSignageFlow({ onClose, onCreated }) {
     }
 
     const sanitizedId = ready
-        ? ready.name.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "NAME"
+        ? ready.name
+              .trim()
+              .replace(/[^a-zA-Z0-9]/g, "")
+              .toUpperCase() || "NAME"
         : ""
 
     return (
@@ -200,7 +206,12 @@ export function AddSignageFlow({ onClose, onCreated }) {
             {/* Content */}
             <Box sx={{ overflow: "auto", p: 2 }}>
                 {ready ? (
-                    <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            gap: 2,
+                            alignItems: "flex-start",
+                        }}>
                         <Box
                             sx={{
                                 width: 96,
@@ -228,7 +239,9 @@ export function AddSignageFlow({ onClose, onCreated }) {
                             )}
                         </Box>
                         <Stack spacing={1.25} sx={{ flex: 1 }}>
-                            <Typography variant="caption" color="text.secondary">
+                            <Typography
+                                variant="caption"
+                                color="text.secondary">
                                 Selected file · {ready.fileName}
                             </Typography>
                             <TextField
@@ -244,7 +257,10 @@ export function AddSignageFlow({ onClose, onCreated }) {
                             <Typography
                                 variant="caption"
                                 color="text.disabled"
-                                sx={{ fontFamily: "ui-monospace, Consolas, monospace" }}>
+                                sx={{
+                                    fontFamily:
+                                        "ui-monospace, Consolas, monospace",
+                                }}>
                                 ID: SIGN_BPEE_{sanitizedId}_####
                             </Typography>
                         </Stack>
@@ -255,7 +271,11 @@ export function AddSignageFlow({ onClose, onCreated }) {
                             <ChoiceCard
                                 title="Select existing"
                                 desc="Choose a PNG from your computer."
-                                icon={<Upload sx={{ color: gold, fontSize: 24 }} />}
+                                icon={
+                                    <Upload
+                                        sx={{ color: gold, fontSize: 24 }}
+                                    />
+                                }
                                 onClick={() => {
                                     rememberChoice("upload")
                                     handlePickFile()
@@ -264,7 +284,9 @@ export function AddSignageFlow({ onClose, onCreated }) {
                             <ChoiceCard
                                 title="Create your own"
                                 desc="Open the drag-and-drop designer to compose a new icon."
-                                icon={<Brush sx={{ color: gold, fontSize: 24 }} />}
+                                icon={
+                                    <Brush sx={{ color: gold, fontSize: 24 }} />
+                                }
                                 onClick={() => {
                                     rememberChoice("designer")
                                     window.package.openSignageDesigner()
@@ -295,7 +317,10 @@ export function AddSignageFlow({ onClose, onCreated }) {
                     </>
                 )}
                 {error && (
-                    <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError(null)}>
+                    <Alert
+                        severity="error"
+                        sx={{ mt: 2 }}
+                        onClose={() => setError(null)}>
                         {error}
                     </Alert>
                 )}
@@ -332,7 +357,6 @@ export function AddSignageFlow({ onClose, onCreated }) {
                     {isCreating ? "Adding..." : "Add"}
                 </Button>
             </Box>
-
         </Box>
     )
 }

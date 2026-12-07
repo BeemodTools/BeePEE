@@ -740,7 +740,12 @@ function register(ipcMain, mainWindow) {
                             }
                         }
                         for (const rel of sourceBpeeSigns) {
-                            if (path.basename(rel).toLowerCase().startsWith(needle)) {
+                            if (
+                                path
+                                    .basename(rel)
+                                    .toLowerCase()
+                                    .startsWith(needle)
+                            ) {
                                 copyFileSafe(
                                     path.join(sourceDir, ".bpee", "signs", rel),
                                     path.join(targetDir, ".bpee", "signs", rel),
@@ -748,9 +753,7 @@ function register(ipcMain, mainWindow) {
                             }
                         }
 
-                        targetInfo.Signage.push(
-                            JSON.parse(JSON.stringify(sig)),
-                        )
+                        targetInfo.Signage.push(JSON.parse(JSON.stringify(sig)))
                         existingSignageIds.add(sigId)
                         imported.signages++
                     }

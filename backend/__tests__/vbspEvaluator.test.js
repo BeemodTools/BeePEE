@@ -18,11 +18,16 @@ const INSTANCES = {
 
 /** The file the item's instance ends up as, and whether that's certain */
 const run = (text, fixups = {}, file = INSTANCES[0]) =>
-    runConditions({ text, itemId: "ITEM_TEST", instances: INSTANCES, file, fixups })
+    runConditions({
+        text,
+        itemId: "ITEM_TEST",
+        instances: INSTANCES,
+        file,
+        fixups,
+    })
 
 /** Conditions text from lines */
-const conditions = (...lines) =>
-    ['"Conditions"', "{", ...lines, "}"].join("\n")
+const conditions = (...lines) => ['"Conditions"', "{", ...lines, "}"].join("\n")
 
 describe("VBSP conditions run on an item's instance", () => {
     test("pick a Switch case by the fixup, or <default>", () => {
@@ -68,8 +73,12 @@ describe("VBSP conditions run on an item's instance", () => {
             '  "ElseCondition" { "Result" { "changeInstance" "instances/test/$variant.vmf" } }',
             "}",
         )
-        expect(run(text, { start_open: 1 }).file).toBe("instances/test/open.vmf")
-        expect(run(text, { start_open: 0 }).file).toBe("instances/test/closed.vmf")
+        expect(run(text, { start_open: 1 }).file).toBe(
+            "instances/test/open.vmf",
+        )
+        expect(run(text, { start_open: 0 }).file).toBe(
+            "instances/test/closed.vmf",
+        )
     })
 
     test("by priority, smaller first", () => {
@@ -95,7 +104,7 @@ describe("VBSP conditions run on an item's instance", () => {
             '"Condition" { "Result" {',
             '  "setInstVar" "$blue !$start_reversed"',
             '  "MapInstVar" { "$cube_type" "$size" "0" "small" "1" "big" }',
-            '} }',
+            "} }",
             '"Condition" { "instvar" "$blue 1" "instvar" "$size big" "Result" { "changeInstance" "<ITEM_TEST:2>" } }',
         )
         expect(run(text, { start_reversed: 0, cube_type: 1 }).file).toBe(
@@ -148,7 +157,9 @@ describe("VBSP conditions run on an item's instance", () => {
         )
         const result = run(different)
         expect(result.uncertain).toBe(true)
-        expect([INSTANCES[0], INSTANCES[1], INSTANCES[2]]).toContain(result.file)
+        expect([INSTANCES[0], INSTANCES[1], INSTANCES[2]]).toContain(
+            result.file,
+        )
     })
 
     test("follow random results each way", () => {
@@ -229,7 +240,9 @@ describe("the instance of each value of a variable", () => {
                         CubeType: { DefaultValue: 0, Index: 2 },
                         StartEnabled: { DefaultValue: 1, Index: 3 },
                     },
-                    Exporting: { Instances: { 0: { Name: "instances/dummy.vmf" } } },
+                    Exporting: {
+                        Instances: { 0: { Name: "instances/dummy.vmf" } },
+                    },
                 },
             }),
         )
@@ -261,7 +274,10 @@ describe("the instance of each value of a variable", () => {
             JSON.stringify({
                 ID: "TEST",
                 Name: "Test",
-                Item: { ID: "ITEM_FUNNEL", Version: { Styles: { BEE2_CLEAN: "funnel" } } },
+                Item: {
+                    ID: "ITEM_FUNNEL",
+                    Version: { Styles: { BEE2_CLEAN: "funnel" } },
+                },
             }),
         )
         const { Package } = require("../models/package")
@@ -274,11 +290,36 @@ describe("the instance of each value of a variable", () => {
         expect(plan.property).toBe("CubeType")
         expect(plan.defaultValue).toBe("0")
         expect(plan.values).toEqual([
-            { value: "0", file: "instances/funnel_flat.vmf", overlay: true, uncertain: false },
-            { value: "1", file: "instances/funnel_30.vmf", overlay: true, uncertain: false },
-            { value: "2", file: "instances/funnel_45.vmf", overlay: true, uncertain: false },
-            { value: "3", file: "instances/funnel_flat.vmf", overlay: true, uncertain: false },
-            { value: "4", file: "instances/funnel_flat.vmf", overlay: true, uncertain: false },
+            {
+                value: "0",
+                file: "instances/funnel_flat.vmf",
+                overlay: true,
+                uncertain: false,
+            },
+            {
+                value: "1",
+                file: "instances/funnel_30.vmf",
+                overlay: true,
+                uncertain: false,
+            },
+            {
+                value: "2",
+                file: "instances/funnel_45.vmf",
+                overlay: true,
+                uncertain: false,
+            },
+            {
+                value: "3",
+                file: "instances/funnel_flat.vmf",
+                overlay: true,
+                uncertain: false,
+            },
+            {
+                value: "4",
+                file: "instances/funnel_flat.vmf",
+                overlay: true,
+                uncertain: false,
+            },
         ])
 
         // Start Enabled off: no overlay, so no instance

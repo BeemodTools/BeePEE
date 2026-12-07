@@ -32,7 +32,9 @@ function getMissingFields(item, hasIconError) {
     }
 
     // Check instances (need at least one)
-    const instanceCount = item.instances ? Object.keys(item.instances).length : 0
+    const instanceCount = item.instances
+        ? Object.keys(item.instances).length
+        : 0
     if (instanceCount === 0) {
         missing.push("Instance")
     }
@@ -51,7 +53,8 @@ function ItemIcon({ item, onEdit }) {
 
     useEffect(() => {
         if (item.icon) {
-            window.package.loadFile(item.icon)
+            window.package
+                .loadFile(item.icon)
                 .then(setImageSrc)
                 .catch((error) => {
                     console.warn(
@@ -74,13 +77,18 @@ function ItemIcon({ item, onEdit }) {
     // Calculate missing fields
     const missingFields = useMemo(
         () => getMissingFields(item, imageError || !imageSrc),
-        [item, imageError, imageSrc]
+        [item, imageError, imageSrc],
     )
 
     const hasMissingFields = missingFields.length > 0
 
     return (
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <Box
+            sx={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+            }}>
             <Tooltip
                 title={
                     hasMissingFields
@@ -88,8 +96,7 @@ function ItemIcon({ item, onEdit }) {
                         : item.name || "Unnamed Item"
                 }
                 placement="top"
-                arrow
-            >
+                arrow>
                 <Button
                     className="item-icon"
                     onClick={onEdit}
@@ -99,7 +106,9 @@ function ItemIcon({ item, onEdit }) {
                         minWidth: 96,
                         minHeight: 96,
                         padding: 0,
-                        border: hasMissingFields ? "2px solid #f57c00" : "1px solid #444",
+                        border: hasMissingFields
+                            ? "2px solid #f57c00"
+                            : "1px solid #444",
                         borderRadius: 1,
                         overflow: "hidden",
                         boxSizing: "border-box",

@@ -110,7 +110,8 @@ for (const [name, white] of [
 /** What a world shows: its instance, or the first one added on top */
 function shown(world) {
     if (world.file !== null) return `file:${normalizePath(world.file)}`
-    if (world.overlays.length) return `overlay:${normalizePath(world.overlays[0])}`
+    if (world.overlays.length)
+        return `overlay:${normalizePath(world.overlays[0])}`
     return "none"
 }
 
@@ -163,7 +164,9 @@ function runConditions({ text, itemId, instances, file, fixups }) {
     // A <ITEM_ID:subtypes> lookup's files (none for another item's), or
     // null when it isn't one
     const lookup = (ref) => {
-        const match = String(ref).trim().match(/^<([^:>]+)(?::([^>]*))?>$/)
+        const match = String(ref)
+            .trim()
+            .match(/^<([^:>]+)(?::([^>]*))?>$/)
         if (!match) return null
         if (lower(match[1]) !== lower(itemId)) return []
         const keys = Object.keys(instances)
@@ -198,7 +201,9 @@ function runConditions({ text, itemId, instances, file, fixups }) {
 
     /** instvar's argument: "$var op value", "$var value" or "$var" */
     const instvar = (world, argument) => {
-        const parts = String(argument ?? "").trim().split(/\s+/)
+        const parts = String(argument ?? "")
+            .trim()
+            .split(/\s+/)
         if (parts.length === 1) return truthy(substitute(world, parts[0]))
         if (parts.length > 3) return null
         const [a, operator, b] =
@@ -226,7 +231,8 @@ function runConditions({ text, itemId, instances, file, fixups }) {
                 if (world.file === null) return false
                 const current = normalizePath(world.file)
                 const files = lookup(value)
-                if (files) return files.some((f) => normalizePath(f) === current)
+                if (files)
+                    return files.some((f) => normalizePath(f) === current)
                 if (/^\[.*\]$/.test(String(value).trim())) return false
                 const wanted = normalizePath(substitute(world, value))
                 return current === wanted || current === `${wanted}.vmf`
@@ -244,7 +250,12 @@ function runConditions({ text, itemId, instances, file, fixups }) {
             case "not": {
                 const [inner] = children ?? []
                 if (!inner) return null
-                const result = test(world, inner.key, inner.value, inner.children)
+                const result = test(
+                    world,
+                    inner.key,
+                    inner.value,
+                    inner.children,
+                )
                 return result === null ? null : !result
             }
             case "and":
@@ -332,7 +343,8 @@ function runConditions({ text, itemId, instances, file, fixups }) {
                 const [name, ...rest] = String(entry.value ?? "")
                     .trim()
                     .split(/\s+/)
-                if (name) setFixup(world, name, substitute(world, rest.join(" ")))
+                if (name)
+                    setFixup(world, name, substitute(world, rest.join(" ")))
                 return [world]
             }
             case "mapinstvar": {
@@ -410,13 +422,17 @@ function runConditions({ text, itemId, instances, file, fixups }) {
             let worlds = []
             const pending = [world]
             for (const entry of cases) {
-                const result = testName ? test(world, testName, entry.key) : true
+                const result = testName
+                    ? test(world, testName, entry.key)
+                    : true
                 if (result !== false) {
                     worlds.push(...runResults(entry.children, [clone(world)]))
                 }
             }
             if (worlds.length === 0) {
-                worlds = fallback ? runResults(fallback.children, pending) : pending
+                worlds = fallback
+                    ? runResults(fallback.children, pending)
+                    : pending
             }
             return limit(worlds)
         }
@@ -517,10 +533,7 @@ function runConditions({ text, itemId, instances, file, fixups }) {
         if (passed === true) return runBranch("then", world)
         if (passed === false) return runBranch("else", world)
         // A test BeePEE can't tell: both ways
-        return [
-            ...runBranch("then", clone(world)),
-            ...runBranch("else", world),
-        ]
+        return [...runBranch("then", clone(world)), ...runBranch("else", world)]
     }
 
     // The conditions, by priority (smaller first), then in the file's order
@@ -553,7 +566,9 @@ function runConditions({ text, itemId, instances, file, fixups }) {
         file: answer.file,
         overlays: answer.overlays,
         uncertain:
-            tooMany || counts.size > 1 || worlds.some((world) => world.uncertain),
+            tooMany ||
+            counts.size > 1 ||
+            worlds.some((world) => world.uncertain),
     }
 }
 

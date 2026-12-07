@@ -91,7 +91,9 @@ describe("a package that fails to open", () => {
         events = []
         setMainWindow({
             isDestroyed: () => false,
-            webContents: { send: (channel, data) => events.push({ channel, data }) },
+            webContents: {
+                send: (channel, data) => events.push({ channel, data }),
+            },
         })
         createCrashReportWindow.mockClear()
         dialog.showMessageBox.mockClear()
@@ -152,7 +154,9 @@ describe("a package that fails to open", () => {
             Buffer.from(await body.get("package").arrayBuffer()),
         )
         const out = path.join(dir, "sent")
-        execFileSync(path7za, ["x", "-y", `-o${out}`, sent], { stdio: "ignore" })
+        execFileSync(path7za, ["x", "-y", `-o${out}`, sent], {
+            stdio: "ignore",
+        })
         expect(fs.readFileSync(path.join(out, "info.json"), "utf8")).toBe(
             "{ not json",
         )
@@ -172,7 +176,9 @@ describe("a package that fails to open", () => {
             message: error.message,
         })
         expect(body.get("package")).toBeNull()
-        expect(body.get("packageSkipped")).toMatch(/Failed to create package ZIP/)
+        expect(body.get("packageSkipped")).toMatch(
+            /Failed to create package ZIP/,
+        )
     })
 
     test("can be reported from its error box", async () => {
@@ -188,7 +194,12 @@ describe("a package that fails to open", () => {
         expect(createCrashReportWindow).toHaveBeenCalledTimes(1)
 
         // An error that isn't a package failing to open: OK only
-        await showPackageOpenError(null, "Open Failed", "Disk full", new Error())
+        await showPackageOpenError(
+            null,
+            "Open Failed",
+            "Disk full",
+            new Error(),
+        )
         expect(dialog.showMessageBox.mock.calls[1][0].buttons).toEqual(["OK"])
     })
 })

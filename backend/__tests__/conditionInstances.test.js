@@ -66,7 +66,11 @@ function makeItem(dir, instances, switchesTo) {
 
 /** Where an instance's VMF is in the package */
 const vmf = (dir, name) =>
-    path.join(dir, "resources", name.replace(/^instances\/BEE2\//, "instances/"))
+    path.join(
+        dir,
+        "resources",
+        name.replace(/^instances\/BEE2\//, "instances/"),
+    )
 
 /** The editoritems' instances, by index */
 const fileInstances = (dir) =>
@@ -128,11 +132,13 @@ describe("the instances an item's conditions switch to", () => {
             ["instances/BEE2/test/switched.vmf"],
         )
         item.removeInstance("1")
-        expect(fileInstances(dir)).toEqual({ 0: "instances/BEE2/test/main.vmf" })
+        expect(fileInstances(dir)).toEqual({
+            0: "instances/BEE2/test/main.vmf",
+        })
         // The conditions still switch to it
-        expect(fs.existsSync(vmf(dir, "instances/BEE2/test/switched.vmf"))).toBe(
-            true,
-        )
+        expect(
+            fs.existsSync(vmf(dir, "instances/BEE2/test/switched.vmf")),
+        ).toBe(true)
         item.reloadInstances()
         expect(names(item)).toEqual({ 0: "instances/BEE2/test/main.vmf" })
 

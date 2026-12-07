@@ -67,20 +67,33 @@ describe("what an instance has behind its item's surface", () => {
         const vmf =
             world(
                 boxSolid(2, [-32, -32, -128], [32, 32, -96]),
-                boxSolid(3, [64, -32, -128], [128, 32, -96], "tools/toolsplayerclip"),
+                boxSolid(
+                    3,
+                    [64, -32, -128],
+                    [128, 32, -96],
+                    "tools/toolsplayerclip",
+                ),
             ) +
             // In the 4-unit tile
             entity(4, { classname: "logic_relay", origin: "0 0 -67" }) +
             // In the instance's own brush
             entity(5, { classname: "logic_relay", origin: "0 0 -112" }) +
             // In a clip brush, or a func_detail: VBSP floods through those
-            entity(6, { classname: "logic_relay", targetname: "clip", origin: "96 0 -112" }) +
+            entity(6, {
+                classname: "logic_relay",
+                targetname: "clip",
+                origin: "96 0 -112",
+            }) +
             entity(
                 7,
                 { classname: "func_detail" },
                 boxSolid(8, [-32, 64, -128], [32, 128, -96]),
             ) +
-            entity(9, { classname: "logic_relay", targetname: "detail", origin: "0 96 -112" })
+            entity(9, {
+                classname: "logic_relay",
+                targetname: "detail",
+                origin: "0 96 -112",
+            })
         expect(behindSurface(vmf, FLOOR_ITEM)).toEqual({
             depth: 64,
             entityCount: 2,

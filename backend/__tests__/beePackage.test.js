@@ -92,15 +92,18 @@ describe("bee-package.json", () => {
         expect(problemWith({ ...valid, version: "1.0" })).toMatch(/version/)
         // BeePM drops +build, so it won't take it
         expect(problemWith({ ...valid, version: "1.0.0+5" })).toMatch(/version/)
-        expect(
-            problemWith({ ...valid, dependencies: { cubes: "*" } }),
-        ).toMatch(/cubes/)
-        expect(
-            problemWith({ ...valid, dependencies: { "@beemod/clean style": "*" } }),
-        ).toMatch(/clean style/)
-        expect(problemWith({ ...valid, dependencies: ["@areng/cubes"] })).toMatch(
-            /list of names/,
+        expect(problemWith({ ...valid, dependencies: { cubes: "*" } })).toMatch(
+            /cubes/,
         )
+        expect(
+            problemWith({
+                ...valid,
+                dependencies: { "@beemod/clean style": "*" },
+            }),
+        ).toMatch(/clean style/)
+        expect(
+            problemWith({ ...valid, dependencies: ["@areng/cubes"] }),
+        ).toMatch(/list of names/)
     })
 
     test("a package without one gets fields from its name", () => {
@@ -279,7 +282,9 @@ describe("bee-package.json", () => {
         await expect(publishedOnBeePm("")).resolves.toBeNull()
 
         global.fetch = jest.fn(async () => ({ ok: false, status: 500 }))
-        await expect(publishedOnBeePm("BETTER_UNDERGROUND")).rejects.toThrow(/500/)
+        await expect(publishedOnBeePm("BETTER_UNDERGROUND")).rejects.toThrow(
+            /500/,
+        )
     })
 })
 
@@ -355,7 +360,10 @@ describe("a package's information", () => {
         const packageDir = path.join(getPackagesDir(), result.packageId)
         expect(
             JSON.parse(
-                fs.readFileSync(path.join(packageDir, "bee-package.json"), "utf8"),
+                fs.readFileSync(
+                    path.join(packageDir, "bee-package.json"),
+                    "utf8",
+                ),
             ),
         ).toEqual({
             name: "better-underground-assets",
@@ -367,7 +375,9 @@ describe("a package's information", () => {
 
     test("a new one's author is whoever's logged in to BeePM", async () => {
         logInToBeePm("areng")
-        expect(await handlers["get-beepm-handle"]()).toEqual({ handle: "areng" })
+        expect(await handlers["get-beepm-handle"]()).toEqual({
+            handle: "areng",
+        })
 
         const result = await handlers["create-package"](null, {
             name: "Cubes",
@@ -532,7 +542,9 @@ describe("the BeePM login on this PC", () => {
 
     test("is in BeePM's folder in the roaming app data", () => {
         const roaming = path.join("C:", "Users", "x", "AppData", "Roaming")
-        expect(beePmHome({ APPDATA: roaming })).toBe(path.join(roaming, "beepm"))
+        expect(beePmHome({ APPDATA: roaming })).toBe(
+            path.join(roaming, "beepm"),
+        )
         expect(beePmHome({ BEEPM_HOME: home, APPDATA: roaming })).toBe(home)
     })
 })

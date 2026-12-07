@@ -18,7 +18,11 @@ const {
     takeRemovedFiles,
 } = require("../utils/packageFiles")
 const { fixupsOfVmfs } = require("../utils/vmfFixups")
-const { getHammerPath, getHammerAvailability, findPortal2Dir } = require("../data")
+const {
+    getHammerPath,
+    getHammerAvailability,
+    findPortal2Dir,
+} = require("../data")
 const { sendTo, dialogParent } = require("../utils/windowSafe")
 
 /**
@@ -472,15 +476,20 @@ function register(ipcMain, mainWindow) {
                 // Update VMF stats
                 try {
                     const editoritems = item.getEditorItems()
-                    if (editoritems.Item?.Exporting?.Instances?.[instanceIndex]) {
+                    if (
+                        editoritems.Item?.Exporting?.Instances?.[instanceIndex]
+                    ) {
                         const fullInstancePath = Instance.getCleanPath(
                             item.packagePath,
                             fixInstancePath(instanceData.Name),
                         )
-                        const vmfStats = vmfStatsCache.getStats(fullInstancePath)
+                        const vmfStats =
+                            vmfStatsCache.getStats(fullInstancePath)
 
                         editoritems.Item.Exporting.Instances[instanceIndex] = {
-                            ...editoritems.Item.Exporting.Instances[instanceIndex],
+                            ...editoritems.Item.Exporting.Instances[
+                                instanceIndex
+                            ],
                             ...vmfStats,
                         }
                         item.saveEditorItems(editoritems)
@@ -616,7 +625,9 @@ function register(ipcMain, mainWindow) {
                 const instanceData = item.instances[instanceIndex]
                 if (instanceData) {
                     try {
-                        const actualInstancePath = fixInstancePath(instanceData.Name)
+                        const actualInstancePath = fixInstancePath(
+                            instanceData.Name,
+                        )
                         const fullInstancePath = Instance.getCleanPath(
                             item.packagePath,
                             actualInstancePath,
@@ -981,7 +992,7 @@ function register(ipcMain, mainWindow) {
                 return {
                     success: false,
                     error: "Could not find Portal 2 installation",
-                    assets: { external: [], found: [] }
+                    assets: { external: [], found: [] },
                 }
             }
 
@@ -1033,7 +1044,7 @@ function register(ipcMain, mainWindow) {
                     externalCount: externalAssets.length,
                     foundCount: foundAssets.length,
                     missingCount: missingAssets.length,
-                }
+                },
             }
         } catch (error) {
             console.error(

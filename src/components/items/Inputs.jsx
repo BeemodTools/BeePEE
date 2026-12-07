@@ -181,7 +181,10 @@ function InputOutputConfigDialog({
                 )
             }
 
-            if (fgdResult.success && Object.keys(fgdResult.entities || {}).length > 0) {
+            if (
+                fgdResult.success &&
+                Object.keys(fgdResult.entities || {}).length > 0
+            ) {
                 setFgdData(fgdResult.entities)
                 setUseFallbackMode(false)
             } else {
@@ -676,7 +679,9 @@ function InputOutputConfigDialog({
                 <Stack spacing={3} sx={{ mt: 1 }}>
                     {!hasFgdData && (
                         <Alert severity="info">
-                            Portal 2 FGD not detected. Entity selector is available, but input/output names must be entered manually.
+                            Portal 2 FGD not detected. Entity selector is
+                            available, but input/output names must be entered
+                            manually.
                         </Alert>
                     )}
 
@@ -831,20 +836,26 @@ function InputOutputConfigDialog({
                                                             value={enableInput}
                                                             onChange={(e) =>
                                                                 setEnableInput(
-                                                                    e.target.value,
+                                                                    e.target
+                                                                        .value,
                                                                 )
                                                             }
-                                                            disabled={!enableEntity}
+                                                            disabled={
+                                                                !enableEntity
+                                                            }
                                                             size="small"
                                                             sx={{
-                                                                minWidth: "180px",
+                                                                minWidth:
+                                                                    "180px",
                                                                 height: "56px",
                                                             }}>
                                                             {getAvailableInputsForEntity(
                                                                 enableEntity,
                                                             ).map((input) => (
                                                                 <MenuItem
-                                                                    key={input.name}
+                                                                    key={
+                                                                        input.name
+                                                                    }
                                                                     value={
                                                                         input.name
                                                                     }>
@@ -858,7 +869,9 @@ function InputOutputConfigDialog({
                                                                                 "space-between",
                                                                             width: "100%",
                                                                         }}>
-                                                                        {input.name}
+                                                                        {
+                                                                            input.name
+                                                                        }
                                                                         {input.needsParam && (
                                                                             <EditNote
                                                                                 sx={{
@@ -878,14 +891,18 @@ function InputOutputConfigDialog({
                                                             value={enableInput}
                                                             onChange={(e) =>
                                                                 setEnableInput(
-                                                                    e.target.value,
+                                                                    e.target
+                                                                        .value,
                                                                 )
                                                             }
-                                                            disabled={!enableEntity}
+                                                            disabled={
+                                                                !enableEntity
+                                                            }
                                                             placeholder="InputName"
                                                             size="small"
                                                             sx={{
-                                                                minWidth: "180px",
+                                                                minWidth:
+                                                                    "180px",
                                                                 height: "56px",
                                                             }}
                                                         />
@@ -902,15 +919,19 @@ function InputOutputConfigDialog({
                                                                 )
                                                             }
                                                             placeholder={
-                                                                hasFgdData && inputNeedsParam(
+                                                                hasFgdData &&
+                                                                inputNeedsParam(
                                                                     enableEntity,
                                                                     enableInput,
                                                                 )
                                                                     ? "param"
-                                                                    : hasFgdData ? "not required" : "optional"
+                                                                    : hasFgdData
+                                                                      ? "not required"
+                                                                      : "optional"
                                                             }
                                                             disabled={
-                                                                hasFgdData && !inputNeedsParam(
+                                                                hasFgdData &&
+                                                                !inputNeedsParam(
                                                                     enableEntity,
                                                                     enableInput,
                                                                 )
@@ -1094,7 +1115,8 @@ function InputOutputConfigDialog({
                                                             value={disableInput}
                                                             onChange={(e) =>
                                                                 setDisableInput(
-                                                                    e.target.value,
+                                                                    e.target
+                                                                        .value,
                                                                 )
                                                             }
                                                             disabled={
@@ -1102,14 +1124,17 @@ function InputOutputConfigDialog({
                                                             }
                                                             size="small"
                                                             sx={{
-                                                                minWidth: "180px",
+                                                                minWidth:
+                                                                    "180px",
                                                                 height: "56px",
                                                             }}>
                                                             {getAvailableInputsForEntity(
                                                                 disableEntity,
                                                             ).map((input) => (
                                                                 <MenuItem
-                                                                    key={input.name}
+                                                                    key={
+                                                                        input.name
+                                                                    }
                                                                     value={
                                                                         input.name
                                                                     }>
@@ -1123,7 +1148,9 @@ function InputOutputConfigDialog({
                                                                                 "space-between",
                                                                             width: "100%",
                                                                         }}>
-                                                                        {input.name}
+                                                                        {
+                                                                            input.name
+                                                                        }
                                                                         {input.needsParam && (
                                                                             <EditNote
                                                                                 sx={{
@@ -1143,14 +1170,18 @@ function InputOutputConfigDialog({
                                                             value={disableInput}
                                                             onChange={(e) =>
                                                                 setDisableInput(
-                                                                    e.target.value,
+                                                                    e.target
+                                                                        .value,
                                                                 )
                                                             }
-                                                            disabled={!disableEntity}
+                                                            disabled={
+                                                                !disableEntity
+                                                            }
                                                             placeholder="InputName"
                                                             size="small"
                                                             sx={{
-                                                                minWidth: "180px",
+                                                                minWidth:
+                                                                    "180px",
                                                                 height: "56px",
                                                             }}
                                                         />
@@ -1167,15 +1198,19 @@ function InputOutputConfigDialog({
                                                                 )
                                                             }
                                                             placeholder={
-                                                                hasFgdData && inputNeedsParam(
+                                                                hasFgdData &&
+                                                                inputNeedsParam(
                                                                     disableEntity,
                                                                     disableInput,
                                                                 )
                                                                     ? "param"
-                                                                    : hasFgdData ? "not required" : "optional"
+                                                                    : hasFgdData
+                                                                      ? "not required"
+                                                                      : "optional"
                                                             }
                                                             disabled={
-                                                                hasFgdData && !inputNeedsParam(
+                                                                hasFgdData &&
+                                                                !inputNeedsParam(
                                                                     disableEntity,
                                                                     disableInput,
                                                                 )
@@ -1437,54 +1472,62 @@ function InputOutputConfigDialog({
                                                                 }}>
                                                                 {getAvailableInputsForEntity(
                                                                     secEnableEntity,
-                                                                ).map((input) => (
-                                                                    <MenuItem
-                                                                        key={
-                                                                            input.name
-                                                                        }
-                                                                        value={
-                                                                            input.name
-                                                                        }>
-                                                                        <Box
-                                                                            sx={{
-                                                                                display:
-                                                                                    "flex",
-                                                                                alignItems:
-                                                                                    "center",
-                                                                                justifyContent:
-                                                                                    "space-between",
-                                                                                width: "100%",
-                                                                            }}>
-                                                                            {
+                                                                ).map(
+                                                                    (input) => (
+                                                                        <MenuItem
+                                                                            key={
                                                                                 input.name
                                                                             }
-                                                                            {input.needsParam && (
-                                                                                <EditNote
-                                                                                    sx={{
-                                                                                        fontSize: 16,
-                                                                                        opacity: 0.6,
-                                                                                        color: "text.secondary",
-                                                                                    }}
-                                                                                />
-                                                                            )}
-                                                                        </Box>
-                                                                    </MenuItem>
-                                                                ))}
+                                                                            value={
+                                                                                input.name
+                                                                            }>
+                                                                            <Box
+                                                                                sx={{
+                                                                                    display:
+                                                                                        "flex",
+                                                                                    alignItems:
+                                                                                        "center",
+                                                                                    justifyContent:
+                                                                                        "space-between",
+                                                                                    width: "100%",
+                                                                                }}>
+                                                                                {
+                                                                                    input.name
+                                                                                }
+                                                                                {input.needsParam && (
+                                                                                    <EditNote
+                                                                                        sx={{
+                                                                                            fontSize: 16,
+                                                                                            opacity: 0.6,
+                                                                                            color: "text.secondary",
+                                                                                        }}
+                                                                                    />
+                                                                                )}
+                                                                            </Box>
+                                                                        </MenuItem>
+                                                                    ),
+                                                                )}
                                                             </TextField>
                                                         ) : (
                                                             <TextField
                                                                 label="Enable Input (B)"
-                                                                value={secEnableInput}
+                                                                value={
+                                                                    secEnableInput
+                                                                }
                                                                 onChange={(e) =>
                                                                     setSecEnableInput(
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                     )
                                                                 }
-                                                                disabled={!secEnableEntity}
+                                                                disabled={
+                                                                    !secEnableEntity
+                                                                }
                                                                 placeholder="InputName"
                                                                 size="small"
                                                                 sx={{
-                                                                    minWidth: "180px",
+                                                                    minWidth:
+                                                                        "180px",
                                                                     height: "56px",
                                                                 }}
                                                             />
@@ -1503,15 +1546,19 @@ function InputOutputConfigDialog({
                                                                     )
                                                                 }
                                                                 placeholder={
-                                                                    hasFgdData && inputNeedsParam(
+                                                                    hasFgdData &&
+                                                                    inputNeedsParam(
                                                                         secEnableEntity,
                                                                         secEnableInput,
                                                                     )
                                                                         ? "param"
-                                                                        : hasFgdData ? "not required" : "optional"
+                                                                        : hasFgdData
+                                                                          ? "not required"
+                                                                          : "optional"
                                                                 }
                                                                 disabled={
-                                                                    hasFgdData && !inputNeedsParam(
+                                                                    hasFgdData &&
+                                                                    !inputNeedsParam(
                                                                         secEnableEntity,
                                                                         secEnableInput,
                                                                     )
@@ -1726,54 +1773,62 @@ function InputOutputConfigDialog({
                                                                 }}>
                                                                 {getAvailableInputsForEntity(
                                                                     secDisableEntity,
-                                                                ).map((input) => (
-                                                                    <MenuItem
-                                                                        key={
-                                                                            input.name
-                                                                        }
-                                                                        value={
-                                                                            input.name
-                                                                        }>
-                                                                        <Box
-                                                                            sx={{
-                                                                                display:
-                                                                                    "flex",
-                                                                                alignItems:
-                                                                                    "center",
-                                                                                justifyContent:
-                                                                                    "space-between",
-                                                                                width: "100%",
-                                                                            }}>
-                                                                            {
+                                                                ).map(
+                                                                    (input) => (
+                                                                        <MenuItem
+                                                                            key={
                                                                                 input.name
                                                                             }
-                                                                            {input.needsParam && (
-                                                                                <EditNote
-                                                                                    sx={{
-                                                                                        fontSize: 16,
-                                                                                        opacity: 0.6,
-                                                                                        color: "text.secondary",
-                                                                                    }}
-                                                                                />
-                                                                            )}
-                                                                        </Box>
-                                                                    </MenuItem>
-                                                                ))}
+                                                                            value={
+                                                                                input.name
+                                                                            }>
+                                                                            <Box
+                                                                                sx={{
+                                                                                    display:
+                                                                                        "flex",
+                                                                                    alignItems:
+                                                                                        "center",
+                                                                                    justifyContent:
+                                                                                        "space-between",
+                                                                                    width: "100%",
+                                                                                }}>
+                                                                                {
+                                                                                    input.name
+                                                                                }
+                                                                                {input.needsParam && (
+                                                                                    <EditNote
+                                                                                        sx={{
+                                                                                            fontSize: 16,
+                                                                                            opacity: 0.6,
+                                                                                            color: "text.secondary",
+                                                                                        }}
+                                                                                    />
+                                                                                )}
+                                                                            </Box>
+                                                                        </MenuItem>
+                                                                    ),
+                                                                )}
                                                             </TextField>
                                                         ) : (
                                                             <TextField
                                                                 label="Disable Input (B)"
-                                                                value={secDisableInput}
+                                                                value={
+                                                                    secDisableInput
+                                                                }
                                                                 onChange={(e) =>
                                                                     setSecDisableInput(
-                                                                        e.target.value,
+                                                                        e.target
+                                                                            .value,
                                                                     )
                                                                 }
-                                                                disabled={!secDisableEntity}
+                                                                disabled={
+                                                                    !secDisableEntity
+                                                                }
                                                                 placeholder="InputName"
                                                                 size="small"
                                                                 sx={{
-                                                                    minWidth: "180px",
+                                                                    minWidth:
+                                                                        "180px",
                                                                     height: "56px",
                                                                 }}
                                                             />
@@ -1792,15 +1847,19 @@ function InputOutputConfigDialog({
                                                                     )
                                                                 }
                                                                 placeholder={
-                                                                    hasFgdData && inputNeedsParam(
+                                                                    hasFgdData &&
+                                                                    inputNeedsParam(
                                                                         secDisableEntity,
                                                                         secDisableInput,
                                                                     )
                                                                         ? "param"
-                                                                        : hasFgdData ? "not required" : "optional"
+                                                                        : hasFgdData
+                                                                          ? "not required"
+                                                                          : "optional"
                                                                 }
                                                                 disabled={
-                                                                    hasFgdData && !inputNeedsParam(
+                                                                    hasFgdData &&
+                                                                    !inputNeedsParam(
                                                                         secDisableEntity,
                                                                         secDisableInput,
                                                                     )
@@ -2046,7 +2105,9 @@ function InputOutputConfigDialog({
                                                                 e.target.value,
                                                             )
                                                         }
-                                                        disabled={!activateEntity}
+                                                        disabled={
+                                                            !activateEntity
+                                                        }
                                                         size="small"
                                                         sx={{
                                                             minWidth: "180px",
@@ -2056,8 +2117,12 @@ function InputOutputConfigDialog({
                                                             activateEntity,
                                                         ).map((output) => (
                                                             <MenuItem
-                                                                key={output.name}
-                                                                value={output.name}>
+                                                                key={
+                                                                    output.name
+                                                                }
+                                                                value={
+                                                                    output.name
+                                                                }>
                                                                 <Box
                                                                     sx={{
                                                                         display:
@@ -2068,7 +2133,9 @@ function InputOutputConfigDialog({
                                                                             "space-between",
                                                                         width: "100%",
                                                                     }}>
-                                                                    {output.name}
+                                                                    {
+                                                                        output.name
+                                                                    }
                                                                     {output.needsParam && (
                                                                         <EditNote
                                                                             sx={{
@@ -2091,7 +2158,9 @@ function InputOutputConfigDialog({
                                                                 e.target.value,
                                                             )
                                                         }
-                                                        disabled={!activateEntity}
+                                                        disabled={
+                                                            !activateEntity
+                                                        }
                                                         placeholder="OutputName"
                                                         size="small"
                                                         sx={{
@@ -2111,15 +2180,19 @@ function InputOutputConfigDialog({
                                                             )
                                                         }
                                                         placeholder={
-                                                            hasFgdData && outputNeedsParam(
+                                                            hasFgdData &&
+                                                            outputNeedsParam(
                                                                 activateEntity,
                                                                 activateOutput,
                                                             )
                                                                 ? "param"
-                                                                : hasFgdData ? "not required" : "optional"
+                                                                : hasFgdData
+                                                                  ? "not required"
+                                                                  : "optional"
                                                         }
                                                         disabled={
-                                                            hasFgdData && !outputNeedsParam(
+                                                            hasFgdData &&
+                                                            !outputNeedsParam(
                                                                 activateEntity,
                                                                 activateOutput,
                                                             )
@@ -2131,7 +2204,6 @@ function InputOutputConfigDialog({
                                                         }}
                                                     />
                                                 </Tooltip>
-
                                             </Box>
                                         </Box>
                                     </CardContent>
@@ -2256,7 +2328,9 @@ function InputOutputConfigDialog({
                                                                 e.target.value,
                                                             )
                                                         }
-                                                        disabled={!deactivateEntity}
+                                                        disabled={
+                                                            !deactivateEntity
+                                                        }
                                                         size="small"
                                                         sx={{
                                                             minWidth: "180px",
@@ -2266,8 +2340,12 @@ function InputOutputConfigDialog({
                                                             deactivateEntity,
                                                         ).map((output) => (
                                                             <MenuItem
-                                                                key={output.name}
-                                                                value={output.name}>
+                                                                key={
+                                                                    output.name
+                                                                }
+                                                                value={
+                                                                    output.name
+                                                                }>
                                                                 <Box
                                                                     sx={{
                                                                         display:
@@ -2278,7 +2356,9 @@ function InputOutputConfigDialog({
                                                                             "space-between",
                                                                         width: "100%",
                                                                     }}>
-                                                                    {output.name}
+                                                                    {
+                                                                        output.name
+                                                                    }
                                                                     {output.needsParam && (
                                                                         <EditNote
                                                                             sx={{
@@ -2301,7 +2381,9 @@ function InputOutputConfigDialog({
                                                                 e.target.value,
                                                             )
                                                         }
-                                                        disabled={!deactivateEntity}
+                                                        disabled={
+                                                            !deactivateEntity
+                                                        }
                                                         placeholder="OutputName"
                                                         size="small"
                                                         sx={{
@@ -2321,15 +2403,19 @@ function InputOutputConfigDialog({
                                                             )
                                                         }
                                                         placeholder={
-                                                            hasFgdData && outputNeedsParam(
+                                                            hasFgdData &&
+                                                            outputNeedsParam(
                                                                 deactivateEntity,
                                                                 deactivateOutput,
                                                             )
                                                                 ? "param"
-                                                                : hasFgdData ? "not required" : "optional"
+                                                                : hasFgdData
+                                                                  ? "not required"
+                                                                  : "optional"
                                                         }
                                                         disabled={
-                                                            hasFgdData && !outputNeedsParam(
+                                                            hasFgdData &&
+                                                            !outputNeedsParam(
                                                                 deactivateEntity,
                                                                 deactivateOutput,
                                                             )
@@ -2341,7 +2427,6 @@ function InputOutputConfigDialog({
                                                         }}
                                                     />
                                                 </Tooltip>
-
                                             </Box>
                                         </Box>
                                     </CardContent>
@@ -2719,25 +2804,49 @@ function Inputs({ item, formData, onUpdateInputs, onUpdateOutputs }) {
             </Tabs>
 
             {/* Validation warnings for entity issues */}
-            {(validationIssues.unnamedEntities.length > 0 || validationIssues.invalidNames.length > 0) && (
+            {(validationIssues.unnamedEntities.length > 0 ||
+                validationIssues.invalidNames.length > 0) && (
                 <Stack spacing={2} sx={{ mb: 2 }}>
                     {validationIssues.unnamedEntities.length > 0 && (
                         <Alert severity="warning" icon={<Warning />}>
                             <AlertTitle>Unnamed Entities Detected</AlertTitle>
                             <Typography variant="body2" sx={{ mb: 1 }}>
-                                {validationIssues.unnamedEntities.length} entit{validationIssues.unnamedEntities.length === 1 ? 'y' : 'ies'} in your instance{validationIssues.unnamedEntities.length > 1 ? 's' : ''} do not have a targetname.
-                                These entities cannot be used for inputs/outputs.
+                                {validationIssues.unnamedEntities.length} entit
+                                {validationIssues.unnamedEntities.length === 1
+                                    ? "y"
+                                    : "ies"}{" "}
+                                in your instance
+                                {validationIssues.unnamedEntities.length > 1
+                                    ? "s"
+                                    : ""}{" "}
+                                do not have a targetname. These entities cannot
+                                be used for inputs/outputs.
                             </Typography>
-                            <Typography variant="body2" color="text.secondary" sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
-                                {validationIssues.unnamedEntities.map((e, i) => (
-                                    <span key={i}>
-                                        {e.classname} (instance {e.instanceIndex})
-                                        {i < validationIssues.unnamedEntities.length - 1 ? ', ' : ''}
-                                    </span>
-                                ))}
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{
+                                    fontFamily: "monospace",
+                                    fontSize: "0.75rem",
+                                }}>
+                                {validationIssues.unnamedEntities.map(
+                                    (e, i) => (
+                                        <span key={i}>
+                                            {e.classname} (instance{" "}
+                                            {e.instanceIndex})
+                                            {i <
+                                            validationIssues.unnamedEntities
+                                                .length -
+                                                1
+                                                ? ", "
+                                                : ""}
+                                        </span>
+                                    ),
+                                )}
                             </Typography>
                             <Typography variant="body2" sx={{ mt: 1 }}>
-                                Open your instance VMF in Hammer and add a targetname to these entities.
+                                Open your instance VMF in Hammer and add a
+                                targetname to these entities.
                             </Typography>
                         </Alert>
                     )}
@@ -2750,27 +2859,53 @@ function Inputs({ item, formData, onUpdateInputs, onUpdateOutputs }) {
                                 <Button
                                     color="inherit"
                                     size="small"
-                                    startIcon={fixingNames ? <CircularProgress size={16} color="inherit" /> : <Build />}
+                                    startIcon={
+                                        fixingNames ? (
+                                            <CircularProgress
+                                                size={16}
+                                                color="inherit"
+                                            />
+                                        ) : (
+                                            <Build />
+                                        )
+                                    }
                                     onClick={handleFixEntityNames}
-                                    disabled={fixingNames}
-                                >
+                                    disabled={fixingNames}>
                                     {fixingNames ? "Fixing..." : "Fix All"}
                                 </Button>
-                            }
-                        >
+                            }>
                             <AlertTitle>Invalid Entity Names</AlertTitle>
                             <Typography variant="body2" sx={{ mb: 1 }}>
-                                {validationIssues.invalidNames.length} entit{validationIssues.invalidNames.length === 1 ? 'y' : 'ies'} ha{validationIssues.invalidNames.length === 1 ? 's' : 've'} spaces in their targetname, which is invalid.
+                                {validationIssues.invalidNames.length} entit
+                                {validationIssues.invalidNames.length === 1
+                                    ? "y"
+                                    : "ies"}{" "}
+                                ha
+                                {validationIssues.invalidNames.length === 1
+                                    ? "s"
+                                    : "ve"}{" "}
+                                spaces in their targetname, which is invalid.
                             </Typography>
-                            <Box sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
+                            <Box
+                                sx={{
+                                    fontFamily: "monospace",
+                                    fontSize: "0.75rem",
+                                }}>
                                 {validationIssues.invalidNames.map((e, i) => (
-                                    <Typography key={i} variant="body2" sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
+                                    <Typography
+                                        key={i}
+                                        variant="body2"
+                                        sx={{
+                                            fontFamily: "monospace",
+                                            fontSize: "0.75rem",
+                                        }}>
                                         "{e.name}" → "{e.fixedName}"
                                     </Typography>
                                 ))}
                             </Box>
                             <Typography variant="body2" sx={{ mt: 1 }}>
-                                Click "Fix All" to automatically replace spaces with underscores in the VMF files.
+                                Click "Fix All" to automatically replace spaces
+                                with underscores in the VMF files.
                             </Typography>
                         </Alert>
                     )}

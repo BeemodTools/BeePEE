@@ -11,7 +11,9 @@ const SignageContext = createContext()
 export const useSignageContext = () => {
     const context = useContext(SignageContext)
     if (!context) {
-        throw new Error("useSignageContext must be used within a SignageProvider")
+        throw new Error(
+            "useSignageContext must be used within a SignageProvider",
+        )
     }
     return context
 }
@@ -75,6 +77,8 @@ export const SignageProvider = ({ children }) => {
     }
 
     return (
-        <SignageContext.Provider value={value}>{children}</SignageContext.Provider>
+        <SignageContext.Provider value={value}>
+            {children}
+        </SignageContext.Provider>
     )
 }

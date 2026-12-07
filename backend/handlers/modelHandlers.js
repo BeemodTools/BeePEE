@@ -32,7 +32,8 @@ function withMadeModels(current, staged) {
             // Every SubType of a variable's models has the item's name
             ...((index === 0 || subType.Name === madeName) &&
                 nowFirst.Name !== undefined && { Name: nowFirst.Name }),
-            ...(index === 0 && nowFirst.Palette && { Palette: nowFirst.Palette }),
+            ...(index === 0 &&
+                nowFirst.Palette && { Palette: nowFirst.Palette }),
         }
     })
     const { SubType: _subType, SubTypeProperty: _property, ...rest } = editor
@@ -163,58 +164,70 @@ function register(ipcMain, mainWindow) {
     )
 
     // Save staged editoritems (from model generation)
-    ipcMain.handle("save-staged-editoritems", async (event, { itemId, stagedEditorItems, hasObjFiles = false }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-            if (!item) throw new Error("Item not found")
+    ipcMain.handle(
+        "save-staged-editoritems",
+        async (event, { itemId, stagedEditorItems, hasObjFiles = false }) => {
+            try {
+                const item = packages
+                    .flatMap((p) => p.items)
+                    .find((i) => i.id === itemId)
+                if (!item) throw new Error("Item not found")
 
-            if (!stagedEditorItems) {
-                throw new Error("No staged editoritems provided")
-            }
+                if (!stagedEditorItems) {
+                    throw new Error("No staged editoritems provided")
+                }
 
-            item.saveEditorItems(
-                withMadeModels(item.getEditorItems(), stagedEditorItems),
-            )
+                item.saveEditorItems(
+                    withMadeModels(item.getEditorItems(), stagedEditorItems),
+                )
 
-            // Check if a custom model was added
-            const subType = stagedEditorItems?.Item?.Editor?.SubType
-            const subTypes = Array.isArray(subType) ? subType : [subType]
+                // Check if a custom model was added
+                const subType = stagedEditorItems?.Item?.Editor?.SubType
+                const subTypes = Array.isArray(subType) ? subType : [subType]
 
-            let hasValidCustomModel = false
-            for (const st of subTypes) {
-                if (!st?.Model?.ModelName) continue
+                let hasValidCustomModel = false
+                for (const st of subTypes) {
+                    if (!st?.Model?.ModelName) continue
 
-                const modelName = st.Model.ModelName
-                if (typeof modelName === 'string' && modelName.startsWith('bpee/')) {
-                    const modelPath = path.join(item.packagePath, "resources", "models", "props_map_editor", modelName)
+                    const modelName = st.Model.ModelName
+                    if (
+                        typeof modelName === "string" &&
+                        modelName.startsWith("bpee/")
+                    ) {
+                        const modelPath = path.join(
+                            item.packagePath,
+                            "resources",
+                            "models",
+                            "props_map_editor",
+                            modelName,
+                        )
 
-                    if (fs.existsSync(modelPath) && hasObjFiles) {
-                        hasValidCustomModel = true
-                        break
+                        if (fs.existsSync(modelPath) && hasObjFiles) {
+                            hasValidCustomModel = true
+                            break
+                        }
                     }
                 }
+
+                if (hasValidCustomModel) {
+                    item.updateMetadata({ hasCustomModel: true })
+                }
+
+                const updatedItem = item.toJSONWithExistence()
+                sendTo(mainWindow, "item-updated", updatedItem)
+                sendItemUpdateToEditor(itemId, updatedItem)
+
+                console.log(`Saved the staged editoritems of "${item.name}"`)
+                return { success: true }
+            } catch (error) {
+                console.error(
+                    `Failed to save the staged editoritems of item ${itemId}:`,
+                    error,
+                )
+                return { success: false, error: error.message }
             }
-
-            if (hasValidCustomModel) {
-                item.updateMetadata({ hasCustomModel: true })
-            }
-
-            const updatedItem = item.toJSONWithExistence()
-            sendTo(mainWindow, "item-updated", updatedItem)
-            sendItemUpdateToEditor(itemId, updatedItem)
-
-            console.log(`Saved the staged editoritems of "${item.name}"`)
-            return { success: true }
-        } catch (error) {
-            console.error(
-                `Failed to save the staged editoritems of item ${itemId}:`,
-                error,
-            )
-            return { success: false, error: error.message }
-        }
-    })
+        },
+    )
 
     // Copy staged model/material files from .bpee/ to resources/
     ipcMain.handle("copy-staged-model-files", async (event, { itemId }) => {
@@ -234,25 +247,39 @@ function register(ipcMain, mainWindow) {
             // Copy staged models
             const stagedModelsDir = path.join(stagingDir, "models")
             if (fs.existsSync(stagedModelsDir)) {
-                const targetModelsDir = path.join(packagePath, "resources", "models")
+                const targetModelsDir = path.join(
+                    packagePath,
+                    "resources",
+                    "models",
+                )
                 copyRecursive(stagedModelsDir, targetModelsDir, packagePath)
             }
 
             // Copy staged materials
             const stagedMaterialsDir = path.join(stagingDir, "materials")
             if (fs.existsSync(stagedMaterialsDir)) {
-                const targetMaterialsDir = path.join(packagePath, "resources", "materials")
-                copyRecursive(stagedMaterialsDir, targetMaterialsDir, packagePath)
+                const targetMaterialsDir = path.join(
+                    packagePath,
+                    "resources",
+                    "materials",
+                )
+                copyRecursive(
+                    stagedMaterialsDir,
+                    targetMaterialsDir,
+                    packagePath,
+                )
             }
 
             // Check if OBJ files exist in .bpee/{itemName}/models/
-            const itemName = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
+            const itemName = item.id
+                .replace(/[^a-zA-Z0-9_-]/g, "_")
+                .toLowerCase()
             const objModelsDir = path.join(stagingDir, itemName, "models")
             let hasObjFiles = false
 
             if (fs.existsSync(objModelsDir)) {
                 const files = fs.readdirSync(objModelsDir)
-                hasObjFiles = files.some(file => file.endsWith('.obj'))
+                hasObjFiles = files.some((file) => file.endsWith(".obj"))
             }
 
             // Clean up staging directory after successful copy
@@ -295,7 +322,11 @@ function copyRecursive(src, dest, packagePath) {
             fs.mkdirSync(dest, { recursive: true })
         }
         for (const file of fs.readdirSync(src)) {
-            copyRecursive(path.join(src, file), path.join(dest, file), packagePath)
+            copyRecursive(
+                path.join(src, file),
+                path.join(dest, file),
+                packagePath,
+            )
         }
     } else if (UNUSED_VTX.some((ext) => src.toLowerCase().endsWith(ext))) {
         return

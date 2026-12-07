@@ -173,7 +173,10 @@ function SignageDesignerPage() {
     }
 
     const sanitizedId =
-        name.trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase() || "NAME"
+        name
+            .trim()
+            .replace(/[^a-zA-Z0-9]/g, "")
+            .toUpperCase() || "NAME"
 
     return (
         <>
@@ -197,7 +200,13 @@ function SignageDesignerPage() {
                     {editId ? "Save Signage" : "Name Your Signage"}
                 </DialogTitle>
                 <DialogContent>
-                    <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", pt: 0.5 }}>
+                    <Box
+                        sx={{
+                            display: "flex",
+                            gap: 2,
+                            alignItems: "flex-start",
+                            pt: 0.5,
+                        }}>
                         <Box
                             sx={{
                                 p: 0.75,
@@ -222,7 +231,11 @@ function SignageDesignerPage() {
                                 placeholder="e.g. Reflection Cube"
                                 onChange={(e) => setName(e.target.value)}
                                 onKeyDown={(e) => {
-                                    if (e.key === "Enter" && name.trim() && !isCreating) {
+                                    if (
+                                        e.key === "Enter" &&
+                                        name.trim() &&
+                                        !isCreating
+                                    ) {
                                         handleCreate()
                                     }
                                 }}
@@ -230,8 +243,13 @@ function SignageDesignerPage() {
                             <Typography
                                 variant="caption"
                                 color="text.disabled"
-                                sx={{ fontFamily: "ui-monospace, Consolas, monospace" }}>
-                                {editId ? `ID: ${editId}` : `ID: SIGN_BPEE_${sanitizedId}_####`}
+                                sx={{
+                                    fontFamily:
+                                        "ui-monospace, Consolas, monospace",
+                                }}>
+                                {editId
+                                    ? `ID: ${editId}`
+                                    : `ID: SIGN_BPEE_${sanitizedId}_####`}
                             </Typography>
                         </Stack>
                     </Box>
@@ -262,11 +280,7 @@ function SignageDesignerPage() {
                             ) : null
                         }
                         sx={{ minWidth: 80 }}>
-                        {isCreating
-                            ? "Saving..."
-                            : editId
-                              ? "Save"
-                              : "Create"}
+                        {isCreating ? "Saving..." : editId ? "Save" : "Create"}
                     </Button>
                 </DialogActions>
             </Dialog>

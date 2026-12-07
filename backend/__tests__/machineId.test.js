@@ -44,7 +44,9 @@ describe("BeePEE's ID for the PC", () => {
     const envSalt = process.env.SALT
 
     beforeEach(() => {
-        mockUserData = fs.mkdtempSync(path.join(os.tmpdir(), "beepee-machine-id-"))
+        mockUserData = fs.mkdtempSync(
+            path.join(os.tmpdir(), "beepee-machine-id-"),
+        )
         mockReadPcId = null
         mockSalt = "test-salt"
         delete process.env.SALT

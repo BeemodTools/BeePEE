@@ -62,8 +62,17 @@ function register(ipcMain, mainWindow) {
     ipcMain.handle("get-vbsp-prefabs", async () => {
         try {
             // Check both dev and packaged paths
-            const devPath = path.join(__dirname, "..", "prefabs", "vbsp_prefabs.json")
-            const packagedPath = path.join(process.resourcesPath || "", "prefabs", "vbsp_prefabs.json")
+            const devPath = path.join(
+                __dirname,
+                "..",
+                "prefabs",
+                "vbsp_prefabs.json",
+            )
+            const packagedPath = path.join(
+                process.resourcesPath || "",
+                "prefabs",
+                "vbsp_prefabs.json",
+            )
 
             let prefabsPath = null
             if (fs.existsSync(devPath)) {
@@ -76,7 +85,9 @@ function register(ipcMain, mainWindow) {
                 return { success: false, error: "Prefabs file not found" }
             }
 
-            const prefabsData = JSON.parse(fs.readFileSync(prefabsPath, "utf-8"))
+            const prefabsData = JSON.parse(
+                fs.readFileSync(prefabsPath, "utf-8"),
+            )
             return { success: true, prefabs: prefabsData }
         } catch (error) {
             console.error("Failed to load VBSP prefabs:", error)

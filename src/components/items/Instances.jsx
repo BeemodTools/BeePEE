@@ -227,11 +227,14 @@ function Instances({
                 // machine (custom ones are packed when the item is saved)
                 setIsCheckingAssets(true)
                 const filesWithMissingAssets = []
-                const successfulFiles = result.files.filter(f => f.success)
+                const successfulFiles = result.files.filter((f) => f.success)
 
                 for (const fileResult of successfulFiles) {
                     try {
-                        const assetCheck = await window.package.checkVmfExternalAssets(fileResult.filePath)
+                        const assetCheck =
+                            await window.package.checkVmfExternalAssets(
+                                fileResult.filePath,
+                            )
                         const missingAssets = assetCheck.assets?.missing ?? []
                         if (assetCheck.success && missingAssets.length > 0) {
                             filesWithMissingAssets.push({
@@ -240,7 +243,10 @@ function Instances({
                             })
                         }
                     } catch (err) {
-                        console.warn(`Failed to check assets for ${fileResult.fileName}:`, err)
+                        console.warn(
+                            `Failed to check assets for ${fileResult.fileName}:`,
+                            err,
+                        )
                     }
                 }
                 setIsCheckingAssets(false)
@@ -326,12 +332,22 @@ function Instances({
         if (externalAssetsDialog.mode === "add") {
             addPendingInstances(externalAssetsDialog.pendingFiles)
         }
-        setExternalAssetsDialog({ open: false, files: [], pendingFiles: [], mode: "add" })
+        setExternalAssetsDialog({
+            open: false,
+            files: [],
+            pendingFiles: [],
+            mode: "add",
+        })
     }
 
     // Handle user canceling due to missing files
     const handleExternalAssetsCancel = () => {
-        setExternalAssetsDialog({ open: false, files: [], pendingFiles: [], mode: "add" })
+        setExternalAssetsDialog({
+            open: false,
+            files: [],
+            pendingFiles: [],
+            mode: "add",
+        })
     }
 
     // Asset type from its path, for the icons
@@ -345,11 +361,16 @@ function Instances({
     // Get icon for asset type
     const getAssetIcon = (type) => {
         switch (type) {
-            case "MODEL": return <ViewInArIcon fontSize="small" />
-            case "MATERIAL": return <ImageIcon fontSize="small" />
-            case "SOUND": return <MusicNoteIcon fontSize="small" />
-            case "SCRIPT": return <DescriptionIcon fontSize="small" />
-            default: return <DescriptionIcon fontSize="small" />
+            case "MODEL":
+                return <ViewInArIcon fontSize="small" />
+            case "MATERIAL":
+                return <ImageIcon fontSize="small" />
+            case "SOUND":
+                return <MusicNoteIcon fontSize="small" />
+            case "SCRIPT":
+                return <DescriptionIcon fontSize="small" />
+            default:
+                return <DescriptionIcon fontSize="small" />
         }
     }
 
@@ -376,7 +397,9 @@ function Instances({
     // Open the 3D view of what an instance has behind the item's surface (its
     // warning, clicked): a saved instance's, or the VMF of one added since
     const openBehindSurface = async (instance, isPending) => {
-        const fileName = String(instance.Name ?? "").split(/[\\/]/).pop()
+        const fileName = String(instance.Name ?? "")
+            .split(/[\\/]/)
+            .pop()
         try {
             const result = await window.package.showBehindSurface(item.id, {
                 ...(isPending
@@ -413,7 +436,10 @@ function Instances({
                 instanceIndex,
             )
             if (result.skipped) {
-                notify("warning", "Portal 2 wasn't found, so nothing was packed")
+                notify(
+                    "warning",
+                    "Portal 2 wasn't found, so nothing was packed",
+                )
             } else if (!result.success) {
                 notify("error", `Autopacking failed: ${result.error}`)
             } else if (result.packed > 0) {
@@ -1053,42 +1079,67 @@ function Instances({
                         color: "white",
                     },
                 }}>
-                <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <DialogTitle
+                    sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <WarningIcon color="warning" />
                     Missing Files
                 </DialogTitle>
                 <DialogContent>
                     <Alert severity="warning" sx={{ mb: 2 }}>
-                        These files don't exist or aren't mounted properly, so they'll be missing in game.
-                        If you have them, check that their folder is in Portal 2's search paths (gameinfo.txt),
-                        or that their VPK is mounted.
+                        These files don't exist or aren't mounted properly, so
+                        they'll be missing in game. If you have them, check that
+                        their folder is in Portal 2's search paths
+                        (gameinfo.txt), or that their VPK is mounted.
                     </Alert>
 
                     {externalAssetsDialog.files.map((file, fileIndex) => (
                         <Box key={fileIndex} sx={{ mb: 2 }}>
-                            <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>
+                            <Typography
+                                variant="subtitle1"
+                                sx={{ fontWeight: "bold", mb: 1 }}>
                                 {file.fileName}
                             </Typography>
-                            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ mb: 1 }}>
                                 {file.missingAssets.length} missing file(s)
                             </Typography>
-                            <List dense sx={{ bgcolor: "rgba(0,0,0,0.2)", borderRadius: 1, maxHeight: 200, overflow: "auto" }}>
-                                {file.missingAssets.slice(0, 20).map((asset, assetIndex) => (
-                                    <ListItem key={assetIndex}>
-                                        <ListItemIcon sx={{ minWidth: 36 }}>
-                                            {getAssetIcon(asset.type)}
-                                        </ListItemIcon>
-                                        <ListItemText
-                                            primary={asset.path}
-                                            secondary={asset.neededBy ? `Used by ${asset.neededBy}` : asset.type}
-                                            primaryTypographyProps={{
-                                                variant: "body2",
-                                                sx: { fontFamily: "monospace", fontSize: "0.75rem" }
-                                            }}
-                                            secondaryTypographyProps={{ variant: "caption" }}
-                                        />
-                                    </ListItem>
-                                ))}
+                            <List
+                                dense
+                                sx={{
+                                    bgcolor: "rgba(0,0,0,0.2)",
+                                    borderRadius: 1,
+                                    maxHeight: 200,
+                                    overflow: "auto",
+                                }}>
+                                {file.missingAssets
+                                    .slice(0, 20)
+                                    .map((asset, assetIndex) => (
+                                        <ListItem key={assetIndex}>
+                                            <ListItemIcon sx={{ minWidth: 36 }}>
+                                                {getAssetIcon(asset.type)}
+                                            </ListItemIcon>
+                                            <ListItemText
+                                                primary={asset.path}
+                                                secondary={
+                                                    asset.neededBy
+                                                        ? `Used by ${asset.neededBy}`
+                                                        : asset.type
+                                                }
+                                                primaryTypographyProps={{
+                                                    variant: "body2",
+                                                    sx: {
+                                                        fontFamily: "monospace",
+                                                        fontSize: "0.75rem",
+                                                    },
+                                                }}
+                                                secondaryTypographyProps={{
+                                                    variant: "caption",
+                                                }}
+                                            />
+                                        </ListItem>
+                                    ))}
                                 {file.missingAssets.length > 20 && (
                                     <ListItem>
                                         <ListItemText
@@ -1096,7 +1147,7 @@ function Instances({
                                             primaryTypographyProps={{
                                                 variant: "body2",
                                                 color: "text.secondary",
-                                                sx: { fontStyle: "italic" }
+                                                sx: { fontStyle: "italic" },
                                             }}
                                         />
                                     </ListItem>
@@ -1117,7 +1168,9 @@ function Instances({
                         onClick={handleExternalAssetsAcknowledge}
                         variant="contained"
                         color="warning">
-                        {externalAssetsDialog.mode === "add" ? "Add Anyway" : "OK"}
+                        {externalAssetsDialog.mode === "add"
+                            ? "Add Anyway"
+                            : "OK"}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -1151,7 +1204,10 @@ function Instances({
                     severity={autopackNotice.severity}
                     variant="filled"
                     onClose={() =>
-                        setAutopackNotice((notice) => ({ ...notice, open: false }))
+                        setAutopackNotice((notice) => ({
+                            ...notice,
+                            open: false,
+                        }))
                     }>
                     {autopackNotice.text}
                 </Alert>

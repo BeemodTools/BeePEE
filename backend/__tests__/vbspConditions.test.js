@@ -80,7 +80,9 @@ describe("VBSP conditions", () => {
                 Item: {
                     Type: "ITEM_BOMB",
                     Editor: { SubType: { Name: "Bomb" } },
-                    Exporting: { Instances: { 0: { Name: "instances/b.vmf" } } },
+                    Exporting: {
+                        Instances: { 0: { Name: "instances/b.vmf" } },
+                    },
                 },
             }),
         )
@@ -94,7 +96,10 @@ describe("VBSP conditions", () => {
             JSON.stringify({
                 ID: "TEST",
                 Name: "Test",
-                Item: { ID: "ITEM_BOMB", Version: { Styles: { BEE2_CLEAN: "bomb" } } },
+                Item: {
+                    ID: "ITEM_BOMB",
+                    Version: { Styles: { BEE2_CLEAN: "bomb" } },
+                },
             }),
         )
         const pkg = new Package(path.join(dir, "info.json"))
@@ -141,13 +146,20 @@ describe("VBSP conditions", () => {
         fs.writeFileSync(cfg, CONFIG)
         processVdfFiles(dir)
         expect(fs.readFileSync(cfg, "utf8")).toBe(CONFIG)
-        expect(fs.existsSync(path.join(itemDir, "vbsp_config.json"))).toBe(false)
+        expect(fs.existsSync(path.join(itemDir, "vbsp_config.json"))).toBe(
+            false,
+        )
     })
 
     test("are raw blocks: each one its condition's text, with the comment above it", () => {
         const blocks = rawBlocks(CONFIG)
-        expect(blocks.map((block) => block.type)).toEqual(["rawVbsp", "rawVbsp"])
-        expect(blocks[0].vdf).toMatch(/^\r\n\t\/\/ Bomb time from the cube type\r\n\t"Condition"/)
+        expect(blocks.map((block) => block.type)).toEqual([
+            "rawVbsp",
+            "rawVbsp",
+        ])
+        expect(blocks[0].vdf).toMatch(
+            /^\r\n\t\/\/ Bomb time from the cube type\r\n\t"Condition"/,
+        )
         expect(blocks[1].vdf).toMatch(/\t\t} \/\/ the end$/)
         expect(
             sameEntries(
@@ -164,11 +176,15 @@ describe("VBSP conditions", () => {
         expect(blocks).toHaveLength(2)
 
         item.saveConditions({ blocks })
-        expect(fs.readFileSync(cfg, "utf8")).toBe(`${GENERATED_HEADER}\r\n${CONFIG}`)
+        expect(fs.readFileSync(cfg, "utf8")).toBe(
+            `${GENERATED_HEADER}\r\n${CONFIG}`,
+        )
 
         // Saved again: one header
         item.saveConditions({ blocks: item.getConditions().blocks })
-        expect(fs.readFileSync(cfg, "utf8")).toBe(`${GENERATED_HEADER}\r\n${CONFIG}`)
+        expect(fs.readFileSync(cfg, "utf8")).toBe(
+            `${GENERATED_HEADER}\r\n${CONFIG}`,
+        )
     })
 
     test("change only in Conditions when blocks are moved, taken out or added", async () => {
@@ -177,9 +193,15 @@ describe("VBSP conditions", () => {
 
         item.saveConditions({ blocks: [second, NEW_BLOCK] })
         const text = fs.readFileSync(cfg, "utf8")
-        expect(sameEntries(otherSections(text), otherSections(CONFIG))).toBe(true)
-        expect(text.slice(text.indexOf('"DropperItems"'), text.indexOf('"Conditions"')))
-            .toBe(CONFIG.slice(0, CONFIG.indexOf('"Conditions"')))
+        expect(sameEntries(otherSections(text), otherSections(CONFIG))).toBe(
+            true,
+        )
+        expect(
+            text.slice(
+                text.indexOf('"DropperItems"'),
+                text.indexOf('"Conditions"'),
+            ),
+        ).toBe(CONFIG.slice(0, CONFIG.indexOf('"Conditions"')))
         const conditions = conditionsIn(text)
         expect(sameEntries([conditions[0]], parse(second.vdf))).toBe(true)
         expect(keyvalues(conditions[1].children)).toEqual([
@@ -228,10 +250,15 @@ describe("VBSP conditions", () => {
         item.saveConditions({ blocks: [] })
         const text = fs.readFileSync(cfg, "utf8")
         expect(conditionsIn(text)).toEqual([])
-        expect(sameEntries(otherSections(text), otherSections(CONFIG))).toBe(true)
+        expect(sameEntries(otherSections(text), otherSections(CONFIG))).toBe(
+            true,
+        )
         expect(item.getConditions().blocks).toEqual([])
 
-        fs.writeFileSync(cfg, '"Conditions"\n{\n\t"Condition" { "instance" "<ITEM_BOMB>" }\n}\n')
+        fs.writeFileSync(
+            cfg,
+            '"Conditions"\n{\n\t"Condition" { "instance" "<ITEM_BOMB>" }\n}\n',
+        )
         item.saveConditions({ blocks: [] })
         expect(fs.existsSync(cfg)).toBe(false)
     })
@@ -241,7 +268,11 @@ describe("VBSP conditions", () => {
         expect(item.getConditions()).toEqual({ blocks: [] })
         item.saveConditions({ blocks: [NEW_BLOCK] })
         const text = fs.readFileSync(cfg, "utf8")
-        expect(text.startsWith(`${GENERATED_HEADER}\n"Conditions"\n{\n\t"Condition"`)).toBe(true)
+        expect(
+            text.startsWith(
+                `${GENERATED_HEADER}\n"Conditions"\n{\n\t"Condition"`,
+            ),
+        ).toBe(true)
         expect(conditionsIn(text)).toHaveLength(1)
     })
 
@@ -330,8 +361,12 @@ describe("VBSP conditions", () => {
                     operator: "==",
                     value: "1",
                     thenBlocks: [
-                        block("addOverlay", { overlayName: "instances/o1.vmf" }),
-                        block("addOverlay", { overlayName: "instances/o2.vmf" }),
+                        block("addOverlay", {
+                            overlayName: "instances/o1.vmf",
+                        }),
+                        block("addOverlay", {
+                            overlayName: "instances/o2.vmf",
+                        }),
                     ],
                 }),
             ],
@@ -339,7 +374,10 @@ describe("VBSP conditions", () => {
         const instance = ["Instance", "<ITEM_BOMB>"]
         expect(keyvalues(conditionsIn(fs.readFileSync(cfg, "utf8")))).toEqual([
             // Results go in a Result block (BEE2 reads the rest as tests)
-            ["Condition", [instance, ["Result", [["setInstVar", "$start_open 1"]]]]],
+            [
+                "Condition",
+                [instance, ["Result", [["setInstVar", "$start_open 1"]]]],
+            ],
             [
                 "Condition",
                 [
@@ -360,9 +398,18 @@ describe("VBSP conditions", () => {
             ],
             [
                 "Condition",
-                [instance, ["Result", [["addGlobal", [["file", "instances/global.vmf"]]]]]],
+                [
+                    instance,
+                    [
+                        "Result",
+                        [["addGlobal", [["file", "instances/global.vmf"]]]],
+                    ],
+                ],
             ],
-            ["Condition", [instance, ["Result", [["offsetInstance", "0 0 64"]]]]],
+            [
+                "Condition",
+                [instance, ["Result", [["offsetInstance", "0 0 64"]]]],
+            ],
             ["Condition", [instance]],
             [
                 "Condition",
@@ -439,25 +486,39 @@ describe("VBSP conditions", () => {
             operator: "==",
             value: "1",
             thenBlocks: [
-                { id: "on", type: "changeInstance", instanceName: "instances/on.vmf" },
+                {
+                    id: "on",
+                    type: "changeInstance",
+                    instanceName: "instances/on.vmf",
+                },
             ],
             elseBlocks: [
-                { id: "off", type: "changeInstance", instanceName: "instances/off.vmf" },
+                {
+                    id: "off",
+                    type: "changeInstance",
+                    instanceName: "instances/off.vmf",
+                },
             ],
         }
         const style = {
             id: "style",
             type: "ifHasElse",
             value: "MyStyleVar",
-            thenBlocks: [{ id: "a", type: "addOverlay", overlayName: "instances/a.vmf" }],
-            elseBlocks: [{ id: "b", type: "addOverlay", overlayName: "instances/b.vmf" }],
+            thenBlocks: [
+                { id: "a", type: "addOverlay", overlayName: "instances/a.vmf" },
+            ],
+            elseBlocks: [
+                { id: "b", type: "addOverlay", overlayName: "instances/b.vmf" },
+            ],
         }
         const plainIf = {
             id: "plain",
             type: "if",
             variable: "$start_enabled",
             value: "1",
-            thenBlocks: [{ id: "c", type: "addOverlay", overlayName: "instances/c.vmf" }],
+            thenBlocks: [
+                { id: "c", type: "addOverlay", overlayName: "instances/c.vmf" },
+            ],
         }
         item.saveConditions({ blocks: [grate, style, plainIf] })
         const instance = ["Instance", "<ITEM_BOMB>"]
@@ -473,7 +534,10 @@ describe("VBSP conditions", () => {
                         "Condition",
                         [
                             ["instVar", "$start_enabled == 1"],
-                            ["Result", [["changeInstance", "instances/on.vmf"]]],
+                            [
+                                "Result",
+                                [["changeInstance", "instances/on.vmf"]],
+                            ],
                             ["Else", [["changeInstance", "instances/off.vmf"]]],
                         ],
                     ],
@@ -514,10 +578,18 @@ describe("VBSP conditions", () => {
             operator: "==",
             value: "1",
             thenBlocks: [
-                { id: "on", type: "changeInstance", instanceName: "instances/on.vmf" },
+                {
+                    id: "on",
+                    type: "changeInstance",
+                    instanceName: "instances/on.vmf",
+                },
             ],
             elseBlocks: [
-                { id: "off", type: "changeInstance", instanceName: "instances/off.vmf" },
+                {
+                    id: "off",
+                    type: "changeInstance",
+                    instanceName: "instances/off.vmf",
+                },
             ],
         }
         // As BeePEE wrote it up to 1.2.0-beta.4: BEE2 changed every other
@@ -557,7 +629,10 @@ describe("VBSP conditions", () => {
                         "Condition",
                         [
                             ["instVar", "$start_enabled == 1"],
-                            ["Result", [["changeInstance", "instances/on.vmf"]]],
+                            [
+                                "Result",
+                                [["changeInstance", "instances/on.vmf"]],
+                            ],
                             ["Else", [["changeInstance", "instances/off.vmf"]]],
                         ],
                     ],
@@ -606,7 +681,10 @@ describe("VBSP conditions", () => {
             .find((entry) => entry.key === "Switch")
             .children.filter((entry) => entry.children)
         expect(keyvalues(cases)).toEqual([
-            ["$button_type = 0", [["changeInstance", "instances/weighted.vmf"]]],
+            [
+                "$button_type = 0",
+                [["changeInstance", "instances/weighted.vmf"]],
+            ],
             ["$button_type = 1", [["changeInstance", "instances/cube.vmf"]]],
         ])
     })

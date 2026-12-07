@@ -218,13 +218,20 @@ function StyleTile({
                         justifyContent: "center",
                         overflow: "hidden",
                         cursor: "pointer",
-                        "&:hover": { outline: "2px solid", outlineColor: "primary.main" },
+                        "&:hover": {
+                            outline: "2px solid",
+                            outlineColor: "primary.main",
+                        },
                     }}>
                     {shown ? (
                         <img
                             src={shown}
                             alt=""
-                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                            style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "contain",
+                            }}
                         />
                     ) : (
                         <Add sx={{ fontSize: 28, color: "text.disabled" }} />
@@ -327,22 +334,23 @@ function StyleTile({
                         <ListItemText>Stop inheriting</ListItemText>
                     </MenuItem>
                 )}
-                {exists && !isDefault && [
-                    <Divider key="d" />,
-                    <MenuItem
-                        key="rm"
-                        onClick={() => {
-                            setMenuAnchor(null)
-                            onRemove(styleId)
-                        }}>
-                        <ListItemIcon>
-                            <Delete fontSize="small" color="error" />
-                        </ListItemIcon>
-                        <ListItemText sx={{ color: "error.main" }}>
-                            Remove from signage
-                        </ListItemText>
-                    </MenuItem>,
-                ]}
+                {exists &&
+                    !isDefault && [
+                        <Divider key="d" />,
+                        <MenuItem
+                            key="rm"
+                            onClick={() => {
+                                setMenuAnchor(null)
+                                onRemove(styleId)
+                            }}>
+                            <ListItemIcon>
+                                <Delete fontSize="small" color="error" />
+                            </ListItemIcon>
+                            <ListItemText sx={{ color: "error.main" }}>
+                                Remove from signage
+                            </ListItemText>
+                        </MenuItem>,
+                    ]}
             </Menu>
             <Menu
                 anchorEl={inheritAnchor}
@@ -417,9 +425,11 @@ function StyleTile({
                             />
                         }
                         label={
-                            <Typography variant="caption" color="text.secondary">
-                                Remember my choice (change it later in
-                                Settings &gt; Signage)
+                            <Typography
+                                variant="caption"
+                                color="text.secondary">
+                                Remember my choice (change it later in Settings
+                                &gt; Signage)
                             </Typography>
                         }
                     />
@@ -442,7 +452,9 @@ function CustomStyleDialog({ open, usedStyleIds, onAdd, onClose }) {
     // Map the text back to a style ID: matches a catalog name or ID first
     // ("clean original" -> BEE2_CLEAN_ORIGINAL), also the old "Name (ID)"
     // label format, otherwise normalizes it as a custom ID.
-    const trimmed = input.trim().replace(/^(.+?)\s*\((BEE2_[A-Z0-9_]+)\)$/i, "$2")
+    const trimmed = input
+        .trim()
+        .replace(/^(.+?)\s*\((BEE2_[A-Z0-9_]+)\)$/i, "$2")
     const known = STYLE_CATALOG.find(
         ([id, label]) =>
             label.toLowerCase() === trimmed.toLowerCase() ||
@@ -490,7 +502,10 @@ function CustomStyleDialog({ open, usedStyleIds, onAdd, onClose }) {
                 </Stack>
             </DialogContent>
             <DialogActions>
-                <Button variant="outlined" onClick={onClose} sx={{ minWidth: 80 }}>
+                <Button
+                    variant="outlined"
+                    onClick={onClose}
+                    sx={{ minWidth: 80 }}>
                     Cancel
                 </Button>
                 <Button
@@ -658,7 +673,8 @@ function SignageStyles({
             <Box
                 sx={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
+                    gridTemplateColumns:
+                        "repeat(auto-fill, minmax(150px, 1fr))",
                     gap: 2,
                 }}>
                 {tileIds.map((id) => (
@@ -713,10 +729,10 @@ function SignageStyles({
                 variant="caption"
                 color="text.secondary"
                 sx={{ display: "block", mt: 2 }}>
-                Clean is the default: styles you don't add fall back to its
-                icon in BEE2. Click a tile to set its image, or drop a PNG
-                onto it. The ⋮ menu links a style to another style's icon or
-                opens the designer (Clean-plate styles).
+                Clean is the default: styles you don't add fall back to its icon
+                in BEE2. Click a tile to set its image, or drop a PNG onto it.
+                The ⋮ menu links a style to another style's icon or opens the
+                designer (Clean-plate styles).
             </Typography>
 
             <CustomStyleDialog

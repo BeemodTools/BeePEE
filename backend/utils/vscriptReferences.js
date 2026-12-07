@@ -59,8 +59,7 @@ function underFolder(folder, value, extension) {
         .toLowerCase()
     if (!file) return null
     if (!file.startsWith(`${folder}/`)) file = `${folder}/${file}`
-    return /\.[a-z0-9]+$/.test(file.slice(file.lastIndexOf("/"))) ||
-        !extension
+    return /\.[a-z0-9]+$/.test(file.slice(file.lastIndexOf("/"))) || !extension
         ? file
         : `${file}${extension}`
 }
@@ -94,9 +93,9 @@ function vscriptReferences(source) {
     // EntFire(target, "RunScriptFile", "x.nut")
     const included = [
         ...firstArguments(code, ["IncludeScript", "DoIncludeScript"]),
-        ...[
-            ...code.matchAll(/"RunScriptFile"\s*,\s*@?"([^"\n]+)"/gi),
-        ].map((match) => unescape(match[1])),
+        ...[...code.matchAll(/"RunScriptFile"\s*,\s*@?"([^"\n]+)"/gi)].map(
+            (match) => unescape(match[1]),
+        ),
     ]
     for (const name of included) {
         const script = underFolder(

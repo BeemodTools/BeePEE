@@ -21,7 +21,7 @@ const { isAlive, sendTo, dialogParent } = require("./utils/windowSafe")
 // Helper to kill BEE2.exe process if running
 function killBeemod() {
     return new Promise((resolve) => {
-        exec('taskkill /F /IM BEE2.exe', (err) => {
+        exec("taskkill /F /IM BEE2.exe", (err) => {
             // Ignore errors (process might not be running)
             if (err) {
                 console.log(
@@ -102,7 +102,9 @@ function getCurrentPackageName() {
         try {
             const infoPath = path.join(currentPackageDir, "info.json")
             if (fs.existsSync(infoPath)) {
-                const packageInfo = JSON.parse(fs.readFileSync(infoPath, "utf-8"))
+                const packageInfo = JSON.parse(
+                    fs.readFileSync(infoPath, "utf-8"),
+                )
                 if (packageInfo.Name) {
                     // Sanitize the name for use as filename
                     return packageInfo.Name.replace(/[^a-zA-Z0-9_ -]/g, "_")
@@ -517,7 +519,10 @@ function createMainMenu(mainWindow) {
                                 signages: pkg.signages,
                             })
                         } catch (error) {
-                            console.error(`Failed to restore ${backupPath}:`, error)
+                            console.error(
+                                `Failed to restore ${backupPath}:`,
+                                error,
+                            )
                             await showPackageOpenError(
                                 mainWindow,
                                 "Restore Failed",
@@ -629,7 +634,10 @@ function createMainMenu(mainWindow) {
                             // When "Launch BEEMod after export" is on, the export
                             // is sent straight to the BEEMod packages folder (no
                             // save dialog) and BEE2 is launched afterwards.
-                            const launchBeemod = getSetting("launchBeemodAfterExport", false)
+                            const launchBeemod = getSetting(
+                                "launchBeemodAfterExport",
+                                false,
+                            )
                             const beemodPath = getSetting("beemodPath", null)
                             const exportToBeemod = launchBeemod && !!beemodPath
 
@@ -646,13 +654,19 @@ function createMainMenu(mainWindow) {
                                 // loads
                                 const folder = bee2ExportFolder(beemodPath)
                                 fs.mkdirSync(folder, { recursive: true })
-                                filePath = path.join(folder, getCurrentPackageName() + ".bee_pack")
+                                filePath = path.join(
+                                    folder,
+                                    getCurrentPackageName() + ".bee_pack",
+                                )
 
                                 // Kill BEE2.exe if running to release file locks
                                 await killBeemod()
                             } else {
                                 // Show save dialog (preferred format from settings)
-                                const exportFormat = getSetting("exportFormat", "bee_pack")
+                                const exportFormat = getSetting(
+                                    "exportFormat",
+                                    "bee_pack",
+                                )
                                 const formatFilters = [
                                     {
                                         name: "BEEmod Package",
@@ -663,7 +677,8 @@ function createMainMenu(mainWindow) {
                                         extensions: ["zip"],
                                     },
                                 ]
-                                if (exportFormat === "zip") formatFilters.reverse()
+                                if (exportFormat === "zip")
+                                    formatFilters.reverse()
 
                                 const result = await dialog.showSaveDialog(
                                     dialogParent(mainWindow),
@@ -682,20 +697,37 @@ function createMainMenu(mainWindow) {
                             }
 
                             await backupBeforeExport(currentPackageDir)
-                            await exportPackageAsBeePack(currentPackageDir, filePath)
+                            await exportPackageAsBeePack(
+                                currentPackageDir,
+                                filePath,
+                            )
 
                             // Open folder or launch BEEMod based on settings
-                            const openFolder = getSetting("openFolderAfterExport", true)
+                            const openFolder = getSetting(
+                                "openFolderAfterExport",
+                                true,
+                            )
 
                             if (exportToBeemod) {
                                 // Launch BEE2.exe
-                                const bee2Exe = path.join(beemodPath, "BEE2.exe")
+                                const bee2Exe = path.join(
+                                    beemodPath,
+                                    "BEE2.exe",
+                                )
                                 if (fs.existsSync(bee2Exe)) {
                                     console.log(`Launching ${bee2Exe}`)
                                     // Use exec with start command for Windows
-                                    exec(`start "" "${bee2Exe}"`, { cwd: beemodPath }, (err) => {
-                                        if (err) console.error(`Failed to launch ${bee2Exe}:`, err)
-                                    })
+                                    exec(
+                                        `start "" "${bee2Exe}"`,
+                                        { cwd: beemodPath },
+                                        (err) => {
+                                            if (err)
+                                                console.error(
+                                                    `Failed to launch ${bee2Exe}:`,
+                                                    err,
+                                                )
+                                        },
+                                    )
                                 } else {
                                     console.warn(
                                         `Failed to launch BEEMod: ${bee2Exe} doesn't exist`,
@@ -706,10 +738,13 @@ function createMainMenu(mainWindow) {
                             }
                             // The main window's toast says it's exported
                             if (!isAlive(mainWindow)) {
-                                dialog.showMessageBox(dialogParent(mainWindow), {
-                                    message: `Exported to ${filePath}`,
-                                    type: "info",
-                                })
+                                dialog.showMessageBox(
+                                    dialogParent(mainWindow),
+                                    {
+                                        message: `Exported to ${filePath}`,
+                                        type: "info",
+                                    },
+                                )
                             }
                         } catch (err) {
                             // The in-app export progress dialog already

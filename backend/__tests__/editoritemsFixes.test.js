@@ -60,7 +60,9 @@ const editoritemsOf = (folder) =>
 const itemBlock = (id, name, more = {}) => ({
     Type: id,
     ItemClass: "ItemBase",
-    Editor: { SubType: { Name: name, Palette: { Tooltip: name.toUpperCase() } } },
+    Editor: {
+        SubType: { Name: name, Palette: { Tooltip: name.toUpperCase() } },
+    },
     Exporting: { Instances: {} },
     ...more,
 })
@@ -90,11 +92,17 @@ describe("ConnectionCount", () => {
                 id: "bpee_door_03AF",
                 folder: "door",
                 item: itemBlock("bpee_door_03AF", "Door", {
-                    Properties: { connectioncount: { DefaultValue: 0, Index: 3 } },
+                    Properties: {
+                        connectioncount: { DefaultValue: 0, Index: 3 },
+                    },
                     Exporting: { Instances: {}, Inputs: inputs },
                 }),
             },
-            { id: "bpee_vase_03AF", folder: "vase", item: itemBlock("bpee_vase_03AF", "Vase") },
+            {
+                id: "bpee_vase_03AF",
+                folder: "vase",
+                item: itemBlock("bpee_vase_03AF", "Vase"),
+            },
             // BEE2's antline indicators take inputs without it
             {
                 id: "ITEM_INDICATOR_TOGGLE",
@@ -118,7 +126,11 @@ describe("ConnectionCount", () => {
 
     test("is added when an item gets an input", async () => {
         const pkg = await loadPackage([
-            { id: "bpee_vase_03AF", folder: "vase", item: itemBlock("bpee_vase_03AF", "Vase") },
+            {
+                id: "bpee_vase_03AF",
+                folder: "vase",
+                item: itemBlock("bpee_vase_03AF", "Vase"),
+            },
         ])
         pkg.items[0].addInput("BEE2", inputs.BEE2)
 
@@ -135,14 +147,21 @@ describe("the palette name", () => {
             {
                 id: "bpee_exposedcubedropper_03AF",
                 folder: "dropper",
-                item: itemBlock("bpee_exposedcubedropper_03AF", "Exposed cube dropper", {
-                    Editor: {
-                        SubType: [
-                            { Name: "Exposed cube dropper", Palette: { Tooltip: "" } },
-                            { Name: "Exposed sphere dropper", Palette: {} },
-                        ],
+                item: itemBlock(
+                    "bpee_exposedcubedropper_03AF",
+                    "Exposed cube dropper",
+                    {
+                        Editor: {
+                            SubType: [
+                                {
+                                    Name: "Exposed cube dropper",
+                                    Palette: { Tooltip: "" },
+                                },
+                                { Name: "Exposed sphere dropper", Palette: {} },
+                            ],
+                        },
                     },
-                }),
+                ),
             },
             // The package's own stays
             {
@@ -152,7 +171,10 @@ describe("the palette name", () => {
                     Editor: {
                         SubType: {
                             Name: "Weighted Button",
-                            Palette: { Tooltip: "PORTAL2_PuzzleEditor_Palette_floor_button" },
+                            Palette: {
+                                Tooltip:
+                                    "PORTAL2_PuzzleEditor_Palette_floor_button",
+                            },
                         },
                     },
                 }),
@@ -168,7 +190,9 @@ describe("the palette name", () => {
         ])
 
         expect(
-            editoritemsOf("dropper").Editor.SubType.map((s) => s.Palette.Tooltip),
+            editoritemsOf("dropper").Editor.SubType.map(
+                (s) => s.Palette.Tooltip,
+            ),
         ).toEqual(["EXPOSED CUBE DROPPER", "EXPOSED SPHERE DROPPER"])
         expect(editoritemsOf("button").Editor.SubType.Palette.Tooltip).toBe(
             "PORTAL2_PuzzleEditor_Palette_floor_button",

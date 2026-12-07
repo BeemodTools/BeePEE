@@ -45,12 +45,12 @@ function frameModel(camera, controls, object) {
     const maxSize = Math.max(size.x, size.y, size.z)
     if (maxSize <= 0) return
     const fov = camera.fov * (Math.PI / 180)
-    const distance = (maxSize / 2) / Math.tan(fov / 2)
+    const distance = maxSize / 2 / Math.tan(fov / 2)
     const nearDistance = distance * 0.85
     camera.position.set(
         center.x + nearDistance,
         center.y + nearDistance * 0.35,
-        center.z + nearDistance
+        center.z + nearDistance,
     )
     if (controls) {
         controls.target.copy(center)
@@ -119,7 +119,10 @@ function boxEdges(box) {
         }
     }
     const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(points, 3))
+    geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(points, 3),
+    )
     return geometry
 }
 
@@ -146,7 +149,10 @@ function outlineProps(object, entities) {
     const centerOf = new Map(
         meshes.map((mesh) => {
             mesh.geometry.computeBoundingBox()
-            return [mesh, mesh.geometry.boundingBox.getCenter(new THREE.Vector3())]
+            return [
+                mesh,
+                mesh.geometry.boundingBox.getCenter(new THREE.Vector3()),
+            ]
         }),
     )
 
@@ -174,7 +180,9 @@ function outlineProps(object, entities) {
         // cards', not its shape's: those are outlined as a box
         const seeThrough = [nearest.mesh.material]
             .flat()
-            .some((material) => material?.alphaTest > 0 || material?.transparent)
+            .some(
+                (material) => material?.alphaTest > 0 || material?.transparent,
+            )
         let edges = seeThrough
             ? null
             : new THREE.EdgesGeometry(nearest.mesh.geometry, 40)
@@ -343,7 +351,8 @@ function BehindSurface({ behind, hasModel, model, framedRef, onHover }) {
         const box = new THREE.Box3()
         for (const { faces } of behind.brushes) {
             for (const face of faces) {
-                for (const point of face) box.expandByPoint(new THREE.Vector3(...point))
+                for (const point of face)
+                    box.expandByPoint(new THREE.Vector3(...point))
             }
         }
         for (const { origin } of behind.entities) {
@@ -434,8 +443,8 @@ function BehindPanel({ behind, error }) {
             <Box>
                 <Typography variant="subtitle1">Behind the surface</Typography>
                 <Typography variant="body2" color="text.secondary">
-                    What the instance has behind the surface the item is
-                    placed on (the grid)
+                    What the instance has behind the surface the item is placed
+                    on (the grid)
                 </Typography>
             </Box>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
@@ -461,7 +470,12 @@ function BehindPanel({ behind, error }) {
             )}
             <Paper
                 variant="outlined"
-                sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}>
+                sx={{
+                    p: 1.5,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 1,
+                }}>
                 {KEY.map(({ kind, label }) => (
                     <Box
                         key={kind}
@@ -649,11 +663,7 @@ function Scene({
             )}
 
             {/* Controls */}
-            <OrbitControls
-                enableDamping
-                dampingFactor={0.05}
-                makeDefault
-            />
+            <OrbitControls enableDamping dampingFactor={0.05} makeDefault />
         </>
     )
 }
@@ -680,15 +690,13 @@ function SegmentSelector({ segments, currentIndex, onChange }) {
                 style={styles.navBtn}
                 onClick={handlePrev}
                 disabled={currentIndex >= segments.length - 1}
-                title="Previous segment (Up arrow)"
-            >
+                title="Previous segment (Up arrow)">
                 ▲
             </button>
             <select
                 style={styles.dropdown}
                 value={currentIndex}
-                onChange={(e) => onChange(parseInt(e.target.value))}
-            >
+                onChange={(e) => onChange(parseInt(e.target.value))}>
                 {segments.map((seg, idx) => (
                     <option key={idx} value={idx}>
                         {seg.label || `Segment ${seg.index}`}
@@ -699,8 +707,7 @@ function SegmentSelector({ segments, currentIndex, onChange }) {
                 style={styles.navBtn}
                 onClick={handleNext}
                 disabled={currentIndex <= 0}
-                title="Next segment (Down arrow)"
-            >
+                title="Next segment (Down arrow)">
                 ▼
             </button>
         </div>
@@ -746,14 +753,19 @@ export default function ModelPreviewPage() {
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (!modelData?.segments || modelData.segments.length <= 1) return
-            if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return
+            if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
+                return
 
             if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
                 e.preventDefault()
                 setCurrentSegmentIndex((prev) =>
-                    prev < modelData.segments.length - 1 ? prev + 1 : prev
+                    prev < modelData.segments.length - 1 ? prev + 1 : prev,
                 )
-            } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+            } else if (
+                e.key === "ArrowDown" ||
+                e.key === "s" ||
+                e.key === "S"
+            ) {
                 e.preventDefault()
                 setCurrentSegmentIndex((prev) => (prev > 0 ? prev - 1 : prev))
             }
@@ -794,7 +806,9 @@ export default function ModelPreviewPage() {
     const handleLoad = (object) => {
         setLoading(false)
         setLoadedModel(object)
-        setInfoText("Model loaded! Left-drag: orbit • Right-drag: pan • Wheel: zoom")
+        setInfoText(
+            "Model loaded! Left-drag: orbit • Right-drag: pan • Wheel: zoom",
+        )
     }
 
     const handleError = (err) => {
@@ -807,8 +821,7 @@ export default function ModelPreviewPage() {
         <Canvas
             camera={{ fov: 50, near: 0.1, far: 50000, position: [2, 2, 3] }}
             shadows
-            style={{ background: "#1e1e1e" }}
-        >
+            style={{ background: "#1e1e1e" }}>
             <Suspense fallback={null}>
                 {(objUrl || behind) && (
                     <Scene
@@ -854,7 +867,11 @@ export default function ModelPreviewPage() {
                     <Tooltip
                         open={Boolean(hovered)}
                         title={
-                            hovered ? <BehindTooltipTitle entity={hovered} /> : ""
+                            hovered ? (
+                                <BehindTooltipTitle entity={hovered} />
+                            ) : (
+                                ""
+                            )
                         }
                         followCursor
                         disableInteractive
@@ -862,7 +879,10 @@ export default function ModelPreviewPage() {
                         slotProps={{
                             popper: {
                                 modifiers: [
-                                    { name: "offset", options: { offset: [12, 12] } },
+                                    {
+                                        name: "offset",
+                                        options: { offset: [12, 12] },
+                                    },
                                 ],
                             },
                         }}>
@@ -910,7 +930,9 @@ export default function ModelPreviewPage() {
     return (
         <div style={styles.container}>
             {/* Info overlay */}
-            <div style={styles.info}>{loading ? "Loading model..." : infoText}</div>
+            <div style={styles.info}>
+                {loading ? "Loading model..." : infoText}
+            </div>
 
             {/* Segment selector */}
             <SegmentSelector

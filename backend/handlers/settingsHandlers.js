@@ -6,7 +6,13 @@
 const fs = require("fs")
 const path = require("path")
 const { dialog } = require("electron")
-const { loadSettings, saveSettings, getSetting, setSetting, deleteAllSettings } = require("../utils/settings")
+const {
+    loadSettings,
+    saveSettings,
+    getSetting,
+    setSetting,
+    deleteAllSettings,
+} = require("../utils/settings")
 const { findPortal2Dir } = require("../data")
 const { closeSetupWindow, closeSettingsWindow } = require("../items/itemEditor")
 const { dialogParent } = require("../utils/windowSafe")
@@ -77,10 +83,14 @@ function register(ipcMain, mainWindow) {
             return {
                 success: true,
                 setupComplete: setupComplete && beemodPath !== null,
-                beemodPath
+                beemodPath,
             }
         } catch (error) {
-            return { success: false, setupComplete: false, error: error.message }
+            return {
+                success: false,
+                setupComplete: false,
+                error: error.message,
+            }
         }
     })
 
@@ -94,7 +104,7 @@ function register(ipcMain, mainWindow) {
                     success: true,
                     path: manualPath,
                     source: "manual",
-                    canAutoDetect: false
+                    canAutoDetect: false,
                 }
             }
 
@@ -105,7 +115,7 @@ function register(ipcMain, mainWindow) {
                     success: true,
                     path: autoPath,
                     source: "auto",
-                    canAutoDetect: true
+                    canAutoDetect: true,
                 }
             }
 
@@ -114,10 +124,15 @@ function register(ipcMain, mainWindow) {
                 success: true,
                 path: null,
                 source: null,
-                canAutoDetect: false
+                canAutoDetect: false,
             }
         } catch (error) {
-            return { success: false, error: error.message, path: null, canAutoDetect: false }
+            return {
+                success: false,
+                error: error.message,
+                path: null,
+                canAutoDetect: false,
+            }
         }
     })
 
@@ -130,9 +145,16 @@ function register(ipcMain, mainWindow) {
 
             // Validate it looks like a Portal 2 installation
             if (portal2Path) {
-                const gameinfoPath = path.join(portal2Path, "portal2", "gameinfo.txt")
+                const gameinfoPath = path.join(
+                    portal2Path,
+                    "portal2",
+                    "gameinfo.txt",
+                )
                 if (!fs.existsSync(gameinfoPath)) {
-                    return { success: false, error: "This does not appear to be a valid Portal 2 installation (gameinfo.txt not found)" }
+                    return {
+                        success: false,
+                        error: "This does not appear to be a valid Portal 2 installation (gameinfo.txt not found)",
+                    }
                 }
             }
 
@@ -167,7 +189,10 @@ function register(ipcMain, mainWindow) {
                 const packagesDir = path.join(beemodPath, "packages")
 
                 if (!fs.existsSync(bee2Exe) && !fs.existsSync(packagesDir)) {
-                    return { success: false, error: "This does not appear to be a valid BEEMod installation (BEE2.exe or packages folder not found)" }
+                    return {
+                        success: false,
+                        error: "This does not appear to be a valid BEEMod installation (BEE2.exe or packages folder not found)",
+                    }
                 }
             }
 
@@ -179,38 +204,50 @@ function register(ipcMain, mainWindow) {
     })
 
     // Complete setup
-    ipcMain.handle("complete-setup", async (event, { portal2Path, beemodPath }) => {
-        try {
-            // Validate BEEMod path is provided
-            if (!beemodPath) {
-                return { success: false, error: "BEEMod path is required" }
-            }
-
-            // Save Portal 2 path if provided (only needed if auto-detect fails)
-            if (portal2Path) {
-                const p2Result = setSetting("portal2Path", portal2Path)
-                if (!p2Result) {
-                    return { success: false, error: "Failed to save Portal 2 path" }
+    ipcMain.handle(
+        "complete-setup",
+        async (event, { portal2Path, beemodPath }) => {
+            try {
+                // Validate BEEMod path is provided
+                if (!beemodPath) {
+                    return { success: false, error: "BEEMod path is required" }
                 }
-            }
 
-            // Save BEEMod path
-            const beeResult = setSetting("beemodPath", beemodPath)
-            if (!beeResult) {
-                return { success: false, error: "Failed to save BEEMod path" }
-            }
+                // Save Portal 2 path if provided (only needed if auto-detect fails)
+                if (portal2Path) {
+                    const p2Result = setSetting("portal2Path", portal2Path)
+                    if (!p2Result) {
+                        return {
+                            success: false,
+                            error: "Failed to save Portal 2 path",
+                        }
+                    }
+                }
 
-            // Mark setup as complete
-            const setupResult = setSetting("setupComplete", true)
-            if (!setupResult) {
-                return { success: false, error: "Failed to mark setup as complete" }
-            }
+                // Save BEEMod path
+                const beeResult = setSetting("beemodPath", beemodPath)
+                if (!beeResult) {
+                    return {
+                        success: false,
+                        error: "Failed to save BEEMod path",
+                    }
+                }
 
-            return { success: true }
-        } catch (error) {
-            return { success: false, error: error.message }
-        }
-    })
+                // Mark setup as complete
+                const setupResult = setSetting("setupComplete", true)
+                if (!setupResult) {
+                    return {
+                        success: false,
+                        error: "Failed to mark setup as complete",
+                    }
+                }
+
+                return { success: true }
+            } catch (error) {
+                return { success: false, error: error.message }
+            }
+        },
+    )
 
     // Browse for Portal 2 directory
     ipcMain.handle("browse-portal2-path", async () => {
@@ -231,11 +268,15 @@ function register(ipcMain, mainWindow) {
             const selectedPath = result.filePaths[0]
 
             // Validate it looks like a Portal 2 installation
-            const gameinfoPath = path.join(selectedPath, "portal2", "gameinfo.txt")
+            const gameinfoPath = path.join(
+                selectedPath,
+                "portal2",
+                "gameinfo.txt",
+            )
             if (!fs.existsSync(gameinfoPath)) {
                 return {
                     success: false,
-                    error: "This does not appear to be a valid Portal 2 installation. Please select the folder containing the Portal 2 game files (should have a 'portal2' subfolder)."
+                    error: "This does not appear to be a valid Portal 2 installation. Please select the folder containing the Portal 2 game files (should have a 'portal2' subfolder).",
                 }
             }
 
@@ -270,7 +311,7 @@ function register(ipcMain, mainWindow) {
             if (!fs.existsSync(bee2Exe) && !fs.existsSync(packagesDir)) {
                 return {
                     success: false,
-                    error: "This does not appear to be a valid BEEMod installation. Please select the BEEMod folder containing BEE2.exe or the packages folder."
+                    error: "This does not appear to be a valid BEEMod installation. Please select the BEEMod folder containing BEE2.exe or the packages folder.",
                 }
             }
 
@@ -332,7 +373,10 @@ function register(ipcMain, mainWindow) {
                                 "package.bpee",
                             ),
                             filters: [
-                                { name: "BeePEE Package", extensions: ["bpee"] },
+                                {
+                                    name: "BeePEE Package",
+                                    extensions: ["bpee"],
+                                },
                             ],
                         },
                     )

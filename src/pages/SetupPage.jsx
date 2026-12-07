@@ -90,7 +90,10 @@ function SetupPage({ onSetupComplete }) {
         try {
             // Only pass Portal 2 path if it was manually set (not auto-detected)
             const p2Path = portal2AutoDetected ? null : portal2Path
-            const result = await window.package.completeSetup(p2Path, beemodPath)
+            const result = await window.package.completeSetup(
+                p2Path,
+                beemodPath,
+            )
 
             if (result.success) {
                 onSetupComplete?.()
@@ -206,16 +209,17 @@ function SetupPage({ onSetupComplete }) {
                                 placeholder="C:\...\Portal 2"
                                 error={!!portal2Error}
                                 InputProps={{
-                                    endAdornment: portal2Path && !portal2Error && (
-                                        <InputAdornment position="end">
-                                            <CheckCircle
-                                                sx={{
-                                                    color: "success.main",
-                                                    fontSize: 18,
-                                                }}
-                                            />
-                                        </InputAdornment>
-                                    ),
+                                    endAdornment: portal2Path &&
+                                        !portal2Error && (
+                                            <InputAdornment position="end">
+                                                <CheckCircle
+                                                    sx={{
+                                                        color: "success.main",
+                                                        fontSize: 18,
+                                                    }}
+                                                />
+                                            </InputAdornment>
+                                        ),
                                     sx: { fontSize: 13 },
                                 }}
                             />
@@ -274,16 +278,17 @@ function SetupPage({ onSetupComplete }) {
                                 placeholder="C:\BEEMod"
                                 error={!!beemodError}
                                 InputProps={{
-                                    endAdornment: beemodPath && !beemodError && (
-                                        <InputAdornment position="end">
-                                            <CheckCircle
-                                                sx={{
-                                                    color: "success.main",
-                                                    fontSize: 18,
-                                                }}
-                                            />
-                                        </InputAdornment>
-                                    ),
+                                    endAdornment: beemodPath &&
+                                        !beemodError && (
+                                            <InputAdornment position="end">
+                                                <CheckCircle
+                                                    sx={{
+                                                        color: "success.main",
+                                                        fontSize: 18,
+                                                    }}
+                                                />
+                                            </InputAdornment>
+                                        ),
                                     sx: { fontSize: 13 },
                                 }}
                             />
@@ -328,10 +333,7 @@ function SetupPage({ onSetupComplete }) {
                 </Stack>
             </Paper>
 
-            <Typography
-                variant="caption"
-                color="text.disabled"
-                sx={{ mt: 2 }}>
+            <Typography variant="caption" color="text.disabled" sx={{ mt: 2 }}>
                 You can change these later in Settings
             </Typography>
         </Box>

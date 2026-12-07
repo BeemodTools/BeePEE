@@ -78,7 +78,7 @@ class Package {
 
             // Filter out null/undefined/invalid signage entries
             rawSignages = rawSignages.filter(
-                (sig) => sig && typeof sig === "object" && sig.ID
+                (sig) => sig && typeof sig === "object" && sig.ID,
             )
 
             // Parse signages and resolve icon paths
@@ -92,7 +92,10 @@ class Package {
                         // Handle style inheritance (e.g., "BORING_STYLE" = "FANCY_STYLE")
                         if (typeof styleValue === "string") {
                             processedStyles[styleKey] = styleValue
-                        } else if (styleValue && typeof styleValue === "object") {
+                        } else if (
+                            styleValue &&
+                            typeof styleValue === "object"
+                        ) {
                             // Resolve icon path relative to package
                             // Icon can be:
                             // - "items/clean/BEE/signage/cake.png" -> resources/BEE2/items/...
@@ -117,11 +120,14 @@ class Package {
                                 // package
                                 const layers = [icon.img ?? icon.Img]
                                     .flat()
-                                    .filter((layer) => typeof layer === "string")
+                                    .filter(
+                                        (layer) => typeof layer === "string",
+                                    )
                                 resolvedIcon =
                                     layers
                                         .map(resolveIcon)
-                                        .find((file) => fs.existsSync(file)) ?? null
+                                        .find((file) => fs.existsSync(file)) ??
+                                    null
                             }
                             processedStyles[styleKey] = {
                                 ...styleValue,

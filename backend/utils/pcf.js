@@ -35,8 +35,7 @@ const ARRAY_OFFSET = 14
  */
 function readDmx(buffer) {
     const headerEnd = buffer.indexOf(0x0a)
-    const header =
-        headerEnd > 0 ? buffer.toString("latin1", 0, headerEnd) : ""
+    const header = headerEnd > 0 ? buffer.toString("latin1", 0, headerEnd) : ""
     const match =
         /<!--\s*dmx encoding binary (\d+) format (\S+) \d+\s*-->/.exec(header)
     if (!match) throw new Error("Not a binary DMX file")

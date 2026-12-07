@@ -668,7 +668,8 @@ describe("what custom scripts and particle effects need", () => {
         ])
         expect(files.missing).toEqual(["scripts/vscripts/custom/gone.nut"])
         expect(files.neededBy).toEqual({
-            "scripts/vscripts/custom/gone.nut": "scripts/vscripts/custom/main.nut",
+            "scripts/vscripts/custom/gone.nut":
+                "scripts/vscripts/custom/main.nut",
         })
         expect(files.unknownParticles).toEqual(["nowhere_fx"])
 
@@ -682,9 +683,9 @@ describe("what custom scripts and particle effects need", () => {
         ]) {
             expect(fs.existsSync(path.join(resources, file))).toBe(true)
         }
-        expect(fs.existsSync(path.join(resources, "particles/unused.pcf"))).toBe(
-            false,
-        )
+        expect(
+            fs.existsSync(path.join(resources, "particles/unused.pcf")),
+        ).toBe(false)
     })
 
     test("leaves custom particle files out for the game's own effects", async () => {

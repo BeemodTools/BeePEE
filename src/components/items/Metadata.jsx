@@ -108,7 +108,9 @@ const Metadata = ({ item }) => {
                         Imported Item
                     </Typography>
                     <Typography variant="body2">
-                        {metadata._vbsp_imported || metadata.isImported ? "Yes" : "No"}
+                        {metadata._vbsp_imported || metadata.isImported
+                            ? "Yes"
+                            : "No"}
                     </Typography>
                 </Box>
 

@@ -859,9 +859,14 @@ describe("convertVmf: empty results, model entities and tints", () => {
                 qc: {
                     cdmaterials: ["test"],
                     textureGroups: [
-                        ["bounce", "reflect", "speed", "portal", "erase", "stick"].map(
-                            (gel) => [`blob_surface_${gel}`],
-                        ),
+                        [
+                            "bounce",
+                            "reflect",
+                            "speed",
+                            "portal",
+                            "erase",
+                            "stick",
+                        ].map((gel) => [`blob_surface_${gel}`]),
                     ],
                     modelName: null,
                     sequences: [],

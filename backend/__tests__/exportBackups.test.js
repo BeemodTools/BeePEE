@@ -96,7 +96,9 @@ describe("an exported package", () => {
             setMainWindow(null)
         }
 
-        const sent = send.mock.calls.filter(([name]) => name === "package-exported")
+        const sent = send.mock.calls.filter(
+            ([name]) => name === "package-exported",
+        )
         expect(sent).toHaveLength(1)
         expect(sent[0][1]).toMatchObject({
             file: output,

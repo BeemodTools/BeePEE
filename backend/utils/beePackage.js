@@ -33,16 +33,18 @@ const VERSION =
 
 /** A BeePM name from a package's name: "Better Underground Assets" -> "better-underground-assets" */
 function beePmName(text) {
-    return String(text ?? "")
-        // Letters without their accents ("Ü" -> "U"), and no apostrophes
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "")
-        .replace(/['’]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]+/g, "-")
-        .replace(/-{2,}/g, "-")
-        .slice(0, 64)
-        .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
+    return (
+        String(text ?? "")
+            // Letters without their accents ("Ü" -> "U"), and no apostrophes
+            .normalize("NFKD")
+            .replace(/\p{M}/gu, "")
+            .replace(/['’]/g, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]+/g, "-")
+            .replace(/-{2,}/g, "-")
+            .slice(0, 64)
+            .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
+    )
 }
 
 /** A name without its @scope/ */
@@ -51,12 +53,16 @@ const withoutScope = (name) => String(name ?? "").replace(/^@[^/]+\//, "")
 /** The handle in a "@scope/name", or null */
 function scopeOf(name) {
     const scope = /^@([^/@\s]+)\//.exec(String(name ?? "").trim())?.[1]
-    return scope && HANDLE.test(scope.toLowerCase()) ? scope.toLowerCase() : null
+    return scope && HANDLE.test(scope.toLowerCase())
+        ? scope.toLowerCase()
+        : null
 }
 
 /** "@scope/name" as BeePM reads one ({ scope, name }), or null if it isn't one */
 function parsePackageName(fullName) {
-    const match = /^@([^/@\s]+)\/([^/@\s]+)$/.exec(String(fullName ?? "").trim())
+    const match = /^@([^/@\s]+)\/([^/@\s]+)$/.exec(
+        String(fullName ?? "").trim(),
+    )
     if (!match) return null
     const scope = match[1].toLowerCase()
     const builtIn = scope === BUILTIN_SCOPE
@@ -81,11 +87,17 @@ function problemWith({ name, version, compatibleWith, dependencies }) {
     if (compatibleWith != null && typeof compatibleWith !== "string") {
         return "The BEE2 versions it works with aren't text"
     }
-    if (dependencies != null && (typeof dependencies !== "object" || Array.isArray(dependencies))) {
+    if (
+        dependencies != null &&
+        (typeof dependencies !== "object" || Array.isArray(dependencies))
+    ) {
         return "The packages it needs aren't a list of names"
     }
     for (const [dependency, range] of Object.entries(dependencies ?? {})) {
-        if (!parsePackageName(dependency) || (range != null && typeof range !== "string")) {
+        if (
+            !parsePackageName(dependency) ||
+            (range != null && typeof range !== "string")
+        ) {
             return `"${dependency}" isn't a BeePM package it can need`
         }
     }
@@ -132,7 +144,9 @@ function readBeePackage(packageDir, packageName) {
         compatibleWith:
             typeof compatibleWith === "string" ? compatibleWith.trim() : "",
         dependencies:
-            dependencies && typeof dependencies === "object" && !Array.isArray(dependencies)
+            dependencies &&
+            typeof dependencies === "object" &&
+            !Array.isArray(dependencies)
                 ? dependencies
                 : {},
         exists: file !== null,
@@ -176,7 +190,10 @@ function writeBeePackage(packageDir, fields) {
 function compareVersions(a, b) {
     const parse = (version) => {
         const [core, pre] = String(version).split("+")[0].split(/-(.*)/s)
-        return { parts: core.split(".").map(Number), pre: pre ? pre.split(".") : [] }
+        return {
+            parts: core.split(".").map(Number),
+            pre: pre ? pre.split(".") : [],
+        }
     }
     const x = parse(a)
     const y = parse(b)
@@ -228,7 +245,9 @@ async function publishedOnBeePm(beeId) {
     const doc = await registryJson(
         `/v1/packages/${parsed.scope}/${encodeURIComponent(parsed.name)}`,
     )
-    const versions = Object.keys(doc?.versions ?? {}).filter((v) => VERSION.test(v))
+    const versions = Object.keys(doc?.versions ?? {}).filter((v) =>
+        VERSION.test(v),
+    )
     return {
         name: names[0],
         version: versions.sort(compareVersions).pop() ?? null,

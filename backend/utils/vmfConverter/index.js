@@ -1056,7 +1056,10 @@ class VmfConverter {
             }
             const rusted =
                 entity.get("skintype") === "1" && cube.rustedSkin !== undefined
-            return { path: cube.path, skin: rusted ? cube.rustedSkin : cube.skin }
+            return {
+                path: cube.path,
+                skin: rusted ? cube.rustedSkin : cube.skin,
+            }
         }
         const model = entity.get("model")
         if (model) return { path: normalizeContentPath(model), skin: null }
@@ -1433,11 +1436,11 @@ class VmfConverter {
             : texture.glass
               ? glassTexture(texture.glass)
               : await this.texturePixels(
-                  state,
-                  texture.texture,
-                  texture.tint,
-                  texture.tintMask,
-              )
+                    state,
+                    texture.texture,
+                    texture.tint,
+                    texture.tintMask,
+                )
         if (!base) return null
 
         const layers = []

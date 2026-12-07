@@ -60,7 +60,8 @@ function NeedsField({ dependencies, onChange, disabled, packageId }) {
         window.package
             .searchBeePm("")
             .then((result) => {
-                if (!cancelled && result?.success) rememberNames(result.packages)
+                if (!cancelled && result?.success)
+                    rememberNames(result.packages)
             })
             .catch(() => {})
         return () => {
@@ -262,7 +263,9 @@ function BeePmFields({
                     error={!!versionError}
                     helperText={
                         versionError ??
-                        (publishedVersion ? `BeePM has ${publishedVersion}` : " ")
+                        (publishedVersion
+                            ? `BeePM has ${publishedVersion}`
+                            : " ")
                     }
                     sx={{ flex: 1 }}
                     slotProps={{ htmlInput: { spellCheck: false } }}

@@ -16,7 +16,9 @@ const infoPath = (packageDir) => path.join(packageDir, "info.json")
 /** The package's author, or null when it has none */
 function readAuthor(packageDir) {
     try {
-        const { Author } = JSON.parse(fs.readFileSync(infoPath(packageDir), "utf8"))
+        const { Author } = JSON.parse(
+            fs.readFileSync(infoPath(packageDir), "utf8"),
+        )
         return hasAuthor(Author) ? Author.trim() : null
     } catch {
         return null
@@ -44,7 +46,10 @@ function setAuthorIfNone(packageDir, author) {
 function authorNames(author, { handle, displayName } = {}) {
     const text = String(author ?? "").toLowerCase()
     return [handle, displayName].some((name) => {
-        const words = String(name ?? "").trim().toLowerCase().replace(/^@/, "")
+        const words = String(name ?? "")
+            .trim()
+            .toLowerCase()
+            .replace(/^@/, "")
         if (!words) return false
         const escaped = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
         return new RegExp(

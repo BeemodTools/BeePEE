@@ -16,19 +16,19 @@ module.exports = {
         if (_isDev === null) {
             try {
                 const { app } = require("electron")
-                _isDev = app && typeof app.isPackaged !== "undefined"
-                    ? !app.isPackaged
-                    : true
+                _isDev =
+                    app && typeof app.isPackaged !== "undefined"
+                        ? !app.isPackaged
+                        : true
             } catch (e) {
                 _isDev = true
             }
         }
         return _isDev
-    }
+    },
 }
 
 // Also export a function for explicit calls
-module.exports.getIsDev = function() {
+module.exports.getIsDev = function () {
     return module.exports.isDev
 }
-

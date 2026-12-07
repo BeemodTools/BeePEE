@@ -75,12 +75,17 @@ describe("applying the models Make Model made", () => {
                             Model: { ModelName: "bpee/trophy_0.mdl" },
                             Palette: { Image: "old.png" },
                         },
-                        { Name: "Trophy", Model: { ModelName: "bpee/trophy_1.mdl" } },
+                        {
+                            Name: "Trophy",
+                            Model: { ModelName: "bpee/trophy_1.mdl" },
+                        },
                     ],
                     MovementHandle: "HANDLE_4_DIRECTIONS",
                 },
                 Properties: { CubeType: { DefaultValue: 0, Index: 2 } },
-                Exporting: { Instances: { 0: { Name: "instances/trophy.vmf" } } },
+                Exporting: {
+                    Instances: { 0: { Name: "instances/trophy.vmf" } },
+                },
             },
         }
         // The file when the made models are applied (last in the save):
@@ -121,7 +126,10 @@ describe("applying the models Make Model made", () => {
                     Model: { ModelName: "bpee/trophy_0.mdl" },
                     Palette: { Image: "new.png" },
                 },
-                { Name: "Big Trophy", Model: { ModelName: "bpee/trophy_1.mdl" } },
+                {
+                    Name: "Big Trophy",
+                    Model: { ModelName: "bpee/trophy_1.mdl" },
+                },
             ],
             MovementHandle: "HANDLE_NONE",
         })
@@ -138,7 +146,10 @@ describe("applying the models Make Model made", () => {
             Item: {
                 Editor: {
                     SubType: [
-                        { Name: "Trophy", Model: { ModelName: "bpee/trophy.mdl" } },
+                        {
+                            Name: "Trophy",
+                            Model: { ModelName: "bpee/trophy.mdl" },
+                        },
                     ],
                 },
             },
@@ -146,14 +157,19 @@ describe("applying the models Make Model made", () => {
         const now = {
             Item: {
                 Editor: {
-                    SubType: { Name: "Trophy", Model: { ModelName: "old.mdl" } },
+                    SubType: {
+                        Name: "Trophy",
+                        Model: { ModelName: "old.mdl" },
+                    },
                 },
                 Properties: { StartEnabled: { DefaultValue: 1, Index: 2 } },
             },
         }
         const result = withMadeModels(copy(now), made)
         expect(result.Item.Editor).toEqual({
-            SubType: [{ Name: "Trophy", Model: { ModelName: "bpee/trophy.mdl" } }],
+            SubType: [
+                { Name: "Trophy", Model: { ModelName: "bpee/trophy.mdl" } },
+            ],
         })
         expect(result.Item.Properties).toEqual(now.Item.Properties)
     })

@@ -179,7 +179,9 @@ describe("icon maker handlers", () => {
             4: { Name: "instances/my_item/hidden.vmf" },
         }
         expect(
-            await handlers["icon-maker-list-instances"](null, { itemId: "my_item" }),
+            await handlers["icon-maker-list-instances"](null, {
+                itemId: "my_item",
+            }),
         ).toEqual({
             success: true,
             instances: [{ instanceKey: "0", name: "item_0.vmf" }],

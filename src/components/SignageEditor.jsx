@@ -153,7 +153,10 @@ function SignageEditor() {
             // And which of its styles have a design (picking a picture for
             // one replaces it)
             const styleIds = [
-                ...new Set(["BEE2_CLEAN", ...Object.keys(signage.styles || {})]),
+                ...new Set([
+                    "BEE2_CLEAN",
+                    ...Object.keys(signage.styles || {}),
+                ]),
             ]
             Promise.all(
                 styleIds.map(async (styleId) => {
@@ -172,8 +175,7 @@ function SignageEditor() {
     // Whether a style's icon is a design (saved, or staged by the designer)
     const hasDesign = (styleId) =>
         designedStyles.has(styleId) ||
-        (!!stagedDesign &&
-            (stagedDesign.styleId || "BEE2_CLEAN") === styleId)
+        (!!stagedDesign && (stagedDesign.styleId || "BEE2_CLEAN") === styleId)
 
     // A picture was picked for a style: a designer save staged for it is
     // dropped (the saved design goes when the signage is saved)
@@ -197,10 +199,7 @@ function SignageEditor() {
         const ownIcon = own && typeof own === "object" ? own.icon : ""
         let styleDesign = null
         // An uncommitted staged design for this style is the latest version
-        if (
-            stagedDesign &&
-            (stagedDesign.styleId || "BEE2_CLEAN") === style
-        ) {
+        if (stagedDesign && (stagedDesign.styleId || "BEE2_CLEAN") === style) {
             styleDesign = stagedDesign.design
         } else if (own?._stagedIconPath) {
             // A picture picked since the last save replaces its design
@@ -479,11 +478,7 @@ function SignageEditor() {
             <Box sx={{ p: 2, borderTop: 1, borderColor: "divider" }}>
                 <Stack direction="row" spacing={1}>
                     <Tooltip
-                        title={
-                            undoStack.length
-                                ? "Undo"
-                                : "Nothing to undo"
-                        }>
+                        title={undoStack.length ? "Undo" : "Nothing to undo"}>
                         <span>
                             <IconButton
                                 onClick={performUndo}
@@ -494,9 +489,7 @@ function SignageEditor() {
                         </span>
                     </Tooltip>
                     <Tooltip
-                        title={
-                            redoStack.length ? "Redo" : "Nothing to redo"
-                        }>
+                        title={redoStack.length ? "Redo" : "Nothing to redo"}>
                         <span>
                             <IconButton
                                 onClick={performRedo}
@@ -519,7 +512,10 @@ function SignageEditor() {
                                 variant="contained"
                                 startIcon={
                                     isSaving ? (
-                                        <CircularProgress size={20} color="inherit" />
+                                        <CircularProgress
+                                            size={20}
+                                            color="inherit"
+                                        />
                                     ) : showSaveSuccess ? (
                                         <CheckCircle />
                                     ) : (
@@ -528,7 +524,9 @@ function SignageEditor() {
                                 }
                                 onClick={handleSave}
                                 color={showSaveSuccess ? "success" : "primary"}
-                                disabled={(!hasChanges && !stagedDesign) || isSaving}
+                                disabled={
+                                    (!hasChanges && !stagedDesign) || isSaving
+                                }
                                 sx={{ flex: 1 }}>
                                 {isSaving
                                     ? "Saving..."
@@ -577,7 +575,10 @@ function SignageEditor() {
                     </Tooltip>
                 </Stack>
                 {saveError && (
-                    <Alert severity="error" sx={{ mt: 2 }} onClose={() => setSaveError(null)}>
+                    <Alert
+                        severity="error"
+                        sx={{ mt: 2 }}
+                        onClose={() => setSaveError(null)}>
                         {saveError}
                     </Alert>
                 )}
@@ -616,8 +617,8 @@ function SignageEditor() {
                 <DialogContent>
                     <DialogContentText>
                         This permanently removes “{formData.name || signage.id}”
-                        from the package, including its generated icon, material,
-                        and designer source. This cannot be undone.
+                        from the package, including its generated icon,
+                        material, and designer source. This cannot be undone.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>

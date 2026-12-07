@@ -188,7 +188,13 @@ function collectLogs() {
             // Read only the last MAX_LOG_BYTES bytes
             const fd = fs.openSync(logPath, "r")
             const buffer = Buffer.alloc(MAX_LOG_BYTES)
-            fs.readSync(fd, buffer, 0, MAX_LOG_BYTES, stats.size - MAX_LOG_BYTES)
+            fs.readSync(
+                fd,
+                buffer,
+                0,
+                MAX_LOG_BYTES,
+                stats.size - MAX_LOG_BYTES,
+            )
             fs.closeSync(fd)
             content = buffer.toString("utf-8")
         }
@@ -196,7 +202,12 @@ function collectLogs() {
         // Limit to the last MAX_LOG_LINES lines
         const lines = content.split("\n")
         if (lines.length > MAX_LOG_LINES) {
-            return "[...truncated to last " + MAX_LOG_LINES + " lines...]\n" + lines.slice(-MAX_LOG_LINES).join("\n")
+            return (
+                "[...truncated to last " +
+                MAX_LOG_LINES +
+                " lines...]\n" +
+                lines.slice(-MAX_LOG_LINES).join("\n")
+            )
         }
 
         return content
@@ -263,7 +274,11 @@ async function createTempPackageZip() {
     try {
         const packageDir = getCurrentPackageDir()
         if (!packageDir) {
-            return { filePath: null, skipped: true, reason: "No package loaded" }
+            return {
+                filePath: null,
+                skipped: true,
+                reason: "No package loaded",
+            }
         }
 
         const dirSize = getDirectorySize(packageDir)
@@ -379,7 +394,9 @@ async function submitCrashReport({ userDescription, errorDetails, contact }) {
             try {
                 machineId = getMachineId()
             } catch (error) {
-                console.warn(`Couldn't make this PC's machine ID: ${error.message}`)
+                console.warn(
+                    `Couldn't make this PC's machine ID: ${error.message}`,
+                )
             }
             if (machineId) formData.append("machineId", machineId)
             formData.append("channel", isBeta() ? "beta" : "stable")
@@ -409,7 +426,10 @@ async function submitCrashReport({ userDescription, errorDetails, contact }) {
 
             // Send the report
             const controller = new AbortController()
-            const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
+            const timeout = setTimeout(
+                () => controller.abort(),
+                REQUEST_TIMEOUT,
+            )
 
             const response = await fetch(endpoint, {
                 method: "POST",
@@ -429,7 +449,10 @@ async function submitCrashReport({ userDescription, errorDetails, contact }) {
             return { success: true }
         } catch (err) {
             if (err.name === "AbortError") {
-                return { success: false, error: "Request timed out after 30 seconds" }
+                return {
+                    success: false,
+                    error: "Request timed out after 30 seconds",
+                }
             }
             // Node's native fetch wraps the real error in err.cause
             const cause = err.cause
@@ -437,12 +460,21 @@ async function submitCrashReport({ userDescription, errorDetails, contact }) {
             if (cause) {
                 if (cause.code === "ECONNREFUSED") {
                     message = `Connection refused - is the server running at ${endpoint}?`
-                } else if (cause.code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE" || cause.code === "SELF_SIGNED_CERT_IN_CHAIN" || cause.code === "DEPTH_ZERO_SELF_SIGNED_CERT") {
-                    message = "SSL certificate error - the server has an invalid or self-signed certificate"
+                } else if (
+                    cause.code === "UNABLE_TO_VERIFY_LEAF_SIGNATURE" ||
+                    cause.code === "SELF_SIGNED_CERT_IN_CHAIN" ||
+                    cause.code === "DEPTH_ZERO_SELF_SIGNED_CERT"
+                ) {
+                    message =
+                        "SSL certificate error - the server has an invalid or self-signed certificate"
                 } else if (cause.code === "ENOTFOUND") {
                     message = `Server not found - could not resolve ${endpoint}`
-                } else if (cause.message && cause.message.includes("WRONG_VERSION_NUMBER")) {
-                    message = "SSL mismatch - you're using https:// but the server expects http:// (or vice versa)"
+                } else if (
+                    cause.message &&
+                    cause.message.includes("WRONG_VERSION_NUMBER")
+                ) {
+                    message =
+                        "SSL mismatch - you're using https:// but the server expects http:// (or vice versa)"
                 } else if (cause.message) {
                     message = cause.message
                 }

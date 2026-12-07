@@ -35,7 +35,9 @@ function CreatePackagePage() {
             .then(({ handle }) => {
                 if (handle) setBeePmHandle(handle)
             })
-            .catch((err) => console.warn("Failed to check the BeePM login:", err))
+            .catch((err) =>
+                console.warn("Failed to check the BeePM login:", err),
+            )
     }, [])
 
     const handleNameChange = (newName) => {
@@ -182,7 +184,9 @@ function CreatePackagePage() {
                     <Divider />
 
                     <Box>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                        <Typography
+                            variant="subtitle1"
+                            sx={{ fontWeight: 600 }}>
                             BeePM
                         </Typography>
                         <Typography variant="body2" color="text.secondary">

@@ -79,7 +79,7 @@ export default function UpdateNotification() {
         if (!bytesPerSecond || bytesPerSecond === 0) return "Calculating..."
         const remaining = total - transferred
         const secondsRemaining = Math.ceil(remaining / bytesPerSecond)
-        
+
         if (secondsRemaining < 60) {
             return `${secondsRemaining} seconds`
         } else if (secondsRemaining < 3600) {
@@ -101,13 +101,11 @@ export default function UpdateNotification() {
                     open={open}
                     autoHideDuration={3000}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="info"
-                        icon={<UpdateIcon />}
-                    >
+                        icon={<UpdateIcon />}>
                         <Typography variant="body2">
                             Checking for updates...
                         </Typography>
@@ -123,8 +121,7 @@ export default function UpdateNotification() {
                 <Snackbar
                     open={open}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="info"
@@ -133,12 +130,10 @@ export default function UpdateNotification() {
                             <Button
                                 color="inherit"
                                 size="small"
-                                onClick={handleDownload}
-                            >
+                                onClick={handleDownload}>
                                 Download
                             </Button>
-                        }
-                    >
+                        }>
                         <Typography variant="body2" fontWeight="bold">
                             Update Available: v{updateStatus.data.version}
                         </Typography>
@@ -154,13 +149,11 @@ export default function UpdateNotification() {
                 <Snackbar
                     open={open}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="info"
-                        icon={<DownloadIcon />}
-                    >
+                        icon={<DownloadIcon />}>
                         <Typography variant="body2" fontWeight="bold">
                             Starting download...
                         </Typography>
@@ -175,14 +168,12 @@ export default function UpdateNotification() {
             return (
                 <Snackbar
                     open={open}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="info"
                         icon={<DownloadIcon />}
-                        sx={{ minWidth: 350 }}
-                    >
+                        sx={{ minWidth: 350 }}>
                         <Typography variant="body2" fontWeight="bold">
                             Downloading Update
                         </Typography>
@@ -196,8 +187,7 @@ export default function UpdateNotification() {
                                     display: "flex",
                                     justifyContent: "space-between",
                                     mt: 0.5,
-                                }}
-                            >
+                                }}>
                                 <Typography variant="caption">
                                     {downloadProgress}% -{" "}
                                     {formatBytes(updateStatus.data.transferred)}{" "}
@@ -205,7 +195,7 @@ export default function UpdateNotification() {
                                 </Typography>
                                 <Typography variant="caption">
                                     {formatSpeed(
-                                        updateStatus.data.bytesPerSecond
+                                        updateStatus.data.bytesPerSecond,
                                     )}
                                 </Typography>
                             </Box>
@@ -215,13 +205,12 @@ export default function UpdateNotification() {
                                     display: "block",
                                     mt: 0.25,
                                     opacity: 0.7,
-                                }}
-                            >
+                                }}>
                                 Estimated time:{" "}
                                 {estimateTimeRemaining(
                                     updateStatus.data.transferred,
                                     updateStatus.data.total,
-                                    updateStatus.data.bytesPerSecond
+                                    updateStatus.data.bytesPerSecond,
                                 )}
                             </Typography>
                         </Box>
@@ -234,8 +223,7 @@ export default function UpdateNotification() {
                 <Snackbar
                     open={open}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="success"
@@ -244,12 +232,10 @@ export default function UpdateNotification() {
                             <Button
                                 color="inherit"
                                 size="small"
-                                onClick={handleInstall}
-                            >
+                                onClick={handleInstall}>
                                 Restart
                             </Button>
-                        }
-                    >
+                        }>
                         <Typography variant="body2" fontWeight="bold">
                             Update Ready: v{updateStatus.data.version}
                         </Typography>
@@ -266,13 +252,11 @@ export default function UpdateNotification() {
                     open={open}
                     autoHideDuration={4000}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="success"
-                        icon={<UpdateIcon />}
-                    >
+                        icon={<UpdateIcon />}>
                         <Typography variant="body2" fontWeight="bold">
                             You're up to date! 🎉
                         </Typography>
@@ -289,22 +273,17 @@ export default function UpdateNotification() {
                     open={open}
                     autoHideDuration={null}
                     onClose={handleClose}
-                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-                >
+                    anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
                     <Alert
                         onClose={handleClose}
                         severity="error"
                         icon={<ErrorOutlineIcon />}
-                        sx={{ minWidth: 350, maxWidth: 500 }}
-                    >
+                        sx={{ minWidth: 350, maxWidth: 500 }}>
                         <Box>
                             <Typography variant="body2" fontWeight="bold">
                                 Update Failed
                             </Typography>
-                            <Typography
-                                variant="body2"
-                                sx={{ mt: 0.5, mb: 1 }}
-                            >
+                            <Typography variant="body2" sx={{ mt: 0.5, mb: 1 }}>
                                 {updateStatus.data.message}
                             </Typography>
 
@@ -316,8 +295,7 @@ export default function UpdateNotification() {
                                         <Typography
                                             variant="caption"
                                             fontWeight="bold"
-                                            sx={{ display: "block", mb: 0.5 }}
-                                        >
+                                            sx={{ display: "block", mb: 0.5 }}>
                                             What to try:
                                         </Typography>
                                         <List
@@ -328,8 +306,7 @@ export default function UpdateNotification() {
                                                     py: 0.25,
                                                     px: 0,
                                                 },
-                                            }}
-                                        >
+                                            }}>
                                             {updateStatus.data.troubleshooting.map(
                                                 (tip, index) => (
                                                     <ListItem key={index}>
@@ -341,7 +318,7 @@ export default function UpdateNotification() {
                                                             }}
                                                         />
                                                     </ListItem>
-                                                )
+                                                ),
                                             )}
                                         </List>
                                     </Box>
@@ -354,7 +331,7 @@ export default function UpdateNotification() {
                                         size="small"
                                         onClick={() =>
                                             setShowErrorDetails(
-                                                !showErrorDetails
+                                                !showErrorDetails,
                                             )
                                         }
                                         endIcon={
@@ -368,12 +345,9 @@ export default function UpdateNotification() {
                                             textTransform: "none",
                                             p: 0,
                                             minWidth: 0,
-                                        }}
-                                    >
+                                        }}>
                                         <Typography variant="caption">
-                                            {showErrorDetails
-                                                ? "Hide"
-                                                : "Show"}{" "}
+                                            {showErrorDetails ? "Hide" : "Show"}{" "}
                                             technical details
                                         </Typography>
                                     </Button>
@@ -386,15 +360,13 @@ export default function UpdateNotification() {
                                                     "rgba(0, 0, 0, 0.1)",
                                                 borderRadius: 1,
                                                 wordBreak: "break-word",
-                                            }}
-                                        >
+                                            }}>
                                             <Typography
                                                 variant="caption"
                                                 sx={{
                                                     fontFamily: "monospace",
                                                     fontSize: "0.7rem",
-                                                }}
-                                            >
+                                                }}>
                                                 {
                                                     updateStatus.data
                                                         .technicalDetails

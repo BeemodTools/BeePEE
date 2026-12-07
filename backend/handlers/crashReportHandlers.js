@@ -8,14 +8,21 @@ const { reportFailedPackage } = require("../packageManager")
  * @param {Electron.BrowserWindow} mainWindow
  */
 function register(ipcMain, mainWindow) {
-    ipcMain.handle("submit-crash-report", async (event, { userDescription, errorDetails, contact }) => {
-        try {
-            return await submitCrashReport({ userDescription, errorDetails, contact })
-        } catch (error) {
-            console.error("Failed to submit crash report:", error)
-            return { success: false, error: error.message }
-        }
-    })
+    ipcMain.handle(
+        "submit-crash-report",
+        async (event, { userDescription, errorDetails, contact }) => {
+            try {
+                return await submitCrashReport({
+                    userDescription,
+                    errorDetails,
+                    contact,
+                })
+            } catch (error) {
+                console.error("Failed to submit crash report:", error)
+                return { success: false, error: error.message }
+            }
+        },
+    )
 
     // Report in the loading popup, for a package that failed to open
     ipcMain.handle("report-failed-package", async (event, failureId) => {

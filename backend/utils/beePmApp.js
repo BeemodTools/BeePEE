@@ -10,7 +10,8 @@ const path = require("path")
 const { app, shell } = require("electron")
 
 /** Where to get BeePM: its newest release */
-const BEEPM_DOWNLOAD_URL = "https://github.com/BeemodTools/BeePM/releases/latest"
+const BEEPM_DOWNLOAD_URL =
+    "https://github.com/BeemodTools/BeePM/releases/latest"
 
 /** A BeePM handle: like GitHub usernames */
 const HANDLE = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/

@@ -43,9 +43,13 @@ describe("where Launch BEEMod after export puts a package", () => {
             "D:\\BEE2\\packages",
         )
         expect(iniValue(text, "Directories", "backup_loc")).toBe("backups/")
-        expect(iniValue("[Directories]\npackage: ../packages/", "Directories", "package")).toBe(
-            "../packages/",
-        )
+        expect(
+            iniValue(
+                "[Directories]\npackage: ../packages/",
+                "Directories",
+                "package",
+            ),
+        ).toBe("../packages/")
         expect(iniValue(text, "Directories", "missing")).toBeNull()
     })
 

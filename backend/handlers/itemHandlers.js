@@ -76,10 +76,7 @@ function register(ipcMain, mainWindow) {
     // Create item (full)
     ipcMain.handle(
         "create-item",
-        async (
-            event,
-            { name, description, author, iconPath, instances },
-        ) => {
+        async (event, { name, description, author, iconPath, instances }) => {
             try {
                 // Validate required fields
                 if (!name?.trim()) {
@@ -108,10 +105,7 @@ function register(ipcMain, mainWindow) {
                 const sanitizedAuthor = author
                     .replace(/[^a-zA-Z0-9]/g, "")
                     .toLowerCase()
-                const uuid = crypto
-                    .randomBytes(2)
-                    .toString("hex")
-                    .toUpperCase()
+                const uuid = crypto.randomBytes(2).toString("hex").toUpperCase()
 
                 let itemId = `bpee_${sanitizedName}_${sanitizedAuthor}_${uuid}`
 
@@ -295,10 +289,7 @@ function register(ipcMain, mainWindow) {
                     },
                 })
 
-                fs.writeFileSync(
-                    infoPath,
-                    JSON.stringify(packageInfo, null, 2),
-                )
+                fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
 
                 // Create item instance and add to package
                 const itemJSON = {
@@ -361,7 +352,10 @@ function register(ipcMain, mainWindow) {
     // Create item (simplified)
     ipcMain.handle(
         "create-item-simple",
-        async (event, { name, itemId: providedItemId, description, author }) => {
+        async (
+            event,
+            { name, itemId: providedItemId, description, author },
+        ) => {
             try {
                 // Support both 'name' and 'itemId' as the item identifier
                 const itemName = name || providedItemId
@@ -378,10 +372,7 @@ function register(ipcMain, mainWindow) {
                 const sanitizedName = itemName
                     .replace(/[^a-zA-Z0-9]/g, "")
                     .toLowerCase()
-                const uuid = crypto
-                    .randomBytes(2)
-                    .toString("hex")
-                    .toUpperCase()
+                const uuid = crypto.randomBytes(2).toString("hex").toUpperCase()
 
                 const itemId = `bpee_${sanitizedName}_${uuid}`
                 const itemFolder = sanitizedName
@@ -456,10 +447,7 @@ function register(ipcMain, mainWindow) {
                     },
                 })
 
-                fs.writeFileSync(
-                    infoPath,
-                    JSON.stringify(packageInfo, null, 2),
-                )
+                fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
 
                 // Create item instance
                 const itemJSON = {
@@ -505,7 +493,11 @@ function register(ipcMain, mainWindow) {
                     createWindow.close()
                 }
 
-                return { success: true, itemId, item: newItem.toJSONWithExistence() }
+                return {
+                    success: true,
+                    itemId,
+                    item: newItem.toJSONWithExistence(),
+                }
             } catch (error) {
                 console.error(
                     `Failed to create item "${name || providedItemId}":`,

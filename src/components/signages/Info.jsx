@@ -68,7 +68,9 @@ function SignageInfo({
                     control={
                         <Checkbox
                             checked={formData.hidden}
-                            onChange={(e) => onUpdate("hidden", e.target.checked)}
+                            onChange={(e) =>
+                                onUpdate("hidden", e.target.checked)
+                            }
                         />
                     }
                     label="Hidden (secondary/alternate sign - not selectable in UI)"
@@ -78,9 +80,13 @@ function SignageInfo({
                 <Typography variant="subtitle2" fontWeight={600}>
                     Dual Sign Configuration
                 </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ mb: 1 }}>
-                    Link a secondary sign to create a dual sign. When placed, this
-                    sign appears on the left and the secondary on the right.
+                <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ mb: 1 }}>
+                    Link a secondary sign to create a dual sign. When placed,
+                    this sign appears on the left and the secondary on the
+                    right.
                 </Typography>
 
                 <FormControl fullWidth>

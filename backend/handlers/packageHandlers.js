@@ -91,10 +91,7 @@ function register(ipcMain, mainWindow) {
                 const sanitizedName = name
                     .replace(/[^a-zA-Z0-9]/g, "")
                     .toUpperCase()
-                const uuid = crypto
-                    .randomBytes(2)
-                    .toString("hex")
-                    .toUpperCase()
+                const uuid = crypto.randomBytes(2).toString("hex").toUpperCase()
                 const packageId = `${sanitizedName}_${uuid}`
 
                 // Create package directory
@@ -121,10 +118,7 @@ function register(ipcMain, mainWindow) {
                 }
 
                 const infoPath = path.join(packagePath, "info.json")
-                fs.writeFileSync(
-                    infoPath,
-                    JSON.stringify(packageInfo, null, 2),
-                )
+                fs.writeFileSync(infoPath, JSON.stringify(packageInfo, null, 2))
                 if (beePackage) writeBeePackage(packagePath, beePackage)
                 console.log(`Created package "${name}" in ${packagePath}`)
 
@@ -257,7 +251,8 @@ function register(ipcMain, mainWindow) {
             } catch (error) {
                 return {
                     success: false,
-                    error: error.message || "Failed to update package information",
+                    error:
+                        error.message || "Failed to update package information",
                 }
             }
         },
@@ -285,7 +280,9 @@ function register(ipcMain, mainWindow) {
             const packagesDir = getPackagesDir()
 
             if (!fs.existsSync(packagesDir)) {
-                throw new Error(`Packages directory does not exist: ${packagesDir}`)
+                throw new Error(
+                    `Packages directory does not exist: ${packagesDir}`,
+                )
             }
 
             const stat = fs.statSync(packagesDir)

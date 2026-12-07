@@ -13,16 +13,18 @@ const VERSION =
 
 /** A BeePM name from a package's name: "Better Underground Assets" -> "better-underground-assets" */
 export function beePmName(text) {
-    return String(text ?? "")
-        // Letters without their accents ("Ü" -> "U"), and no apostrophes
-        .normalize("NFKD")
-        .replace(/\p{M}/gu, "")
-        .replace(/['’]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]+/g, "-")
-        .replace(/-{2,}/g, "-")
-        .slice(0, 64)
-        .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
+    return (
+        String(text ?? "")
+            // Letters without their accents ("Ü" -> "U"), and no apostrophes
+            .normalize("NFKD")
+            .replace(/\p{M}/gu, "")
+            .replace(/['’]/g, "")
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]+/g, "-")
+            .replace(/-{2,}/g, "-")
+            .slice(0, 64)
+            .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "")
+    )
 }
 
 /** What's wrong with the BeePM name, or null */
@@ -37,7 +39,10 @@ export function nameProblem(name) {
 export function compareVersions(a, b) {
     const parse = (version) => {
         const [core, pre] = String(version).split("+")[0].split(/-(.*)/s)
-        return { parts: core.split(".").map(Number), pre: pre ? pre.split(".") : [] }
+        return {
+            parts: core.split(".").map(Number),
+            pre: pre ? pre.split(".") : [],
+        }
     }
     const x = parse(a)
     const y = parse(b)
@@ -64,7 +69,10 @@ export function compareVersions(a, b) {
  * bump): 1.0.1 -> 1.0.2, and 2.0.0-beta.1 -> 2.0.0
  */
 export function nextVersion(version) {
-    const [major, minor, patch] = String(version).split(/[-+]/)[0].split(".").map(Number)
+    const [major, minor, patch] = String(version)
+        .split(/[-+]/)[0]
+        .split(".")
+        .map(Number)
     return /-/.test(String(version).split("+")[0])
         ? `${major}.${minor}.${patch}`
         : `${major}.${minor}.${patch + 1}`
@@ -92,7 +100,12 @@ export const newBeePmFields = (packageName = "") => ({
 })
 
 /** The fields to save (without what's only shown) */
-export const savedBeePmFields = ({ name, version, compatibleWith, dependencies }) => ({
+export const savedBeePmFields = ({
+    name,
+    version,
+    compatibleWith,
+    dependencies,
+}) => ({
     name,
     version,
     compatibleWith,

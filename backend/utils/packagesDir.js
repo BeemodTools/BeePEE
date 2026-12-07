@@ -22,12 +22,12 @@ function getPackagesDir() {
  */
 function ensurePackagesDir() {
     const packagesDir = getPackagesDir()
-    
+
     if (!fs.existsSync(packagesDir)) {
         fs.mkdirSync(packagesDir, { recursive: true })
         return
     }
-    
+
     const stat = fs.statSync(packagesDir)
     if (!stat.isDirectory()) {
         throw new Error(
@@ -37,4 +37,3 @@ function ensurePackagesDir() {
 }
 
 module.exports = { getPackagesDir, ensurePackagesDir }
-

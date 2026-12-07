@@ -285,7 +285,9 @@ describe("loading a package's items", () => {
     })
 
     test("reads the description in info.txt, and saves it there", async () => {
-        writeItem("neuro_timer", { Item: itemBlock("Neurotoxin Timer", "t.vmf") })
+        writeItem("neuro_timer", {
+            Item: itemBlock("Neurotoxin Timer", "t.vmf"),
+        })
         const [item] = (
             await loadPackage([
                 {

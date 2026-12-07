@@ -69,7 +69,10 @@ function ItemEditor() {
             try {
                 const warningsResult =
                     await window.package.getSetting("hideWarnings")
-                if (warningsResult.success && warningsResult.value !== undefined) {
+                if (
+                    warningsResult.success &&
+                    warningsResult.value !== undefined
+                ) {
                     setHideWarnings(warningsResult.value)
                 }
                 const skipResult = await window.package.getSetting(
@@ -237,7 +240,9 @@ function ItemEditor() {
             const descriptionSource =
                 !styleDescription && infoDescription ? "info" : "properties"
             const description =
-                descriptionSource === "info" ? infoDescription : styleDescription
+                descriptionSource === "info"
+                    ? infoDescription
+                    : styleDescription
             const sharedDescription =
                 descriptionSource === "info" ? "" : infoDescription
 
@@ -401,14 +406,27 @@ function ItemEditor() {
         if (!item?.icon && !formData.stagedIconPath) warnings.info.push("Icon")
 
         // Check Instances - need at least one
-        const instanceCount = formData.instances ? Object.keys(formData.instances).length : 0
+        const instanceCount = formData.instances
+            ? Object.keys(formData.instances).length
+            : 0
         if (instanceCount === 0) warnings.instances.push("Instance")
 
         // Check Editor Model - warn if no model selected AND no custom model generated
-        if (!item?.metadata?.hasCustomModel && !formData.modelName) warnings.other.push("Editor Model")
+        if (!item?.metadata?.hasCustomModel && !formData.modelName)
+            warnings.other.push("Editor Model")
 
         return warnings
-    }, [formData.name, formData.author, formData.description, formData.stagedIconPath, formData.instances, formData.modelName, item?.icon, item?.metadata?.hasCustomModel, hideWarnings])
+    }, [
+        formData.name,
+        formData.author,
+        formData.description,
+        formData.stagedIconPath,
+        formData.instances,
+        formData.modelName,
+        item?.icon,
+        item?.metadata?.hasCustomModel,
+        hideWarnings,
+    ])
 
     const handleTabChange = (event, newValue) => {
         setTabValue(newValue)
@@ -423,7 +441,11 @@ function ItemEditor() {
 
         // If the user changes the model away from a generated model, clear staged editoritems
         // so the old generated model data doesn't overwrite their new choice on save
-        if (field === "modelName" && value !== "Generate" && !(typeof value === "string" && value.startsWith("bpee/"))) {
+        if (
+            field === "modelName" &&
+            value !== "Generate" &&
+            !(typeof value === "string" && value.startsWith("bpee/"))
+        ) {
             setStagedEditorItems(null)
         }
 
@@ -933,14 +955,17 @@ function ItemEditor() {
                 try {
                     await window.package.saveOther?.(item.id, formData.other)
                     // Save model name
-                    await window.package?.saveModelName?.(item.id, formData.modelName).then(assertSaved).catch((error) => {
-                        console.error(
-                            `Failed to save model name of item "${item.name}":`,
-                            error,
-                        )
-                        hasErrors = true
-                        throw new Error(`Model name: ${error.message}`)
-                    })
+                    await window.package
+                        ?.saveModelName?.(item.id, formData.modelName)
+                        .then(assertSaved)
+                        .catch((error) => {
+                            console.error(
+                                `Failed to save model name of item "${item.name}":`,
+                                error,
+                            )
+                            hasErrors = true
+                            throw new Error(`Model name: ${error.message}`)
+                        })
                 } catch (error) {
                     console.error(
                         `Failed to save other data of item "${item.name}":`,
@@ -965,11 +990,14 @@ function ItemEditor() {
                 // Step 2: Save staged editoritems.json changes (only if we have them)
                 if (stagedEditorItems) {
                     assertSaved(
-                        await window.electron.invoke("save-staged-editoritems", {
-                            itemId: item.id,
-                            stagedEditorItems: stagedEditorItems,
-                            hasObjFiles: copyResult.hasObjFiles || false,
-                        }),
+                        await window.electron.invoke(
+                            "save-staged-editoritems",
+                            {
+                                itemId: item.id,
+                                stagedEditorItems: stagedEditorItems,
+                                hasObjFiles: copyResult.hasObjFiles || false,
+                            },
+                        ),
                     )
                 }
             } catch (error) {
@@ -1149,10 +1177,14 @@ function ItemEditor() {
                                 <Badge
                                     color="primary"
                                     variant="dot"
-                                    invisible={!formData._modified.basicInfo || missingFieldsWarnings.info.length > 0}>
+                                    invisible={
+                                        !formData._modified.basicInfo ||
+                                        missingFieldsWarnings.info.length > 0
+                                    }>
                                     <Box sx={{ position: "relative" }}>
                                         <InfoIcon />
-                                        {missingFieldsWarnings.info.length > 0 && (
+                                        {missingFieldsWarnings.info.length >
+                                            0 && (
                                             <Warning
                                                 sx={{
                                                     position: "absolute",
@@ -1180,10 +1212,15 @@ function ItemEditor() {
                                 <Badge
                                     color="primary"
                                     variant="dot"
-                                    invisible={!formData._modified.instances || missingFieldsWarnings.instances.length > 0}>
+                                    invisible={
+                                        !formData._modified.instances ||
+                                        missingFieldsWarnings.instances.length >
+                                            0
+                                    }>
                                     <Box sx={{ position: "relative" }}>
                                         <ViewInAr />
-                                        {missingFieldsWarnings.instances.length > 0 && (
+                                        {missingFieldsWarnings.instances
+                                            .length > 0 && (
                                             <Warning
                                                 sx={{
                                                     position: "absolute",
@@ -1256,10 +1293,14 @@ function ItemEditor() {
                                 <Badge
                                     color="primary"
                                     variant="dot"
-                                    invisible={!formData._modified.other || missingFieldsWarnings.other.length > 0}>
+                                    invisible={
+                                        !formData._modified.other ||
+                                        missingFieldsWarnings.other.length > 0
+                                    }>
                                     <Box sx={{ position: "relative" }}>
                                         <Construction />
-                                        {missingFieldsWarnings.other.length > 0 && (
+                                        {missingFieldsWarnings.other.length >
+                                            0 && (
                                             <Warning
                                                 sx={{
                                                     position: "absolute",
@@ -1285,7 +1326,8 @@ function ItemEditor() {
                 {/* Tab Content */}
                 <Box sx={{ flex: 1, p: 2, overflow: "auto" }}>
                     {shownTabs.has(0) && (
-                        <Box sx={{ display: tabValue === 0 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 0 ? "block" : "none" }}>
                             <Info
                                 item={item}
                                 formData={formData}
@@ -1296,7 +1338,8 @@ function ItemEditor() {
                         </Box>
                     )}
                     {shownTabs.has(1) && (
-                        <Box sx={{ display: tabValue === 1 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 1 ? "block" : "none" }}>
                             <Instances
                                 item={item}
                                 formData={formData}
@@ -1308,7 +1351,8 @@ function ItemEditor() {
                         </Box>
                     )}
                     {shownTabs.has(2) && (
-                        <Box sx={{ display: tabValue === 2 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 2 ? "block" : "none" }}>
                             <Inputs
                                 item={item}
                                 formData={formData}
@@ -1319,7 +1363,8 @@ function ItemEditor() {
                         </Box>
                     )}
                     {shownTabs.has(3) && (
-                        <Box sx={{ display: tabValue === 3 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 3 ? "block" : "none" }}>
                             <Variables
                                 item={item}
                                 formData={formData}
@@ -1329,7 +1374,8 @@ function ItemEditor() {
                         </Box>
                     )}
                     {shownTabs.has(4) && (
-                        <Box sx={{ display: tabValue === 4 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 4 ? "block" : "none" }}>
                             <Conditions
                                 item={item}
                                 formData={formData}
@@ -1340,20 +1386,26 @@ function ItemEditor() {
                         </Box>
                     )}
                     {shownTabs.has(5) && (
-                        <Box sx={{ display: tabValue === 5 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 5 ? "block" : "none" }}>
                             <Other
                                 item={item}
                                 formData={formData}
                                 onUpdate={updateFormData}
                                 onUpdateOther={updateOtherData}
-                                onModelGenerationStart={handleModelGenerationStart}
-                                onModelGenerationComplete={handleModelGenerationComplete}
+                                onModelGenerationStart={
+                                    handleModelGenerationStart
+                                }
+                                onModelGenerationComplete={
+                                    handleModelGenerationComplete
+                                }
                                 onBeforeMakeModel={saveBeforeMakeModel}
                             />
                         </Box>
                     )}
                     {shownTabs.has(6) && (
-                        <Box sx={{ display: tabValue === 6 ? "block" : "none" }}>
+                        <Box
+                            sx={{ display: tabValue === 6 ? "block" : "none" }}>
                             <Metadata item={item} />
                         </Box>
                     )}
@@ -1426,38 +1478,39 @@ function ItemEditor() {
                         })()}>
                         {/* span: the tooltip still works while it's disabled */}
                         <span style={{ flex: 1, display: "flex" }}>
-                        <Button
-                            variant="contained"
-                            startIcon={
-                                isSaving ? (
-                                    <CircularProgress
-                                        size={20}
-                                        color="inherit"
-                                    />
-                                ) : showSaveSuccess ? (
-                                    <CheckCircle />
-                                ) : (
-                                    <Save />
-                                )
-                            }
-                            onClick={handleSave}
-                            color={showSaveSuccess ? "success" : "primary"}
-                            disabled={
-                                (!Object.values(formData._modified).some(
-                                    (modified) => modified,
-                                ) &&
-                                    Object.keys(editingNames).length === 0 &&
-                                    !stagedEditorItems) ||
-                                isSaving ||
-                                isGeneratingModel
-                            }
-                            sx={{ flex: 1 }}>
-                            {isSaving
-                                ? "Saving..."
-                                : showSaveSuccess
-                                  ? "Saved!"
-                                  : "Save"}
-                        </Button>
+                            <Button
+                                variant="contained"
+                                startIcon={
+                                    isSaving ? (
+                                        <CircularProgress
+                                            size={20}
+                                            color="inherit"
+                                        />
+                                    ) : showSaveSuccess ? (
+                                        <CheckCircle />
+                                    ) : (
+                                        <Save />
+                                    )
+                                }
+                                onClick={handleSave}
+                                color={showSaveSuccess ? "success" : "primary"}
+                                disabled={
+                                    (!Object.values(formData._modified).some(
+                                        (modified) => modified,
+                                    ) &&
+                                        Object.keys(editingNames).length ===
+                                            0 &&
+                                        !stagedEditorItems) ||
+                                    isSaving ||
+                                    isGeneratingModel
+                                }
+                                sx={{ flex: 1 }}>
+                                {isSaving
+                                    ? "Saving..."
+                                    : showSaveSuccess
+                                      ? "Saved!"
+                                      : "Save"}
+                            </Button>
                         </span>
                     </Tooltip>
                     <Tooltip
@@ -1496,18 +1549,18 @@ function ItemEditor() {
                                 : "Delete this item permanently"
                         }>
                         <span>
-                        <Button
-                            variant="outlined"
-                            startIcon={<Delete />}
-                            onClick={() =>
-                                skipDeleteConfirmations
-                                    ? handleDeleteItem()
-                                    : setDeleteDialogOpen(true)
-                            }
-                            color="error"
-                            disabled={isDeleting}>
-                            Delete
-                        </Button>
+                            <Button
+                                variant="outlined"
+                                startIcon={<Delete />}
+                                onClick={() =>
+                                    skipDeleteConfirmations
+                                        ? handleDeleteItem()
+                                        : setDeleteDialogOpen(true)
+                                }
+                                color="error"
+                                disabled={isDeleting}>
+                                Delete
+                            </Button>
                         </span>
                     </Tooltip>
                 </Stack>

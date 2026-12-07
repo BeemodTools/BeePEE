@@ -4,7 +4,11 @@
 
 const { dialog, app, BrowserWindow } = require("electron")
 const fs = require("fs")
-const { packages, loadPackage, getCurrentPackageDir } = require("../packageManager")
+const {
+    packages,
+    loadPackage,
+    getCurrentPackageDir,
+} = require("../packageManager")
 const { sendTo } = require("../utils/windowSafe")
 
 function register(ipcMain, mainWindow) {
@@ -21,7 +25,7 @@ function register(ipcMain, mainWindow) {
     ipcMain.handle("check-file-exists", async (event, arg) => {
         try {
             // Support both formats: direct filePath string or { filePath } object
-            const filePath = typeof arg === 'string' ? arg : arg?.filePath
+            const filePath = typeof arg === "string" ? arg : arg?.filePath
             return fs.existsSync(filePath)
         } catch (error) {
             console.error("Failed to check whether a file exists:", error)
@@ -51,7 +55,10 @@ function register(ipcMain, mainWindow) {
                 return { success: false, error: "No package loaded" }
             }
 
-            const infoPath = require("path").join(currentPackageDir, "info.json")
+            const infoPath = require("path").join(
+                currentPackageDir,
+                "info.json",
+            )
             const pkg = await loadPackage(infoPath)
 
             // Send updated items and signages to main window

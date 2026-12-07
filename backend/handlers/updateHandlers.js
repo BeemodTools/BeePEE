@@ -39,8 +39,15 @@ function register(ipcMain, mainWindow) {
     // Show native message box
     ipcMain.handle("show-message-box", async (event, options) => {
         try {
-            const result = await dialog.showMessageBox(BrowserWindow.getFocusedWindow(), options)
-            return { success: true, response: result.response, checkboxChecked: result.checkboxChecked }
+            const result = await dialog.showMessageBox(
+                BrowserWindow.getFocusedWindow(),
+                options,
+            )
+            return {
+                success: true,
+                response: result.response,
+                checkboxChecked: result.checkboxChecked,
+            }
         } catch (error) {
             console.error("Failed to show message box:", error)
             return { success: false, error: error.message }
@@ -64,7 +71,10 @@ function register(ipcMain, mainWindow) {
         try {
             let changelogPath = path.join(app.getAppPath(), "changelog.json")
             if (isBeta()) {
-                const betaPath = path.join(app.getAppPath(), "changelog-beta.json")
+                const betaPath = path.join(
+                    app.getAppPath(),
+                    "changelog-beta.json",
+                )
                 if (fs.existsSync(betaPath)) {
                     changelogPath = betaPath
                 }
@@ -72,7 +82,9 @@ function register(ipcMain, mainWindow) {
             if (!fs.existsSync(changelogPath)) {
                 throw new Error("Changelog file not found")
             }
-            const changelogData = JSON.parse(fs.readFileSync(changelogPath, "utf-8"))
+            const changelogData = JSON.parse(
+                fs.readFileSync(changelogPath, "utf-8"),
+            )
             return changelogData
         } catch (error) {
             console.error("Failed to load changelog:", error)

@@ -4,7 +4,10 @@
 
 const fs = require("fs")
 const path = require("path")
-const { setExtraResourcePaths, getExtraResourcePaths } = require("../utils/vmf2obj")
+const {
+    setExtraResourcePaths,
+    getExtraResourcePaths,
+} = require("../utils/vmf2obj")
 const { findPortal2Resources } = require("../data")
 
 function register(ipcMain, mainWindow) {

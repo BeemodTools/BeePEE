@@ -212,7 +212,9 @@ function keepMadeModels(item, models, textureStyle) {
         for (const key of instanceKeys(item)) {
             try {
                 if (!samePath(instanceSource(item, key).vmf, vmfPath)) continue
-                if (keepMadeModel(item, key, { objPath, mtlPath }, textureStyle)) {
+                if (
+                    keepMadeModel(item, key, { objPath, mtlPath }, textureStyle)
+                ) {
                     kept++
                 }
             } catch (error) {

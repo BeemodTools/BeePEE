@@ -17,10 +17,7 @@ import {
     Checkbox,
     FormControlLabel,
 } from "@mui/material"
-import {
-    Preview,
-    Warning,
-} from "@mui/icons-material"
+import { Preview, Warning } from "@mui/icons-material"
 import { useState, useEffect, useCallback, useRef } from "react"
 
 // Predefined model options
@@ -28,12 +25,28 @@ const predefinedModels = [
     { category: "Generic", label: "Turret", value: "sentry.3ds" },
     { category: "Generic", label: "Light Strip", value: "light_strip.3ds" },
     { category: "Cubes", label: "Cube (Normal)", value: "cube.3ds" },
-    { category: "Cubes", label: "Cube (Companion)", value: "cubecompanion.3ds" },
+    {
+        category: "Cubes",
+        label: "Cube (Companion)",
+        value: "cubecompanion.3ds",
+    },
     { category: "Cubes", label: "Cube (Redirection)", value: "cubelaser.3ds" },
     { category: "Cubes", label: "Cube (Edgeless)", value: "cubesphere.3ds" },
-    { category: "Buttons", label: "Floor Button (Weighted)", value: "buttonweight.3ds" },
-    { category: "Buttons", label: "Floor Button (Cube)", value: "buttoncube.3ds" },
-    { category: "Buttons", label: "Floor Button (Sphere)", value: "buttonball.3ds" },
+    {
+        category: "Buttons",
+        label: "Floor Button (Weighted)",
+        value: "buttonweight.3ds",
+    },
+    {
+        category: "Buttons",
+        label: "Floor Button (Cube)",
+        value: "buttoncube.3ds",
+    },
+    {
+        category: "Buttons",
+        label: "Floor Button (Sphere)",
+        value: "buttonball.3ds",
+    },
     { category: "Other", label: "Generate", value: "Generate" },
 ]
 
@@ -109,7 +122,15 @@ function madeNotice(made, sizes) {
     }
 }
 
-function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart, onModelGenerationComplete, onBeforeMakeModel }) {
+function Other({
+    item,
+    formData,
+    onUpdate,
+    onUpdateOther,
+    onModelGenerationStart,
+    onModelGenerationComplete,
+    onBeforeMakeModel,
+}) {
     const [selectedInstanceKey, setSelectedInstanceKey] = useState("")
     const [isConverting, setIsConverting] = useState(false)
     const [conversionProgress, setConversionProgress] = useState("")
@@ -165,7 +186,10 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
     const formatVariableName = (name) => {
         return name
             .split(/[\s_]+/)
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+            .map(
+                (word) =>
+                    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+            )
             .join(" ")
     }
 
@@ -175,8 +199,7 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
 
         // Check if item has any instances - only add "First Instance" if there are instances
         const hasInstances =
-            formData?.instances &&
-            Object.keys(formData.instances).length > 0
+            formData?.instances && Object.keys(formData.instances).length > 0
 
         if (hasInstances) {
             variables.push("First Instance")
@@ -248,7 +271,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
 
             try {
                 // Use listModelSegments to check if any OBJ files exist
-                const result = await window.package?.listModelSegments?.(item.id)
+                const result = await window.package?.listModelSegments?.(
+                    item.id,
+                )
                 setObjFileExists(result?.success && result.segments?.length > 0)
             } catch (error) {
                 console.error(
@@ -321,7 +346,12 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
     }
 
     // Open the model preview window (segments: models to switch between)
-    const openModelPreview = async (objPath, mtlPath, title, segments = null) => {
+    const openModelPreview = async (
+        objPath,
+        mtlPath,
+        title,
+        segments = null,
+    ) => {
         try {
             await window.package?.showModelPreview?.(
                 objPath,
@@ -386,7 +416,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
             )
             if (result?.success) {
                 // Extract staged editoritems from result
-                const stagedEditorItems = result.mdlResult?.stagedEditorItems || result.stagedEditorItems
+                const stagedEditorItems =
+                    result.mdlResult?.stagedEditorItems ||
+                    result.stagedEditorItems
 
                 // Notify parent that generation is complete with staged data
                 onModelGenerationComplete?.(stagedEditorItems)
@@ -410,11 +442,12 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                         result.mdlResult.error,
                     )
                     await window.electron.showMessageBox({
-                        type: 'warning',
-                        title: 'Partial Success',
-                        message: 'OBJ model created successfully, but MDL conversion failed',
+                        type: "warning",
+                        title: "Partial Success",
+                        message:
+                            "OBJ model created successfully, but MDL conversion failed",
                         detail: `${result.mdlResult.error}\n\nYou can still preview the OBJ model.`,
-                        buttons: ['OK']
+                        buttons: ["OK"],
                     })
                 } else {
                     // One model per variant (the log says how many)
@@ -479,10 +512,11 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
         const title = `${getInstanceDisplayName() || "Instance"} - ${item?.name || "Model"}`
         if (!(await previewGeneratorModels(title))) {
             await window.electron.showMessageBox({
-                type: 'warning',
-                title: 'No Models Found',
-                message: 'No model files found. Please click "Make Model" first to generate the 3D model.',
-                buttons: ['OK']
+                type: "warning",
+                title: "No Models Found",
+                message:
+                    'No model files found. Please click "Make Model" first to generate the 3D model.',
+                buttons: ["OK"],
             })
         }
     }
@@ -564,7 +598,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
         modelName.startsWith("bpee/") &&
         (objFileExists || isOwnModel) &&
         modelName !== iconModelPath
-    const chooserValue = isGeneratorModel ? "Generate" : formData.modelName || ""
+    const chooserValue = isGeneratorModel
+        ? "Generate"
+        : formData.modelName || ""
 
     return (
         <Box>
@@ -582,7 +618,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                 {/* Warning for missing editor model - show if no model selected and no custom model generated */}
                 {!item?.metadata?.hasCustomModel && !formData.modelName && (
                     <Alert severity="warning" icon={<Warning />}>
-                        Editor model is required - select a model or generate one below
+                        Editor model is required - select a model or generate
+                        one below
                     </Alert>
                 )}
 
@@ -598,32 +635,43 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                             // Build options list: predefined models + the icon maker's models + generated models (if any)
                             const options = [...predefinedModels]
 
-                            const canMakeModels = !!portal2Status?.features?.modelGeneration
+                            const canMakeModels =
+                                !!portal2Status?.features?.modelGeneration
                             for (const model of iconModels) {
-                                options.push(iconModelOption(model, canMakeModels))
+                                options.push(
+                                    iconModelOption(model, canMakeModels),
+                                )
                             }
-                            
+
                             // If modelName starts with "bpee/" but isn't the Model Generator's, add it to "Generated Models"
-                            if (formData.modelName && 
-                                typeof formData.modelName === 'string' && 
-                                formData.modelName.startsWith('bpee/') && 
-                                !isGeneratorModel) {
+                            if (
+                                formData.modelName &&
+                                typeof formData.modelName === "string" &&
+                                formData.modelName.startsWith("bpee/") &&
+                                !isGeneratorModel
+                            ) {
                                 // Extract a display name from the model path
                                 const modelPath = formData.modelName
-                                const fileName = modelPath.split('/').pop() || modelPath
-                                const displayName = fileName.replace(/\.mdl$/i, '')
-                                
+                                const fileName =
+                                    modelPath.split("/").pop() || modelPath
+                                const displayName = fileName.replace(
+                                    /\.mdl$/i,
+                                    "",
+                                )
+
                                 // Add to Generated Models category if not already in options
-                                const alreadyExists = options.some(opt => opt.value === modelPath)
+                                const alreadyExists = options.some(
+                                    (opt) => opt.value === modelPath,
+                                )
                                 if (!alreadyExists) {
                                     options.push({
                                         category: "Generated Models",
                                         label: displayName,
-                                        value: modelPath
+                                        value: modelPath,
                                     })
                                 }
                             }
-                            
+
                             return options
                         })()}
                         groupBy={(option) => option.category}
@@ -631,7 +679,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                             // Handle both string (custom) and object (predefined) values
                             if (typeof option === "string") return option
                             // The icon maker's models go by name (their value isn't a model name)
-                            if (option.instanceKey !== undefined) return option.label
+                            if (option.instanceKey !== undefined)
+                                return option.label
                             return option.value
                         }}
                         // Making a model from the icon maker's needs studiomdl
@@ -664,7 +713,10 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
 
                             // An icon maker model: the model name is set once
                             // the model is made from it
-                            if (typeof newValue === "object" && newValue?.instanceKey !== undefined) {
+                            if (
+                                typeof newValue === "object" &&
+                                newValue?.instanceKey !== undefined
+                            ) {
                                 setModelInput(chooserValue)
                                 handleUseIconModel(newValue)
                                 return
@@ -689,7 +741,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                     {iconModelKey !== null && (
                         <Alert
                             severity="info"
-                            icon={<CircularProgress size={20} color="inherit" />}
+                            icon={
+                                <CircularProgress size={20} color="inherit" />
+                            }
                             sx={{ mt: 1 }}>
                             Making the model from the icon maker's model of
                             instance {iconModelKey}...
@@ -706,7 +760,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                 </Box>
 
                 {/* Model Generator - shown when "Generate" is selected OR the model is the Model Generator's */}
-                <Collapse in={formData.modelName === "Generate" || isGeneratorModel} timeout={300}>
+                <Collapse
+                    in={formData.modelName === "Generate" || isGeneratorModel}
+                    timeout={300}>
                     <Divider sx={{ my: 1 }} />
 
                     <Box>
@@ -715,13 +771,15 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                         </Typography>
                         {!portal2Status?.features?.modelGeneration && (
                             <Alert severity="warning" sx={{ mb: 2 }}>
-                                Portal 2 not detected. Model generation requires Portal 2
-                                to be installed for STUDIOMDL compilation.
+                                Portal 2 not detected. Model generation requires
+                                Portal 2 to be installed for STUDIOMDL
+                                compilation.
                             </Alert>
                         )}
                         {vbspVariables.length === 0 && (
                             <Alert severity="info" sx={{ mb: 2 }}>
-                                Add at least one instance to enable model generation.
+                                Add at least one instance to enable model
+                                generation.
                             </Alert>
                         )}
                         <Box>
@@ -729,7 +787,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                 variant="caption"
                                 color="text.secondary"
                                 sx={{ mb: 2, display: "block" }}>
-                                Generates models based on your conditions config. Example:{" "}
+                                Generates models based on your conditions
+                                config. Example:{" "}
                                 <Box component="span" sx={{ fontWeight: 500 }}>
                                     Start Enabled
                                 </Box>{" "}
@@ -759,7 +818,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                         </MenuItem>
                                     ) : (
                                         vbspVariables.map((varName) => (
-                                            <MenuItem key={varName} value={varName}>
+                                            <MenuItem
+                                                key={varName}
+                                                value={varName}>
                                                 {varName}
                                             </MenuItem>
                                         ))
@@ -808,7 +869,12 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                 </Tooltip>
                             ))}
                         </Box>
-                        <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} alignItems="center" justifyContent="flex-end">
+                        <Stack
+                            direction="row"
+                            spacing={1}
+                            sx={{ mt: 1.5 }}
+                            alignItems="center"
+                            justifyContent="flex-end">
                             {/* For the Model Generator's model, Preview is the primary (large) button.
                                 Only when the package has its preview: a .bpee keeps it, a .bee_pack doesn't */}
                             {isGeneratorModel ? (
@@ -818,7 +884,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                             title={
                                                 vbspVariables.length === 0
                                                     ? "Add at least one instance"
-                                                    : !portal2Status?.features?.modelGeneration
+                                                    : !portal2Status?.features
+                                                            ?.modelGeneration
                                                       ? "Portal 2 required"
                                                       : ""
                                             }>
@@ -828,8 +895,10 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                                     onClick={handlePreview}
                                                     disabled={
                                                         !selectedInstanceKey ||
-                                                        !portal2Status?.features?.modelGeneration ||
-                                                        vbspVariables.length === 0
+                                                        !portal2Status?.features
+                                                            ?.modelGeneration ||
+                                                        vbspVariables.length ===
+                                                            0
                                                     }
                                                     startIcon={<Preview />}>
                                                     Preview
@@ -841,7 +910,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                         title={
                                             vbspVariables.length === 0
                                                 ? "Add at least one instance"
-                                                : !portal2Status?.features?.modelGeneration
+                                                : !portal2Status?.features
+                                                        ?.modelGeneration
                                                   ? "Portal 2 required"
                                                   : ""
                                         }>
@@ -852,11 +922,14 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                                 disabled={
                                                     !selectedInstanceKey ||
                                                     isConverting ||
-                                                    !portal2Status?.features?.modelGeneration ||
+                                                    !portal2Status?.features
+                                                        ?.modelGeneration ||
                                                     vbspVariables.length === 0
                                                 }
                                                 sx={{ flexShrink: 0 }}>
-                                                {isConverting ? "Generating..." : "Regenerate"}
+                                                {isConverting
+                                                    ? "Generating..."
+                                                    : "Regenerate"}
                                             </Button>
                                         </span>
                                     </Tooltip>
@@ -867,7 +940,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                         title={
                                             vbspVariables.length === 0
                                                 ? "Add at least one instance"
-                                                : !portal2Status?.features?.modelGeneration
+                                                : !portal2Status?.features
+                                                        ?.modelGeneration
                                                   ? "Portal 2 required"
                                                   : !objFileExists
                                                     ? "Generate model first"
@@ -879,8 +953,10 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                                 onClick={handlePreview}
                                                 disabled={
                                                     !selectedInstanceKey ||
-                                                    !portal2Status?.features?.modelGeneration ||
-                                                    vbspVariables.length === 0 ||
+                                                    !portal2Status?.features
+                                                        ?.modelGeneration ||
+                                                    vbspVariables.length ===
+                                                        0 ||
                                                     !objFileExists
                                                 }
                                                 startIcon={<Preview />}>
@@ -892,7 +968,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                         title={
                                             vbspVariables.length === 0
                                                 ? "Add at least one instance"
-                                                : !portal2Status?.features?.modelGeneration
+                                                : !portal2Status?.features
+                                                        ?.modelGeneration
                                                   ? "Portal 2 required"
                                                   : ""
                                         }>
@@ -903,7 +980,8 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                                 disabled={
                                                     !selectedInstanceKey ||
                                                     isConverting ||
-                                                    !portal2Status?.features?.modelGeneration ||
+                                                    !portal2Status?.features
+                                                        ?.modelGeneration ||
                                                     vbspVariables.length === 0
                                                 }
                                                 startIcon={
@@ -914,7 +992,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                                         />
                                                     ) : null
                                                 }>
-                                                {isConverting ? "Generating..." : "Make Model"}
+                                                {isConverting
+                                                    ? "Generating..."
+                                                    : "Make Model"}
                                             </Button>
                                         </span>
                                     </Tooltip>
@@ -930,9 +1010,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                             </Alert>
                         )}
                     </Box>
-                    <Alert severity="warning" sx={{ mb: 2 , mt: 1}}>
-                        Always view the model after generation.
-                        Model generation from VMFs are not always accurate.
+                    <Alert severity="warning" sx={{ mb: 2, mt: 1 }}>
+                        Always view the model after generation. Model generation
+                        from VMFs are not always accurate.
                     </Alert>
                 </Collapse>
             </Stack>

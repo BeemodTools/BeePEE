@@ -107,7 +107,10 @@ export function forwardLogs() {
         console[method] = (...args) => {
             original.apply(console, args)
             const text = formatLogArgs(args)
-            if ((level === "info" || level === "debug") && DEV_NOISE.test(text)) {
+            if (
+                (level === "info" || level === "debug") &&
+                DEV_NOISE.test(text)
+            ) {
                 return
             }
             forward(level, text)

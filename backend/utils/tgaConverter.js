@@ -402,7 +402,8 @@ async function convertTexturesForModel(outputDir, baseName) {
             }
 
             // Convert all TGA files to PNG
-            const conversionResults = await convertAllTgaInDirectory(materialsDir)
+            const conversionResults =
+                await convertAllTgaInDirectory(materialsDir)
             results.converted = conversionResults.converted
             results.failed = conversionResults.failed
 

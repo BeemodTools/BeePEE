@@ -239,7 +239,10 @@ function nameFromId(id) {
         .replace(/^ITEM_/i, "")
         .split("_")
         .filter(Boolean)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .map(
+            (word) =>
+                word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+        )
         .join(" ")
 }
 
@@ -270,9 +273,13 @@ function addConnectionCount(item) {
         Object.keys(item).find((k) => k.toLowerCase() === "properties") ??
         "Properties"
     const properties = item[key] ?? {}
-    if (typeof properties !== "object" || Array.isArray(properties)) return false
+    if (typeof properties !== "object" || Array.isArray(properties))
+        return false
     if (getKey(properties, "ConnectionCount") !== undefined) return false
-    item[key] = { ConnectionCount: { DefaultValue: 0, Index: 1 }, ...properties }
+    item[key] = {
+        ConnectionCount: { DefaultValue: 0, Index: 1 },
+        ...properties,
+    }
     return true
 }
 
@@ -287,7 +294,9 @@ function addConnectionCount(item) {
  */
 function syncPaletteName(subType, oldName = getKey(subType, "Name")) {
     const palette = getKey(subType, "Palette")
-    const name = String(getKey(subType, "Name") ?? "").trim().toUpperCase()
+    const name = String(getKey(subType, "Name") ?? "")
+        .trim()
+        .toUpperCase()
     if (!palette || typeof palette !== "object" || Array.isArray(palette)) {
         return false
     }
@@ -295,8 +304,12 @@ function syncPaletteName(subType, oldName = getKey(subType, "Name")) {
     const key =
         Object.keys(palette).find((k) => k.toLowerCase() === "tooltip") ??
         "Tooltip"
-    const tooltip = String(palette[key] ?? "").trim().toUpperCase()
-    const before = String(oldName ?? "").trim().toUpperCase()
+    const tooltip = String(palette[key] ?? "")
+        .trim()
+        .toUpperCase()
+    const before = String(oldName ?? "")
+        .trim()
+        .toUpperCase()
     if (tooltip && (tooltip !== before || before === name)) return false
     palette[key] = name
     return true
@@ -330,7 +343,8 @@ function itemFolderOf(itemJSON) {
                 return same ? folderOf(same[1], seen) : value.trim() || null
             }
             const folder = getKey(value, "Folder")
-            if (typeof folder === "string" && folder.trim()) return folder.trim()
+            if (typeof folder === "string" && folder.trim())
+                return folder.trim()
             const base = getKey(value, "Base")
             return typeof base === "string"
                 ? folderOf(base.trim().replace(/^<(.+)>$/, "$1"), seen)
@@ -389,7 +403,9 @@ class Item {
         //never show in the palette, and are named after their ID.
         const editor = getKey(parsedEditoritems.Item, "Editor")
         this.hasEditor = Boolean(editor)
-        const subType = editor ? [getKey(editor, "SubType")].flat()[0] : undefined
+        const subType = editor
+            ? [getKey(editor, "SubType")].flat()[0]
+            : undefined
         const name = editor ? getKey(subType, "Name") : nameFromId(this.id)
         if (!name) {
             throw new Error(
@@ -419,7 +435,11 @@ class Item {
         // all of the item's styles, and properties.txt's (details)
         this.infoDescription = getKey(itemJSON, "Description") ?? null
 
-        this.icon = iconPathOf(packagePath, parsedProperties.Properties, subType)
+        this.icon = iconPathOf(
+            packagePath,
+            parsedProperties.Properties,
+            subType,
+        )
 
         this.itemFolder = folder.toLowerCase()
         this.fullItemPath = fullItemPath
@@ -761,7 +781,10 @@ class Item {
                 blocks.length > 1 &&
                 !Array.isArray(editedJSON.Item)
             ) {
-                data = { ...editedJSON, Item: [editedJSON.Item, ...blocks.slice(1)] }
+                data = {
+                    ...editedJSON,
+                    Item: [editedJSON.Item, ...blocks.slice(1)],
+                }
             }
         } catch {
             // No file yet (or one that can't be read): written as it is
@@ -1326,14 +1349,54 @@ class Item {
     generateDefaultConnectionPoints() {
         return {
             Point: [
-                { Dir: "1 0 0", Pos: "-1 0 0", SignageOffset: "-2 -1 0", Priority: 0 },
-                { Dir: "1 0 0", Pos: "-1 1 0", SignageOffset: "-2 2 0", Priority: 0 },
-                { Dir: "-1 0 0", Pos: "2 0 0", SignageOffset: "3 -1 0", Priority: 0 },
-                { Dir: "-1 0 0", Pos: "2 1 0", SignageOffset: "3 2 0", Priority: 0 },
-                { Dir: "0 1 0", Pos: "0 -1 0", SignageOffset: "-1 -2 0", Priority: 0 },
-                { Dir: "0 1 0", Pos: "1 -1 0", SignageOffset: "2 -2 0", Priority: 0 },
-                { Dir: "0 -1 0", Pos: "0 2 0", SignageOffset: "-1 3 0", Priority: 0 },
-                { Dir: "0 -1 0", Pos: "1 2 0", SignageOffset: "2 3 0", Priority: 0 },
+                {
+                    Dir: "1 0 0",
+                    Pos: "-1 0 0",
+                    SignageOffset: "-2 -1 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "1 0 0",
+                    Pos: "-1 1 0",
+                    SignageOffset: "-2 2 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "-1 0 0",
+                    Pos: "2 0 0",
+                    SignageOffset: "3 -1 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "-1 0 0",
+                    Pos: "2 1 0",
+                    SignageOffset: "3 2 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "0 1 0",
+                    Pos: "0 -1 0",
+                    SignageOffset: "-1 -2 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "0 1 0",
+                    Pos: "1 -1 0",
+                    SignageOffset: "2 -2 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "0 -1 0",
+                    Pos: "0 2 0",
+                    SignageOffset: "-1 3 0",
+                    Priority: 0,
+                },
+                {
+                    Dir: "0 -1 0",
+                    Pos: "1 2 0",
+                    SignageOffset: "2 3 0",
+                    Priority: 0,
+                },
             ],
         }
     }
@@ -2137,17 +2200,19 @@ class Item {
      * written right when saved)
      */
     writesConditionsOf(text, blocks) {
-        return [{}, { elseWithInstance: true }, { legacy: true }].some((options) => {
-            try {
-                const written = this.vbspTextWith(text, blocks, options)
-                return sameEntries(
-                    conditionEntries(written),
-                    conditionEntries(text),
-                )
-            } catch {
-                return false
-            }
-        })
+        return [{}, { elseWithInstance: true }, { legacy: true }].some(
+            (options) => {
+                try {
+                    const written = this.vbspTextWith(text, blocks, options)
+                    return sameEntries(
+                        conditionEntries(written),
+                        conditionEntries(text),
+                    )
+                } catch {
+                    return false
+                }
+            },
+        )
     }
 
     /**
@@ -3342,9 +3407,10 @@ class Item {
             const editor = editoritems.Item.Editor
 
             // Check if this is a preset model (not "Custom" and ends with .3ds)
-            const isPresetModel = modelName && 
-                modelName.trim() !== "" && 
-                modelName !== "Custom" && 
+            const isPresetModel =
+                modelName &&
+                modelName.trim() !== "" &&
+                modelName !== "Custom" &&
                 modelName.endsWith(".3ds")
 
             // If preset model, ensure we only have ONE subtype
@@ -3353,9 +3419,15 @@ class Item {
                 let singleSubType
 
                 // Get the first subtype if it's an array, otherwise use the single one
-                if (Array.isArray(currentSubType) && currentSubType.length > 0) {
+                if (
+                    Array.isArray(currentSubType) &&
+                    currentSubType.length > 0
+                ) {
                     singleSubType = currentSubType[0]
-                } else if (Array.isArray(currentSubType) && currentSubType.length === 0) {
+                } else if (
+                    Array.isArray(currentSubType) &&
+                    currentSubType.length === 0
+                ) {
                     // If array is empty, create a new subtype
                     singleSubType = {}
                 } else {

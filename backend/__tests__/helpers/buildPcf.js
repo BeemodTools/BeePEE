@@ -8,9 +8,7 @@
  */
 function buildPcf(systems, { version = 5 } = {}) {
     // Elements: the root, then each system and its renderer
-    const elements = [
-        { type: "DmElement", name: "untitled", attributes: [] },
-    ]
+    const elements = [{ type: "DmElement", name: "untitled", attributes: [] }]
     const root = elements[0]
     const systemIndexes = []
     for (const system of systems) {

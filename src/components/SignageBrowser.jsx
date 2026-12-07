@@ -82,7 +82,9 @@ function SignageIconCell({ signage, onEdit }) {
                         }}
                     />
                 ) : (
-                    <SignageIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+                    <SignageIcon
+                        sx={{ fontSize: 48, color: "text.secondary" }}
+                    />
                 )}
             </Box>
         </Tooltip>

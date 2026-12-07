@@ -200,7 +200,8 @@ function LoadingPopup({
                                         onClick={onReport}
                                         sx={{
                                             color: "white",
-                                            borderColor: "rgba(255,255,255,0.5)",
+                                            borderColor:
+                                                "rgba(255,255,255,0.5)",
                                             "&:hover": {
                                                 borderColor: "white",
                                                 backgroundColor:

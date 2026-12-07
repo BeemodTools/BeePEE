@@ -77,7 +77,7 @@ if (app && app.isPackaged) {
         "7zip-bin",
         platformDir,
         arch,
-        execName
+        execName,
     )
 
     if (fs.existsSync(extraResourcesPath)) {
@@ -86,7 +86,10 @@ if (app && app.isPackaged) {
     } else {
         console.error(`7-Zip not found at ${extraResourcesPath}`)
         try {
-            const extraResourcesRoot = path.join(resourcesPath, "extraResources")
+            const extraResourcesRoot = path.join(
+                resourcesPath,
+                "extraResources",
+            )
             if (fs.existsSync(extraResourcesRoot)) {
                 console.log(
                     `extraResources contains: ${fs.readdirSync(extraResourcesRoot).join(", ")}`,
@@ -207,7 +210,7 @@ async function removeDirectoryWithRetry(dirPath, maxRetries = 5) {
     await clearAllWindowCaches()
 
     // Helper to wait
-    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
     // Helper to make files writable recursively (Windows read-only attribute can cause issues)
     const makeWritable = (dir) => {
@@ -244,7 +247,12 @@ async function removeDirectoryWithRetry(dirPath, maxRetries = 5) {
                 makeWritable(dirPath)
             }
 
-            fs.rmSync(dirPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+            fs.rmSync(dirPath, {
+                recursive: true,
+                force: true,
+                maxRetries: 3,
+                retryDelay: 100,
+            })
             if (attempt > 0) {
                 console.log(`Removed ${dirPath} on attempt ${attempt + 1}`)
             }
@@ -268,11 +276,14 @@ async function removeDirectoryWithRetry(dirPath, maxRetries = 5) {
     }
 
     // Strategy 2: Try Windows-specific rd command (sometimes works when Node.js can't)
-    if (process.platform === 'win32') {
+    if (process.platform === "win32") {
         try {
-            const { execSync } = require('child_process')
+            const { execSync } = require("child_process")
             // Use cmd /c rd /s /q which is Windows' native recursive delete
-            execSync(`cmd /c rd /s /q "${dirPath}"`, { stdio: 'pipe', timeout: 30000 })
+            execSync(`cmd /c rd /s /q "${dirPath}"`, {
+                stdio: "pipe",
+                timeout: 30000,
+            })
 
             if (!fs.existsSync(dirPath)) {
                 console.log(`Removed ${dirPath} with rd /s /q`)
@@ -297,7 +308,12 @@ async function removeDirectoryWithRetry(dirPath, maxRetries = 5) {
         setImmediate(async () => {
             await sleep(500) // Give some time for handles to release
             try {
-                fs.rmSync(renamedPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+                fs.rmSync(renamedPath, {
+                    recursive: true,
+                    force: true,
+                    maxRetries: 3,
+                    retryDelay: 100,
+                })
                 console.log(`Deleted ${renamedPath}`)
             } catch (deleteError) {
                 console.warn(
@@ -351,7 +367,17 @@ async function clearAllWindowCaches() {
             const session = mainWindow.webContents.session
             await session.clearCache()
             await session.clearStorageData({
-                storages: ["appcache", "cookies", "filesystem", "indexdb", "localstorage", "shadercache", "websql", "serviceworkers", "cachestorage"],
+                storages: [
+                    "appcache",
+                    "cookies",
+                    "filesystem",
+                    "indexdb",
+                    "localstorage",
+                    "shadercache",
+                    "websql",
+                    "serviceworkers",
+                    "cachestorage",
+                ],
             })
         } catch (e) {
             console.warn("Failed to clear the main window's cache:", e)
@@ -377,7 +403,7 @@ async function clearAllWindowCaches() {
     }
 
     // Give time for handles to be released
-    await new Promise(resolve => setTimeout(resolve, 300))
+    await new Promise((resolve) => setTimeout(resolve, 300))
 }
 
 var packages = []
@@ -1059,7 +1085,7 @@ const extractPackage = async (pathToPackage, packageDir) => {
     const stream = extractFull(pathToPackage, packageDir, {
         $bin: path7za,
         recursive: true,
-        overwrite: 'a', // Overwrite all existing files without prompt
+        overwrite: "a", // Overwrite all existing files without prompt
     })
 
     // One "data" event per extracted file or folder
@@ -1801,7 +1827,12 @@ function clearPackagesDirectory() {
         try {
             const stat = fs.statSync(entryPath)
             if (stat.isDirectory()) {
-                fs.rmSync(entryPath, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })
+                fs.rmSync(entryPath, {
+                    recursive: true,
+                    force: true,
+                    maxRetries: 3,
+                    retryDelay: 100,
+                })
             } else {
                 fs.unlinkSync(entryPath)
             }

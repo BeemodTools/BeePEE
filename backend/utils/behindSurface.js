@@ -138,8 +138,7 @@ function itemFrame(item) {
         max: [0, 1, 2].map((axis) => {
             const z = axis === 2 ? 1 : 0
             return (
-                (Math.max(from[axis], to[axis]) - z + 1) * VOXEL -
-                offset[axis]
+                (Math.max(from[axis], to[axis]) - z + 1) * VOXEL - offset[axis]
             )
         }),
     })

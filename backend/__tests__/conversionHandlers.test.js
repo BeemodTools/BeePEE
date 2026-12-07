@@ -8,7 +8,9 @@ jest.mock("../utils/vmf2obj", () => ({
     convertVmfsToObj: jest.fn(),
 }))
 jest.mock("../items/Instance", () => ({ Instance: {} }))
-jest.mock("../handlers/instanceHandlers", () => ({ fixInstancePath: jest.fn() }))
+jest.mock("../handlers/instanceHandlers", () => ({
+    fixInstancePath: jest.fn(),
+}))
 jest.mock("../items/itemEditor", () => ({
     closeAllModelPreviewWindows: jest.fn(async () => {}),
 }))
@@ -37,7 +39,9 @@ describe("making the item's model from the icon maker's model", () => {
         })
 
     beforeAll(() => {
-        register({ handle: (channel, handler) => (handlers[channel] = handler) })
+        register({
+            handle: (channel, handler) => (handlers[channel] = handler),
+        })
     })
 
     beforeEach(() => {
@@ -48,13 +52,21 @@ describe("making the item's model from the icon maker's model", () => {
             getEditorItems: () => ({
                 Item: {
                     Editor: {
-                        SubType: { Name: "My Item", Model: { ModelName: "cube.3ds" } },
+                        SubType: {
+                            Name: "My Item",
+                            Model: { ModelName: "cube.3ds" },
+                        },
                     },
                 },
             }),
         }
         findItem.mockReturnValue(item)
-        instanceModel.mockResolvedValue({ folder, objPath, mtlPath, made: false })
+        instanceModel.mockResolvedValue({
+            folder,
+            objPath,
+            mtlPath,
+            made: false,
+        })
         convertAndInstallMDL.mockResolvedValue({
             success: true,
             relativeModelPath: "bpee/my_item/my_item.mdl",
@@ -65,7 +77,10 @@ describe("making the item's model from the icon maker's model", () => {
         const result = await make()
         expect(result).toMatchObject({ success: true, objPath, mtlPath })
         expect(result.mdlResult.stagedEditorItems.Item.Editor.SubType).toEqual([
-            { Name: "My Item", Model: { ModelName: "bpee/my_item/my_item.mdl" } },
+            {
+                Name: "My Item",
+                Model: { ModelName: "bpee/my_item/my_item.mdl" },
+            },
         ])
         expect(findItem).toHaveBeenCalledWith("My_Item")
         expect(instanceModel).toHaveBeenCalledWith(item, "0")
@@ -76,9 +91,9 @@ describe("making the item's model from the icon maker's model", () => {
             { scale: 1 },
         )
         // The previews are closed before the model's files are used
-        expect(closeAllModelPreviewWindows.mock.invocationCallOrder[0]).toBeLessThan(
-            instanceModel.mock.invocationCallOrder[0],
-        )
+        expect(
+            closeAllModelPreviewWindows.mock.invocationCallOrder[0],
+        ).toBeLessThan(instanceModel.mock.invocationCallOrder[0])
     })
 
     test("says why the model couldn't be made", async () => {
@@ -101,6 +116,9 @@ describe("making the item's model from the icon maker's model", () => {
         findItem.mockImplementation(() => {
             throw new Error("Item not found")
         })
-        expect(await make()).toEqual({ success: false, error: "Item not found" })
+        expect(await make()).toEqual({
+            success: false,
+            error: "Item not found",
+        })
     })
 })

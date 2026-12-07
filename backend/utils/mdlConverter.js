@@ -40,8 +40,12 @@ async function mkdirWithRetry(dirPath, maxAttempts = 5) {
         } catch (error) {
             if (error.code === "EPERM" || error.code === "EBUSY") {
                 if (attempt < maxAttempts - 1) {
-                    console.warn(`Could not create ${dirPath} (${error.code}), retrying in ${(attempt + 1) * 200} ms`)
-                    await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 200))
+                    console.warn(
+                        `Could not create ${dirPath} (${error.code}), retrying in ${(attempt + 1) * 200} ms`,
+                    )
+                    await new Promise((resolve) =>
+                        setTimeout(resolve, (attempt + 1) * 200),
+                    )
                 } else {
                     throw error
                 }
@@ -268,7 +272,9 @@ async function convertObjToMDL(objPath, outputDir, options = {}) {
         }
         copyDir(packageMaterialsDir, gameMaterialsDir)
     } else {
-        console.warn(`No converted materials to copy for studiomdl: ${packageMaterialsDir}`)
+        console.warn(
+            `No converted materials to copy for studiomdl: ${packageMaterialsDir}`,
+        )
     }
 
     // Run STUDIOMDL
@@ -283,7 +289,8 @@ async function convertObjToMDL(objPath, outputDir, options = {}) {
         })
         compileOutput = stdout
 
-        if (stderr && !stderr.includes("already exists")) console.warn(`studiomdl reported: ${stderr.trim()}`)
+        if (stderr && !stderr.includes("already exists"))
+            console.warn(`studiomdl reported: ${stderr.trim()}`)
 
         // STUDIOMDL outputs to the game directory structure
         // The model will be at: gameDir/models/props_map_editor/bpee/{modelFolder}/{modelName}.mdl
@@ -392,11 +399,18 @@ async function convertMaterialsToPackage(
     itemName,
 ) {
     if (!materialsSourceDir || !fs.existsSync(materialsSourceDir)) {
-        console.warn(`No textures to convert: ${materialsSourceDir} doesn't exist`)
+        console.warn(
+            `No textures to convert: ${materialsSourceDir} doesn't exist`,
+        )
         return
     }
     return logger.section("Converting textures to VTF", () =>
-        writePackageMaterials(materialsSourceDir, materialTargetDir, tempDir, itemName),
+        writePackageMaterials(
+            materialsSourceDir,
+            materialTargetDir,
+            tempDir,
+            itemName,
+        ),
     )
 }
 
@@ -435,7 +449,6 @@ async function writePackageMaterials(
                 const vmtPath = path.join(flatDest, baseFileName + ".vmt")
 
                 try {
-
                     // Convert PNG directly to VTF (already cartoonified by VMF2OBJ)
                     await convertImageToVTF(srcPath, vtfPath, {
                         format: "DXT5",
@@ -452,7 +465,10 @@ async function writePackageMaterials(
                     converted++
                 } catch (error) {
                     failed++
-                    console.error(`Failed to convert ${entry.name} to VTF:`, error.message)
+                    console.error(
+                        `Failed to convert ${entry.name} to VTF:`,
+                        error.message,
+                    )
                 }
             }
         }
@@ -498,7 +514,9 @@ async function writePackageMaterials(
             }
         }
     } else {
-        console.warn(`No MTL file in ${tempDir}, so every texture gets an opaque VMT`)
+        console.warn(
+            `No MTL file in ${tempDir}, so every texture gets an opaque VMT`,
+        )
     }
 
     // Convert all materials from temp_models/materials/ to resources/materials/models/props_map_editor/
@@ -526,25 +544,26 @@ async function writePackageMaterials(
 
             fs.writeFileSync(
                 vmtPath,
-                editorVmt(
-                    itemName,
-                    textureFileName,
-                    alphaModes[materialName],
-                ),
+                editorVmt(itemName, textureFileName, alphaModes[materialName]),
                 "utf-8",
             )
             createdVmts.add(textureFileName)
         } catch (error) {
-            console.error(`Failed to write the VMT for ${materialName}:`, error.message)
+            console.error(
+                `Failed to write the VMT for ${materialName}:`,
+                error.message,
+            )
         }
     }
 
     // Fallback: Create VMT files for any VTF that doesn't have a corresponding VMT
     // This handles cases where MTL parsing failed or was incomplete
     if (fs.existsSync(materialTargetDir)) {
-        const vtfFiles = fs.readdirSync(materialTargetDir).filter(f => f.endsWith('.vtf'))
+        const vtfFiles = fs
+            .readdirSync(materialTargetDir)
+            .filter((f) => f.endsWith(".vtf"))
         for (const vtfFile of vtfFiles) {
-            const baseName = vtfFile.replace('.vtf', '')
+            const baseName = vtfFile.replace(".vtf", "")
             if (!createdVmts.has(baseName)) {
                 const vmtPath = path.join(materialTargetDir, baseName + ".vmt")
                 if (!fs.existsSync(vmtPath)) {
@@ -628,7 +647,9 @@ async function copyMDLToPackage(
                 if (!cleanupDir) cleanupDir = path.dirname(filePath)
             }
         } catch (error) {
-            console.warn(`Could not remove the compiled ${path.basename(filePath)} from Portal 2's folder: ${error.message}`)
+            console.warn(
+                `Could not remove the compiled ${path.basename(filePath)} from Portal 2's folder: ${error.message}`,
+            )
         }
     }
 
@@ -636,10 +657,16 @@ async function copyMDLToPackage(
     if (cleanupDir) {
         try {
             const itemIdDir = cleanupDir
-            if (fs.existsSync(itemIdDir) && fs.readdirSync(itemIdDir).length === 0) {
+            if (
+                fs.existsSync(itemIdDir) &&
+                fs.readdirSync(itemIdDir).length === 0
+            ) {
                 fs.rmdirSync(itemIdDir)
                 const bpeeDir = path.dirname(itemIdDir)
-                if (fs.existsSync(bpeeDir) && fs.readdirSync(bpeeDir).length === 0) {
+                if (
+                    fs.existsSync(bpeeDir) &&
+                    fs.readdirSync(bpeeDir).length === 0
+                ) {
                     fs.rmdirSync(bpeeDir)
                 }
             }
@@ -683,7 +710,7 @@ async function convertAndInstallMDL(
 
 async function makeMDL(objPath, packagePath, itemName, options) {
     // STAGING MODE: Use .bpee/tempmdl instead of temp_models
-    const useStaging = options.useStaging !== false  // Default to true
+    const useStaging = options.useStaging !== false // Default to true
     const tempDir = path.dirname(objPath)
 
     // Step 1: Convert materials from PNG to VTF/VMT FIRST (unless using shared materials)
@@ -797,7 +824,9 @@ async function makeMDL(objPath, packagePath, itemName, options) {
 
         console.log(`Collision model: ${threeDSResult.relativeModelPath}`)
     } catch (threeDSError) {
-        console.warn(`Could not make the collision model: ${threeDSError.message}`)
+        console.warn(
+            `Could not make the collision model: ${threeDSError.message}`,
+        )
         // Don't throw - 3DS is optional, MDL is the main output
         threeDSResult = { success: false, error: threeDSError.message }
     }
@@ -813,11 +842,13 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         editorMtlPath: fs.existsSync(editorMtlPath) ? editorMtlPath : null,
         // Staging information
         isStaged: useStaging,
-        stagingPaths: useStaging ? {
-            models: path.join(packagePath, ".bpee", "models"),
-            materials: path.join(packagePath, ".bpee", "materials"),
-            tempmdl: tempDir,
-        } : null,
+        stagingPaths: useStaging
+            ? {
+                  models: path.join(packagePath, ".bpee", "models"),
+                  materials: path.join(packagePath, ".bpee", "materials"),
+                  tempmdl: tempDir,
+              }
+            : null,
     }
 }
 
@@ -880,7 +911,8 @@ function variableValueInstances(item, variableName) {
     )
     // Files as the item names them
     const sameFile = (a, b) =>
-        a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase()
+        a.replace(/\\/g, "/").toLowerCase() ===
+        b.replace(/\\/g, "/").toLowerCase()
     const named = (file) =>
         file === null
             ? null

@@ -70,7 +70,10 @@ contextBridge.exposeInMainWorld("package", {
     browseForIconFile: () => ipcRenderer.invoke("browse-for-icon-file"),
     // Icon maker (src/components/items/IconMaker.jsx)
     generateIconModel: (itemId, instanceKey) =>
-        ipcRenderer.invoke("icon-maker-generate-model", { itemId, instanceKey }),
+        ipcRenderer.invoke("icon-maker-generate-model", {
+            itemId,
+            instanceKey,
+        }),
     // The instances the icon maker can show: { instances, leftOut } of
     // { instanceKey, name } (leftOut: missing or empty VMFs, with problem)
     listIconInstances: (itemId) =>
@@ -83,7 +86,10 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("icon-maker-list-models", { itemId }),
     // Makes the item's model from an instance's icon maker model (Model Chooser)
     makeModelFromIconModel: (itemId, instanceKey) =>
-        ipcRenderer.invoke("make-model-from-icon-model", { itemId, instanceKey }),
+        ipcRenderer.invoke("make-model-from-icon-model", {
+            itemId,
+            instanceKey,
+        }),
     saveMadeIcon: (itemId, png) =>
         ipcRenderer.invoke("icon-maker-save-icon", { itemId, png }),
     // The icon maker's own window, for an item (Info tab > Make Icon)
@@ -141,7 +147,8 @@ contextBridge.exposeInMainWorld("package", {
             ipcRenderer.removeAllListeners("load-signage")
         }
     },
-    saveSignage: (signageData) => ipcRenderer.invoke("save-signage", signageData),
+    saveSignage: (signageData) =>
+        ipcRenderer.invoke("save-signage", signageData),
     createSignage: (data) => ipcRenderer.invoke("create-signage", data),
     deleteSignage: (signageId) =>
         ipcRenderer.invoke("delete-signage", { signageId }),
@@ -241,7 +248,10 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("check-vmf-external-assets", { vmfPath }),
     // What a VMF has behind the item's surface: { success, behindSurface }
     checkInstanceBehindSurface: (itemId, vmfPath) =>
-        ipcRenderer.invoke("check-instance-behind-surface", { itemId, vmfPath }),
+        ipcRenderer.invoke("check-instance-behind-surface", {
+            itemId,
+            vmfPath,
+        }),
     // The same for each of the item's instances: { success, behindSurface }
     // with behindSurface by instance index
     getInstancesBehindSurface: (itemId) =>
@@ -344,7 +354,12 @@ contextBridge.exposeInMainWorld("package", {
     showItemInFolder: (filePath) =>
         ipcRenderer.invoke("show-item-in-folder", { filePath }),
     showModelPreview: (objPath, mtlPath, title, segments = null) =>
-        ipcRenderer.invoke("show-model-preview", { objPath, mtlPath, title, segments }),
+        ipcRenderer.invoke("show-model-preview", {
+            objPath,
+            mtlPath,
+            title,
+            segments,
+        }),
     listModelSegments: (itemId) =>
         ipcRenderer.invoke("list-model-segments", { itemId }),
     // The item's editor model (the Info tab's preview)
@@ -398,9 +413,7 @@ contextBridge.exposeInMainWorld("package", {
     onImportItemsDone: (callback) => {
         ipcRenderer.removeAllListeners("import-items:done")
         if (callback) {
-            ipcRenderer.on("import-items:done", (event, data) =>
-                callback(data),
-            )
+            ipcRenderer.on("import-items:done", (event, data) => callback(data))
         }
     },
     // Fired at the MAIN window after an export: the file, and what the
@@ -448,9 +461,12 @@ contextBridge.exposeInMainWorld("package", {
     // CRASH REPORT FUNCTIONS
     // ========================================
     submitCrashReport: (userDescription, errorDetails, contact) =>
-        ipcRenderer.invoke("submit-crash-report", { userDescription, errorDetails, contact }),
-    getCrashReportStatus: () =>
-        ipcRenderer.invoke("get-crash-report-status"),
+        ipcRenderer.invoke("submit-crash-report", {
+            userDescription,
+            errorDetails,
+            contact,
+        }),
+    getCrashReportStatus: () => ipcRenderer.invoke("get-crash-report-status"),
     reportFailedPackage: (failureId) =>
         ipcRenderer.invoke("report-failed-package", failureId),
     onCrashReportData: (callback) => {

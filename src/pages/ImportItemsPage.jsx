@@ -102,7 +102,6 @@ const TABS = [
     { id: "signages", label: "Signages", icon: SignagesIcon },
 ]
 
-
 function ImportItemsPage() {
     const [phase, setPhase] = useState("loading") // loading | pick | importing
     const [manifest, setManifest] = useState(null)
@@ -147,9 +146,7 @@ function ImportItemsPage() {
 
     const entries = useMemo(() => {
         if (!manifest) return []
-        return activeTab === 0
-            ? manifest.items || []
-            : manifest.signages || []
+        return activeTab === 0 ? manifest.items || [] : manifest.signages || []
     }, [manifest, activeTab])
 
     const selectable = entries.filter((e) => !e.exists)
@@ -209,14 +206,14 @@ function ImportItemsPage() {
 
     // Selected count per tab for the sidebar badges
     const tabCounts = TABS.map((t, i) => {
-        const list =
-            i === 0 ? manifest?.items || [] : manifest?.signages || []
+        const list = i === 0 ? manifest?.items || [] : manifest?.signages || []
         return list.filter((e) => selected.has(e.id)).length
     })
 
-    const placeholders = entries.length % gridCols === 0
-        ? gridCols
-        : gridCols - (entries.length % gridCols) + gridCols
+    const placeholders =
+        entries.length % gridCols === 0
+            ? gridCols
+            : gridCols - (entries.length % gridCols) + gridCols
 
     return (
         <Box
