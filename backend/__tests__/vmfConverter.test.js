@@ -578,6 +578,31 @@ describe("convertVmf", () => {
         ).toBe(true)
     })
 
+    test("keeps dev textures when they're asked for", async () => {
+        const vmf = path.join(root, "dev.vmf")
+        fs.writeFileSync(
+            vmf,
+            `world { "id" "1" ${boxSolid(2, [0, 0, 0], [64, 64, 64], "test/wall")}
+                ${boxSolid(3, [100, 0, 0], [116, 16, 16], "DEV/dev_measuregeneric01")}
+                ${boxSolid(4, [200, 0, 0], [216, 16, 16], "tools/toolsnodraw")} }`,
+        )
+        const faces = async (devTextures) => {
+            const result = await convertVmf(
+                vmf,
+                path.join(root, "outDev", "map"),
+                {
+                    resourcePaths: [path.join(root, "content")],
+                    skipTools: true,
+                    devTextures,
+                    quiet: true,
+                },
+            )
+            return result.stats.faces
+        }
+        expect(await faces(false)).toBe(6)
+        expect(await faces(true)).toBe(12)
+    })
+
     test("maps brush textures without mirroring them", async () => {
         const result = await convertVmf(
             path.join(root, "map.vmf"),

@@ -717,6 +717,7 @@ function encodePng(width, height, rgba, withAlpha) {
 
 module.exports = {
     parseVmt,
+    isTruthyParam,
     describeMaterial,
     parseMaterialColor,
     combineTints,

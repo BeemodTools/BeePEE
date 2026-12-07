@@ -37,6 +37,30 @@ const predefinedModels = [
     { category: "Other", label: "Generate", value: "Generate" },
 ]
 
+/** The Model Generator's checkboxes */
+const MODEL_OPTIONS = [
+    {
+        key: "originalTextures",
+        label: "Original textures",
+        tip: "Textures stay as they are in the game, instead of getting the Puzzle Maker's simple look.",
+    },
+    {
+        key: "devTextures",
+        label: "Dev textures",
+        tip: "Brush faces with dev textures are part of the model. They are left out otherwise.",
+    },
+    {
+        key: "insideOnly",
+        label: "See-through from outside",
+        tip: "Faces that can't be seen from inside the chamber are left out, so a wall or ceiling doesn't block the view in the Puzzle Maker.",
+    },
+    {
+        key: "fullDetail",
+        label: "Full-detail props",
+        tip: "Props use their most detailed version. The model still gets simplified if it has over 10,000 vertices.",
+    },
+]
+
 /**
  * Model Chooser option for a model the icon maker made (Info tab > Make
  * Icon). Its value isn't a model name, so it can't be taken for a typed one.
@@ -92,7 +116,9 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
     const [vbspVariables, setVbspVariables] = useState([])
     const [portal2Status, setPortal2Status] = useState(null)
     const [objFileExists, setObjFileExists] = useState(false)
-    const [skipCartoonify, setSkipCartoonify] = useState(false)
+    // The Model Generator's checkboxes (see MODEL_OPTIONS), as the item's
+    // models were last made
+    const [modelOptions, setModelOptions] = useState({})
     // The models the icon maker has made for the item: [{ instanceKey, name }]
     const [iconModels, setIconModels] = useState([])
     const iconModelsRequest = useRef(0)
@@ -128,6 +154,12 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
         }
         checkPortal2()
     }, [])
+
+    useEffect(() => {
+        setModelOptions(item?.metadata?.modelOptions ?? {})
+        // Another item's, not when this one's metadata changes
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [item?.id])
 
     // Helper function to convert "TIMER DELAY" to "Timer Delay"
     const formatVariableName = (name) => {
@@ -350,7 +382,7 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
             const result = await window.package.convertInstanceToObj(
                 item.id,
                 selectedInstanceKey, // This is now a variable name, not an instance key
-                { textureStyle: skipCartoonify ? "raw" : "cartoon", isVariable: true },
+                { modelOptions, isVariable: true },
             )
             if (result?.success) {
                 // Extract staged editoritems from result
@@ -735,23 +767,48 @@ function Other({ item, formData, onUpdate, onUpdateOther, onModelGenerationStart
                                 </Select>
                             </FormControl>
                         </Box>
-                        <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} alignItems="center" justifyContent="space-between">
-                            <FormControlLabel
-                                control={
-                                    <Checkbox
-                                        checked={skipCartoonify}
-                                        onChange={(e) => setSkipCartoonify(e.target.checked)}
-                                        size="small"
-                                        sx={{ py: 0, pl: 0.5 }}
+                        <Box
+                            sx={{
+                                mt: 1.5,
+                                display: "grid",
+                                gridTemplateColumns: {
+                                    xs: "1fr",
+                                    sm: "1fr 1fr",
+                                },
+                                gap: 1,
+                                justifyItems: "start",
+                            }}>
+                            {MODEL_OPTIONS.map(({ key, label, tip }) => (
+                                <Tooltip key={key} title={tip} describeChild>
+                                    <FormControlLabel
+                                        control={
+                                            <Checkbox
+                                                checked={!!modelOptions[key]}
+                                                disabled={isConverting}
+                                                onChange={(e) => {
+                                                    const { checked } = e.target
+                                                    setModelOptions((now) => ({
+                                                        ...now,
+                                                        [key]: checked,
+                                                    }))
+                                                }}
+                                                size="small"
+                                                sx={{ py: 0, pl: 0.5 }}
+                                            />
+                                        }
+                                        label={
+                                            <Typography
+                                                variant="body2"
+                                                color="text.secondary">
+                                                {label}
+                                            </Typography>
+                                        }
+                                        sx={{ m: 0, ml: -0.5 }}
                                     />
-                                }
-                                label={
-                                    <Typography variant="body2" color="text.secondary">
-                                        Use original textures
-                                    </Typography>
-                                }
-                                sx={{ m: 0, ml: -0.5 }}
-                            />
+                                </Tooltip>
+                            ))}
+                        </Box>
+                        <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} alignItems="center" justifyContent="flex-end">
                             {/* For the Model Generator's model, Preview is the primary (large) button.
                                 Only when the package has its preview: a .bpee keeps it, a .bee_pack doesn't */}
                             {isGeneratorModel ? (

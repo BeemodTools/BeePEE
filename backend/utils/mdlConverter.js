@@ -111,13 +111,30 @@ const grouped = (n) => n.toLocaleString("en-US")
 const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
 /**
+ * The materials of an MTL that what's behind them shows through (marked by
+ * the VMF2OBJ converter)
+ */
+function seeThroughMaterials(mtl) {
+    const materials = new Set()
+    let material = null
+    for (const line of mtl.split(/\r?\n/)) {
+        if (line.startsWith("newmtl ")) {
+            material = line.slice("newmtl ".length).trim()
+        } else if (material && line.startsWith("# beepee:")) {
+            materials.add(material)
+        }
+    }
+    return materials
+}
+
+/**
  * Make the editor model of a converted OBJ (see editorModel.js) and write it
  * next to the OBJ "x.obj": for studiomdl, in Source's axes
  * ("x_sourcecoords.obj"), and for previews ("x_editor.obj" and its MTL)
  * @param {string} objPath - BeePEE's OBJ (Three.js frame)
- * @param {{sourceObjPath?: string}} options
+ * @param {{sourceObjPath?: string, insideOnly?: boolean}} options
  *   sourceObjPath: an OBJ to make it of instead (the VMF's props at their
- *   lowest detail)
+ *   lowest detail); insideOnly: lighten's
  * @returns {Promise<string>} the path of the OBJ for studiomdl
  */
 async function writeEditorModel(objPath, options) {
@@ -131,9 +148,14 @@ async function writeEditorModel(objPath, options) {
     const sourceMtl = mtllib && path.join(path.dirname(sourcePath), mtllib)
     const hasMtl = !!sourceMtl && fs.existsSync(sourceMtl)
     if (hasMtl) fs.copyFileSync(sourceMtl, editorMtlPath)
+    const seeThrough = hasMtl
+        ? seeThroughMaterials(fs.readFileSync(sourceMtl, "utf8"))
+        : new Set()
 
     const made = await makeEditorModel(source, {
         mtllib: hasMtl ? path.basename(editorMtlPath) : undefined,
+        insideOnly: options.insideOnly,
+        isSeeThrough: (material) => seeThrough.has(material),
     })
     const studiomdlObjPath = `${base}_sourcecoords.obj`
     fs.writeFileSync(studiomdlObjPath, made.studiomdlObj)
@@ -149,9 +171,7 @@ async function writeEditorModel(objPath, options) {
         )
     }
     if (counts.vertices < counts.merged) {
-        steps.push(
-            `${grouped(counts.vertices)} simplified for the ${grouped(MAX_VERTICES)} cap`,
-        )
+        steps.push(`${grouped(counts.vertices)} made lighter`)
     }
     console.log(`Editor model: ${steps.join(", ")}`)
     return studiomdlObjPath
@@ -710,6 +730,7 @@ async function makeMDL(objPath, packagePath, itemName, options) {
         materialsFolder: materialsFolderName, // Use shared folder name for $cdmaterials
         modelFolder: modelFolderName, // Use shared folder for all model variants
         sourceObjPath: options.sourceObjPath,
+        insideOnly: options.insideOnly,
     })
 
     // Step 3: Copy MDL files to package

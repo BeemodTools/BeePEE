@@ -22,10 +22,17 @@ function alphaModes(mtl) {
  * A model from OBJ and MTL text, its textures loaded from the URLs given for
  * the paths the MTL names them by (data URLs for local files), or from
  * baseUrl + the path
- * @param {{obj: string, mtl?: string, textures?: Object<string, string>, baseUrl?: string}} model
+ * @param {{obj: string, mtl?: string, textures?: Object<string, string>, baseUrl?: string, frontOnly?: boolean}} model
+ *   frontOnly: faces don't show from behind, as in the game
  * @returns {THREE.Group}
  */
-export function buildObjModel({ obj, mtl, textures = {}, baseUrl = "" }) {
+export function buildObjModel({
+    obj,
+    mtl,
+    textures = {},
+    baseUrl = "",
+    frontOnly = false,
+}) {
     const objLoader = new OBJLoader()
     if (mtl) {
         const manager = new THREE.LoadingManager()
@@ -52,7 +59,9 @@ export function buildObjModel({ obj, mtl, textures = {}, baseUrl = "" }) {
             ? child.material
             : [child.material]
         for (const material of materials) {
-            if (material) material.side = THREE.DoubleSide
+            if (material) {
+                material.side = frontOnly ? THREE.FrontSide : THREE.DoubleSide
+            }
         }
     })
     return object

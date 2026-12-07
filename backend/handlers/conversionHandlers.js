@@ -77,12 +77,22 @@ function register(ipcMain, mainWindow) {
                 const item = packages
                     .flatMap((p) => p.items)
                     .find((i) => i.id === itemId)
+                // The item's next models are made the same way
+                if (options.modelOptions) {
+                    item?.updateMetadata({ modelOptions: options.modelOptions })
+                }
                 const variant = options.isVariable
                     ? `${instanceKey} variants`
                     : `instance ${instanceKey}`
                 return await logger.section(
                     `Model generation for "${item?.name ?? itemId}" (${variant})`,
-                    () => convertInstance(event, item, instanceKey, options),
+                    () =>
+                        convertInstance(
+                            event,
+                            item,
+                            instanceKey,
+                            readModelOptions(options),
+                        ),
                 )
             } catch (error) {
                 const details = [
@@ -120,6 +130,30 @@ function register(ipcMain, mainWindow) {
             }
         },
     )
+}
+
+/**
+ * Make Model's options, with what the Model Generator's checkboxes mean
+ * @param {{modelOptions?: {originalTextures?: boolean, devTextures?: boolean, insideOnly?: boolean, fullDetail?: boolean}}} options
+ */
+function readModelOptions(options) {
+    const checked = options.modelOptions ?? {}
+    return {
+        ...options,
+        textureStyle: checked.originalTextures ? "raw" : "cartoon",
+        devTextures: !!checked.devTextures,
+        insideOnly: !!checked.insideOnly,
+        lowDetail: !checked.fullDetail,
+    }
+}
+
+/**
+ * Keep the models Make Model made for the icon maker, unless they have what
+ * its own don't
+ */
+function keepForIcons(item, models, options) {
+    if (options.devTextures) return
+    keepMadeModels(item, models, options.textureStyle)
 }
 
 /**
@@ -187,19 +221,16 @@ async function convertInstance(event, item, instanceKey, options) {
 
     const result = await convertVmfToObj(vmfPath, {
         outputDir: tempDir,
-        textureStyle: options.textureStyle || "cartoon",
-        lowDetail: true,
+        textureStyle: options.textureStyle,
+        devTextures: options.devTextures,
+        lowDetail: options.lowDetail,
     })
 
     const fileBase = path.basename(vmfPath, path.extname(vmfPath))
     const objPath = path.join(tempDir, `${fileBase}.obj`)
     const mtlPath = path.join(tempDir, `${fileBase}.mtl`)
     // The icon maker uses it too
-    keepMadeModels(
-        item,
-        [{ vmfPath, objPath, mtlPath }],
-        options.textureStyle || "cartoon",
-    )
+    keepForIcons(item, [{ vmfPath, objPath, mtlPath }], options)
 
     // Convert OBJ to MDL
     const mdlResult = await makeModel(item, objPath, {
@@ -221,9 +252,10 @@ async function convertInstance(event, item, instanceKey, options) {
 /**
  * Compile the item's OBJ to an MDL and stage it as the item's model (applied
  * when the item is saved)
- * @param {{scale?: number, lowDetailObjPath?: string|null}} options
+ * @param {{scale?: number, lowDetailObjPath?: string|null, insideOnly?: boolean}} options
  *   lowDetailObjPath: the OBJ with its props at their lowest detail, to make
- *   the editor model of
+ *   the editor model of; insideOnly: without what can't be seen from inside
+ *   the chamber
  * @returns {Promise<Object>} convertAndInstallMDL's result with
  *   stagedEditorItems, or { success: false, error }
  */
@@ -238,6 +270,7 @@ async function makeModel(item, objPath, options) {
             itemName,
             {
                 scale: options.scale || 1.0,
+                insideOnly: options.insideOnly,
                 ...(options.lowDetailObjPath
                     ? { sourceObjPath: options.lowDetailObjPath }
                     : {}),
@@ -344,19 +377,16 @@ async function handleDefaultConversion(event, item, options) {
 
     const result = await convertVmfToObj(vmfPath, {
         outputDir: tempDir,
-        textureStyle: options.textureStyle || "cartoon",
-        lowDetail: true,
+        textureStyle: options.textureStyle,
+        devTextures: options.devTextures,
+        lowDetail: options.lowDetail,
     })
 
     const fileBase = path.basename(vmfPath, path.extname(vmfPath))
     const objPath = path.join(tempDir, `${fileBase}.obj`)
     const mtlPath = path.join(tempDir, `${fileBase}.mtl`)
     // The icon maker uses it too
-    keepMadeModels(
-        item,
-        [{ vmfPath, objPath, mtlPath }],
-        options.textureStyle || "cartoon",
-    )
+    keepForIcons(item, [{ vmfPath, objPath, mtlPath }], options)
 
     const mdlResult = await makeModel(item, objPath, {
         ...options,
@@ -424,17 +454,18 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
         })),
         {
             outputDir: tempDir,
-            textureStyle: options.textureStyle || "cartoon",
+            textureStyle: options.textureStyle,
+            devTextures: options.devTextures,
             timeoutMs: 600000,
-            lowDetail: true,
+            lowDetail: options.lowDetail,
         },
     )
 
     // The icon maker uses them too
-    keepMadeModels(
+    keepForIcons(
         item,
         objResults.filter((result) => !result.error),
-        options.textureStyle || "cartoon",
+        options,
     )
 
     const variantResults = []
@@ -492,6 +523,7 @@ async function handleAtlasConversion(event, item, plan, finalInstanceMap, option
                 variant.name,
                 {
                     scale: options.scale || 1.0,
+                    insideOnly: options.insideOnly,
                     skipMaterialConversion: true,
                     sharedMaterialsPath: sharedMaterialsPath,
                     sharedModelFolder: sharedFolderName,

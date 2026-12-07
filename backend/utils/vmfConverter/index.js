@@ -304,6 +304,7 @@ class VmfConverter {
      * @param {string} [options.crowbarPath] - CrowbarCommandLineDecomp.exe (needed for props)
      * @param {boolean} [options.skipTools] - Skip faces with tools/ and dev/
      *   materials
+     * @param {boolean} [options.devTextures] - But not the ones with dev/
      * @param {boolean} [options.useLastAnimFrame] - Pose props with the last frame instead of the first
      * @param {boolean} [options.includeBumpMaps] - Also export $bumpmap textures (map_bump)
      * @param {boolean} [options.quiet] - Collect warnings without logging them
@@ -317,6 +318,7 @@ class VmfConverter {
             ? path.resolve(options.crowbarPath)
             : null
         this.skipTools = !!options.skipTools
+        this.devTextures = !!options.devTextures
         this.useLastAnimFrame = !!options.useLastAnimFrame
         this.includeBumpMaps = options.includeBumpMaps !== false
         this.quiet = !!options.quiet
@@ -490,12 +492,15 @@ class VmfConverter {
     /**
      * Faces left out of the model: tool textures (nodraw, clip, triggers,
      * ...) and dev textures (stand-ins and measuring textures for building
-     * maps), which aren't meant to be seen
+     * maps), which aren't meant to be seen, unless devTextures keeps those
      */
     isSkippedTool(side) {
         if (!this.skipTools) return false
         const material = side.material.toLowerCase()
-        return material.includes("tools/") || material.startsWith("dev/")
+        return (
+            material.includes("tools/") ||
+            (!this.devTextures && material.startsWith("dev/"))
+        )
     }
 
     /**

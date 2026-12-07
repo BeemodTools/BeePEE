@@ -287,6 +287,7 @@ function createConverter(resourcePaths, options) {
         crowbarPath: getCrowbarPath(),
         // Tool brushes are kept only when debugging
         skipTools: !debug,
+        devTextures: options.devTextures,
         quiet: !debug,
         // Editor models only use the base texture; normal maps would just end up
         // as extra VTFs in the package
@@ -414,9 +415,10 @@ async function convertLowDetail(converter, vmfPath, outputBase, result) {
 /**
  * Convert a VMF file to OBJ (+ MTL and PNG textures in outputDir/materials)
  * @param {string} vmfPath - Full path to the VMF file
- * @param {{outputDir?: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean}} options
+ * @param {{outputDir?: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean, devTextures?: boolean}} options
  *   lowDetail: also convert it with its props at their lowest detail (see
- *   convertLowDetail), for the editor model
+ *   convertLowDetail), for the editor model; devTextures: keep faces with dev
+ *   textures
  * @returns {Promise<{objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, resourcePaths: string[], warnings: string[]}>}
  */
 async function convertVmfToObj(vmfPath, options = {}) {
@@ -488,8 +490,8 @@ async function convertOneVmf(vmfPath, options) {
  * resource index, decompiled models and textures). Every MTL lists the
  * materials of all variants, so they can share one converted material set.
  * @param {Array<{vmfPath: string, outputName: string}>} jobs
- * @param {{outputDir: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean}} options
- *   lowDetail: as convertVmfToObj's
+ * @param {{outputDir: string, timeoutMs?: number, resourcePaths?: string[], textureStyle?: 'cartoon' | 'raw', debug?: boolean, applySourceRotation?: boolean, lowDetail?: boolean, devTextures?: boolean}} options
+ *   lowDetail, devTextures: as convertVmfToObj's
  * @returns {Promise<Array<{vmfPath: string, outputName: string, objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, lowDetailMtlPath?: string|null, warnings?: string[], error?: string}>>}
  */
 async function convertVmfsToObj(jobs, options) {
@@ -595,6 +597,7 @@ async function convertVmfs(jobs, options) {
 const MODEL_FORMAT = 8
 
 module.exports = {
+    getCrowbarPath,
     convertVmfToObj,
     convertVmfsToObj,
     setExtraResourcePaths,

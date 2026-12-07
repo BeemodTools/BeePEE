@@ -525,6 +525,27 @@ async function findQc(modelDir, baseName) {
 }
 
 /**
+ * Decompile a model
+ * @param {string} mdlPath - In a folder of its own, where Crowbar writes
+ * @returns {Promise<string>} its QC's path
+ */
+async function decompile(crowbarPath, mdlPath, workDir) {
+    const output = await runCrowbar(crowbarPath, mdlPath, workDir)
+    const name = path.basename(mdlPath)
+    const qcPath = await findQc(
+        path.dirname(mdlPath),
+        name.replace(/\.mdl$/i, ""),
+    )
+    if (!qcPath) {
+        const detail = output.trim().split(/\r?\n/).slice(-3).join(" ")
+        throw new Error(
+            `Crowbar produced no QC file for ${name}. ${detail}`.trim(),
+        )
+    }
+    return qcPath
+}
+
+/**
  * Extract a model's files from the resources and decompile it
  * @returns {Promise<{qc: Object, qcDir: string, references: Array, lowDetail: Array|null, missing: string[]}>}
  *   see readMeshes
@@ -552,14 +573,7 @@ async function loadModel({ resources, tempDir, crowbarPath }, modelPath) {
     }
 
     const mdlFile = safeJoin(workDir, modelPath)
-    const output = await runCrowbar(crowbarPath, mdlFile, workDir)
-    const qcPath = await findQc(path.dirname(mdlFile), path.basename(base))
-    if (!qcPath) {
-        const detail = output.trim().split(/\r?\n/).slice(-3).join(" ")
-        throw new Error(
-            `Crowbar produced no QC file for ${modelPath}. ${detail}`.trim(),
-        )
-    }
+    const qcPath = await decompile(crowbarPath, mdlFile, workDir)
 
     const qc = parseQc(await fs.promises.readFile(qcPath, "utf8"))
     const qcDir = path.dirname(qcPath)
@@ -753,6 +767,7 @@ module.exports = {
     parseQc,
     parseSmd,
     resolveSequence,
+    decompile,
     loadModel,
     readMeshes,
     buildModelGeometry,

@@ -546,6 +546,8 @@ function Model({ objUrl, mtlUrl, framedRef, onLoad, onError, onHover }) {
                     baseUrl: mtlUrl
                         ? mtlUrl.substring(0, mtlUrl.lastIndexOf("/") + 1)
                         : "",
+                    // Editor models show as they do in the Puzzle Maker
+                    frontOnly: /_editor\.obj(\?|$)/i.test(objUrl),
                 })
                 object.traverse((child) => {
                     if (child.isMesh) {
