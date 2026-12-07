@@ -29,6 +29,7 @@ const {
     filesUsed,
     namesIn,
 } = require("../utils/packageFiles")
+const { sendTo, dialogParent } = require("../utils/windowSafe")
 
 /** "1 item", "3 items" */
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -219,7 +220,7 @@ async function startImportFlow(mainWindow) {
         const targetDir = getCurrentPackageDir()
         if (!targetDir) return
 
-        const result = await dialog.showOpenDialog(mainWindow, {
+        const result = await dialog.showOpenDialog(dialogParent(mainWindow), {
             title: "Import from Package",
             properties: ["openFile"],
             filters: [{ name: "BeePEE Package", extensions: ["bpee"] }],
@@ -385,6 +386,9 @@ function register(ipcMain, mainWindow) {
                     }
                     const sourceFiles = contentFiles(sourceDir)
                     let usedFilesCopied = 0
+                    // Instance files the items name that the source package
+                    // doesn't have
+                    const missingInstances = []
 
                     // Config groups (the items' colors, ...)
                     const groupsKey =
@@ -505,33 +509,48 @@ function register(ipcMain, mainWindow) {
                             const ed = readJson(
                                 path.join(folder, "editoritems.json"),
                             )
-                            const exporting = valueOf(
-                                valueOf(ed, "Item"),
-                                "Exporting",
-                            )
-                            const instances = valueOf(exporting, "Instances")
-                            for (const inst of Object.values(instances ?? {})) {
-                                const name =
-                                    typeof inst === "string"
-                                        ? inst
-                                        : valueOf(inst, "Name")
-                                if (!name) continue
-                                const source = Instance.getCleanPath(
-                                    sourceDir,
-                                    String(name),
+                            // A file with several Item blocks (the light
+                            // strip's: the item, then legacy items) has an
+                            // Item array, and each block has instances
+                            for (const block of toArray(valueOf(ed, "Item"))) {
+                                const instances = valueOf(
+                                    valueOf(block, "Exporting"),
+                                    "Instances",
                                 )
-                                const dest = Instance.getCleanPath(
-                                    targetDir,
-                                    String(name),
-                                )
-                                if (
-                                    !isInside(source, sourceDir) ||
-                                    !isInside(dest, targetDir)
-                                ) {
-                                    continue
+                                for (const inst of Object.values(
+                                    instances ?? {},
+                                )) {
+                                    const name =
+                                        typeof inst === "string"
+                                            ? inst
+                                            : valueOf(inst, "Name")
+                                    if (!name) continue
+                                    const source = Instance.getCleanPath(
+                                        sourceDir,
+                                        String(name),
+                                    )
+                                    const dest = Instance.getCleanPath(
+                                        targetDir,
+                                        String(name),
+                                    )
+                                    if (
+                                        !isInside(source, sourceDir) ||
+                                        !isInside(dest, targetDir)
+                                    ) {
+                                        continue
+                                    }
+                                    if (fs.existsSync(source)) {
+                                        copyFileSafe(source, dest)
+                                        vmfPaths.push(source)
+                                    } else if (!fs.existsSync(dest)) {
+                                        // Not in either package: from the
+                                        // game or another package
+                                        missingInstances.push({
+                                            item: itemId,
+                                            name: String(name),
+                                        })
+                                    }
                                 }
-                                copyFileSafe(source, dest)
-                                if (fs.existsSync(source)) vmfPaths.push(source)
                             }
                         }
 
@@ -764,6 +783,11 @@ function register(ipcMain, mainWindow) {
                             `With them: ${plural(usedFilesCopied, "file")} their instances, templates and conditions use, ${plural(templatesAdded, "brush template")} and ${plural(groupsAdded, "config group")}`,
                         )
                     }
+                    for (const { item, name } of missingInstances) {
+                        console.warn(
+                            `"${item}" uses the instance ${name}, which isn't in the package it came from, so it wasn't imported`,
+                        )
+                    }
                     // The package has new files: the next search lists them
                     forgetIndexes()
 
@@ -774,7 +798,7 @@ function register(ipcMain, mainWindow) {
                         await pkg.load()
                     }
 
-                    mainWindow.webContents.send("package:loaded", {
+                    sendTo(mainWindow, "package:loaded", {
                         items: packages
                             .flatMap((p) => p.items)
                             .map((i) => i.toJSONWithExistence()),
@@ -788,9 +812,10 @@ function register(ipcMain, mainWindow) {
                     // Success toast lives in the main window; close the importer
                     // and hand focus back explicitly (otherwise Windows can
                     // minimize the whole app when the child window goes away)
-                    mainWindow.webContents.send("import-items:done", {
+                    sendTo(mainWindow, "import-items:done", {
                         imported,
                         skipped,
+                        missingInstances,
                     })
                     try {
                         require("../items/itemEditor").closeImportItemsWindow()

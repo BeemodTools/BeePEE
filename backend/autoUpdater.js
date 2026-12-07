@@ -2,6 +2,7 @@ const { dialog } = require("electron")
 const { logger } = require("./utils/logger")
 const { isDev } = require("./utils/isDev")
 const { isBeta } = require("./utils/betaInfo")
+const { dialogParent } = require("./utils/windowSafe")
 
 // Lazy-load autoUpdater to avoid accessing app before it's ready
 let _autoUpdater = null
@@ -222,15 +223,18 @@ class AutoUpdater {
     }
 
     async notifyUpdateAvailable(info) {
-        const { response } = await dialog.showMessageBox(this.mainWindow, {
-            type: "info",
-            title: "Update Available",
-            message: `A new version (${info.version}) is available!`,
-            detail: `Current version: ${require("../package.json").version}\nNew version: ${info.version}\n\nWould you like to download it now?`,
-            buttons: ["Download", "Later"],
-            defaultId: 0,
-            cancelId: 1,
-        })
+        const { response } = await dialog.showMessageBox(
+            dialogParent(this.mainWindow),
+            {
+                type: "info",
+                title: "Update Available",
+                message: `A new version (${info.version}) is available!`,
+                detail: `Current version: ${require("../package.json").version}\nNew version: ${info.version}\n\nWould you like to download it now?`,
+                buttons: ["Download", "Later"],
+                defaultId: 0,
+                cancelId: 1,
+            },
+        )
 
         if (response === 0) {
             // User clicked Download
@@ -239,15 +243,18 @@ class AutoUpdater {
     }
 
     async notifyUpdateDownloaded(info) {
-        const { response } = await dialog.showMessageBox(this.mainWindow, {
-            type: "info",
-            title: "Update Ready",
-            message: `Version ${info.version} has been downloaded.`,
-            detail: "The update will be installed when you restart the application. Would you like to restart now?",
-            buttons: ["Restart Now", "Later"],
-            defaultId: 0,
-            cancelId: 1,
-        })
+        const { response } = await dialog.showMessageBox(
+            dialogParent(this.mainWindow),
+            {
+                type: "info",
+                title: "Update Ready",
+                message: `Version ${info.version} has been downloaded.`,
+                detail: "The update will be installed when you restart the application. Would you like to restart now?",
+                buttons: ["Restart Now", "Later"],
+                defaultId: 0,
+                cancelId: 1,
+            },
+        )
 
         if (response === 0) {
             // User clicked Restart Now
@@ -261,7 +268,7 @@ class AutoUpdater {
                 "Skipped the update check, updates are disabled in development mode",
             )
             if (!silent) {
-                dialog.showMessageBox(this.mainWindow, {
+                dialog.showMessageBox(dialogParent(this.mainWindow), {
                     type: "info",
                     title: "Updates Disabled",
                     message: "Auto-updates are disabled in development mode.",
@@ -284,7 +291,7 @@ class AutoUpdater {
                     ? `\n\nWhat to try:\n${errorInfo.troubleshooting.map((tip) => `• ${tip}`).join("\n")}`
                     : ""
 
-                dialog.showMessageBox(this.mainWindow, {
+                dialog.showMessageBox(dialogParent(this.mainWindow), {
                     type: "error",
                     title: "Update Check Failed",
                     message: errorInfo.message,

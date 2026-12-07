@@ -10,6 +10,7 @@ const { logger, initializeLogger } = require("./utils/logger.js")
 const { ensurePackagesDir, getPackagesDir } = require("./utils/packagesDir.js")
 const { isDev } = require("./utils/isDev.js")
 const { AutoUpdater } = require("./autoUpdater.js")
+const { sendTo } = require("./utils/windowSafe")
 
 // Store reference to main window for file association handling
 let mainWindow = null
@@ -78,6 +79,11 @@ const createWindow = () => {
                 )
         }
     })
+
+    // Closing it quits BeePEE: the item editors and other windows close too,
+    // rather than staying open on a package that's no longer open (its
+    // folder's cleared on quit)
+    win.on("closed", () => app.quit())
 
     // Set main window reference for progress updates
     setMainWindow(win)
@@ -573,7 +579,7 @@ async function handleFileOpen(filePath, isStartup = false) {
             // Load .bpee package
             const { loadPackage } = require("./packageManager")
             const pkg = await loadPackage(filePath)
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: pkg.items,
                 signages: pkg.signages,
             })
@@ -583,7 +589,7 @@ async function handleFileOpen(filePath, isStartup = false) {
             await importPackage(filePath)
 
             // Continue progress from import (70%) to load (80%)
-            mainWindow.webContents.send("package-loading-progress", {
+            sendTo(mainWindow, "package-loading-progress", {
                 progress: 80,
                 message: "Loading imported package...",
             })
@@ -592,12 +598,12 @@ async function handleFileOpen(filePath, isStartup = false) {
             const pkg = await loadPackage(filePath, true, true)
 
             // Send final completion message
-            mainWindow.webContents.send("package-loading-progress", {
+            sendTo(mainWindow, "package-loading-progress", {
                 progress: 100,
                 message: "Package imported and loaded successfully!",
             })
 
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: pkg.items,
                 signages: pkg.signages,
             })

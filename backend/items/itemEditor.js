@@ -11,7 +11,7 @@ let changelogWindow = null // Track the changelog window
 let crashReportWindow = null // Track the crash report window
 let setupWindow = null // Track the setup window
 let settingsWindow = null // Track the settings window
-const { BrowserWindow, app, Menu, screen } = require("electron")
+const { BrowserWindow, app, Menu, screen, ipcMain } = require("electron")
 const { logger } = require("../utils/logger")
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -116,7 +116,17 @@ function createItemEditor(item, mainWindow) {
 
     openEditors.set(item.id, window)
 
+    // The item, as soon as the page can take it (it says so, also after a
+    // reload): waiting for the page's load and then some held the editor up
+    const contents = window.webContents
+    const sendItem = (event) => {
+        if (event.sender !== contents || contents.isDestroyed()) return
+        contents.send("load-item", item.toJSONWithExistence())
+    }
+    ipcMain.on("editor-ready", sendItem)
+
     window.on("closed", () => {
+        ipcMain.removeListener("editor-ready", sendItem)
         openEditors.delete(item.id)
         // Its icon maker hands the icons it makes to this window
         closeIconMakerWindow(item.id)
@@ -133,12 +143,6 @@ function createItemEditor(item, mainWindow) {
     }
 
     window.setMenuBarVisibility(false)
-
-    window.webContents.once("did-finish-load", () => {
-        setTimeout(() => {
-            window.webContents.send("load-item", item.toJSONWithExistence())
-        }, 100)
-    })
 }
 
 // Function to send item-updated event to the correct editor window

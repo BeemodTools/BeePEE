@@ -19,6 +19,7 @@ const {
 } = require("../utils/packageFiles")
 const { fixupsOfVmfs } = require("../utils/vmfFixups")
 const { getHammerPath, getHammerAvailability, findPortal2Dir } = require("../data")
+const { sendTo, dialogParent } = require("../utils/windowSafe")
 
 /**
  * Helper function to fix instance paths by removing BEE2/ prefix
@@ -133,7 +134,7 @@ function register(ipcMain, mainWindow) {
             )
 
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return { success: true, index: newIndex }
@@ -209,14 +210,24 @@ function register(ipcMain, mainWindow) {
                 }
 
                 const newIndex = item.addInstance(instancePath)
-                item.setInstanceName(newIndex, name)
                 console.log(
                     `Added instance ${newIndex} (${instancePath}) to "${item.name}"`,
                 )
 
-                const updatedItem = item.toJSONWithExistence()
-                mainWindow.webContents.send("item-updated", updatedItem)
-                sendItemUpdateToEditor(itemId, updatedItem)
+                // It's added: what follows failing mustn't report a failure,
+                // or the editor keeps it pending and adds it again on the
+                // next save
+                try {
+                    item.setInstanceName(newIndex, name)
+                    const updatedItem = item.toJSONWithExistence()
+                    sendTo(mainWindow, "item-updated", updatedItem)
+                    sendItemUpdateToEditor(itemId, updatedItem)
+                } catch (error) {
+                    console.warn(
+                        `Added instance ${newIndex} to "${item.name}", but couldn't finish naming it or showing it:`,
+                        error,
+                    )
+                }
 
                 return {
                     success: true,
@@ -244,20 +255,23 @@ function register(ipcMain, mainWindow) {
                 throw new Error("Item not found")
             }
 
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select VMF Instance File(s)",
-                properties: ["openFile", "multiSelections"],
-                filters: [
-                    {
-                        name: "VMF Files",
-                        extensions: ["vmf"],
-                    },
-                    {
-                        name: "All Files",
-                        extensions: ["*"],
-                    },
-                ],
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select VMF Instance File(s)",
+                    properties: ["openFile", "multiSelections"],
+                    filters: [
+                        {
+                            name: "VMF Files",
+                            extensions: ["vmf"],
+                        },
+                        {
+                            name: "All Files",
+                            extensions: ["*"],
+                        },
+                    ],
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: false, canceled: true }
@@ -316,20 +330,23 @@ function register(ipcMain, mainWindow) {
                 throw new Error("Item not found")
             }
 
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select VMF Instance File",
-                properties: ["openFile"],
-                filters: [
-                    {
-                        name: "VMF Files",
-                        extensions: ["vmf"],
-                    },
-                    {
-                        name: "All Files",
-                        extensions: ["*"],
-                    },
-                ],
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select VMF Instance File",
+                    properties: ["openFile"],
+                    filters: [
+                        {
+                            name: "VMF Files",
+                            extensions: ["vmf"],
+                        },
+                        {
+                            name: "All Files",
+                            extensions: ["*"],
+                        },
+                    ],
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: false, canceled: true }
@@ -371,7 +388,7 @@ function register(ipcMain, mainWindow) {
             )
 
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return {
@@ -406,20 +423,23 @@ function register(ipcMain, mainWindow) {
                     throw new Error(`Instance ${instanceIndex} not found`)
                 }
 
-                const result = await dialog.showOpenDialog(mainWindow, {
-                    title: "Select Replacement VMF Instance File",
-                    properties: ["openFile"],
-                    filters: [
-                        {
-                            name: "VMF Files",
-                            extensions: ["vmf"],
-                        },
-                        {
-                            name: "All Files",
-                            extensions: ["*"],
-                        },
-                    ],
-                })
+                const result = await dialog.showOpenDialog(
+                    dialogParent(mainWindow),
+                    {
+                        title: "Select Replacement VMF Instance File",
+                        properties: ["openFile"],
+                        filters: [
+                            {
+                                name: "VMF Files",
+                                extensions: ["vmf"],
+                            },
+                            {
+                                name: "All Files",
+                                extensions: ["*"],
+                            },
+                        ],
+                    },
+                )
 
                 if (result.canceled || result.filePaths.length === 0) {
                     return { success: false, canceled: true }
@@ -502,7 +522,7 @@ function register(ipcMain, mainWindow) {
                     global.titleManager?.setUnsavedChanges(true)
 
                 const updatedItem = item.toJSONWithExistence()
-                mainWindow.webContents.send("item-updated", updatedItem)
+                sendTo(mainWindow, "item-updated", updatedItem)
                 sendItemUpdateToEditor(itemId, updatedItem)
 
                 return {
@@ -639,7 +659,7 @@ function register(ipcMain, mainWindow) {
                 )
 
                 const updatedItem = item.toJSONWithExistence()
-                mainWindow.webContents.send("item-updated", updatedItem)
+                sendTo(mainWindow, "item-updated", updatedItem)
                 sendItemUpdateToEditor(itemId, updatedItem)
 
                 return { success: true }
@@ -671,7 +691,7 @@ function register(ipcMain, mainWindow) {
             const moved = item.renumberInstances()
             if (Object.keys(moved).length) {
                 const updatedItem = item.toJSONWithExistence()
-                mainWindow.webContents.send("item-updated", updatedItem)
+                sendTo(mainWindow, "item-updated", updatedItem)
                 sendItemUpdateToEditor(itemId, updatedItem)
             }
             return { success: true, moved }

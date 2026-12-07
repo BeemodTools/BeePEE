@@ -20,6 +20,8 @@ const settingsHandlers = require("./settingsHandlers")
 const importHandlers = require("./importHandlers")
 const iconHandlers = require("./iconHandlers")
 const configHandlers = require("./configHandlers")
+const handlePreviewHandlers = require("./handlePreviewHandlers")
+const fixModelHandlers = require("./fixModelHandlers")
 
 // Track if settings handlers were registered early (for setup window)
 let settingsHandlersRegistered = false
@@ -56,6 +58,8 @@ function registerAll(ipcMain, mainWindow) {
     importHandlers.register(ipcMain, mainWindow)
     iconHandlers.register(ipcMain, mainWindow)
     configHandlers.register(ipcMain, mainWindow)
+    handlePreviewHandlers.register(ipcMain)
+    fixModelHandlers.register(ipcMain)
 
     // Only register settings handlers if not already registered
     if (!settingsHandlersRegistered) {

@@ -7,6 +7,7 @@ const fs = require("fs")
 const path = require("path")
 const { packages } = require("../packageManager")
 const { sendItemUpdateToEditor } = require("../items/itemEditor")
+const { sendTo } = require("../utils/windowSafe")
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
 
@@ -43,7 +44,7 @@ function register(ipcMain, mainWindow) {
 
             // Send updated item data to frontend
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return { success: true }

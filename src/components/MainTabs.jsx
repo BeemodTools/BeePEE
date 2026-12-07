@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react"
-import { Box, IconButton, Tooltip, Snackbar, Alert } from "@mui/material"
+import { Box, IconButton, Tooltip } from "@mui/material"
 import {
     Inventory2 as ItemsIcon,
     Image as SignagesIcon,
 } from "@mui/icons-material"
 import ItemBrowser from "./ItemBrowser"
 import SignageBrowser from "./SignageBrowser"
+import ExportToast from "./ExportToast"
+import Toast from "./Toast"
 
 // Tab configuration - add new tabs here
 const TAB_CONFIG = [
@@ -27,28 +29,6 @@ function MainTabs() {
     const [activeTab, setActiveTab] = useState(0)
     const [packageEmpty, setPackageEmpty] = useState(false)
     const [importToast, setImportToast] = useState(null)
-    // { severity, text } after an export
-    const [exportToast, setExportToast] = useState(null)
-
-    // Toast after an export: what the package's editor models take of the
-    // 256 MB Portal 2 loads every exported item's editor model into
-    useEffect(() => {
-        window.package.onPackageExported?.((data) => {
-            if (!data?.models) return
-            const mb = (bytes) => (bytes / 1024 / 1024).toFixed(1)
-            let text = `Exported. Editor models: ${mb(data.bytes)} MB of the ${Math.round(data.cacheBytes / 1024 / 1024)} MB Portal 2 has for all of them.`
-            const over = data.overCap ?? []
-            if (over.length) {
-                const names = [...new Set(over.flatMap((model) => model.items))]
-                text += ` Over the ${data.cap.toLocaleString("en-US")}-vertex cap: ${names.join(", ")}.`
-            }
-            setExportToast({
-                severity: over.length ? "warning" : "success",
-                text,
-            })
-        })
-        return () => window.package.onPackageExported?.(null)
-    }, [])
 
     // Toast when the Item Importer window finishes an import
     useEffect(() => {
@@ -69,7 +49,15 @@ function MainTabs() {
                 ? `Imported ${parts.join(" and ")}`
                 : "Nothing imported"
             if (skippedCount) msg += ` (${skippedCount} already existed)`
-            setImportToast(msg)
+            const missing = data?.missingInstances ?? []
+            if (missing.length) {
+                const items = [...new Set(missing.map((m) => m.item))]
+                msg += `. ${missing.length} instance file${missing.length === 1 ? " wasn't" : "s weren't"} in the package they came from: ${items.join(", ")}.`
+            }
+            setImportToast({
+                severity: missing.length ? "warning" : "success",
+                text: msg,
+            })
         })
         return () => window.package.onImportItemsDone?.(null)
     }, [])
@@ -150,57 +138,24 @@ function MainTabs() {
             </Box>
 
             {/* Item Importer result toast */}
-            <Snackbar
+            <Toast
                 open={!!importToast}
-                autoHideDuration={5000}
-                onClose={(e, reason) => {
-                    if (reason !== "clickaway") setImportToast(null)
-                }}
-                anchorOrigin={{ vertical: "top", horizontal: "center" }}>
-                <Alert
-                    severity="success"
-                    variant="filled"
-                    onClose={() => setImportToast(null)}
-                    sx={{ boxShadow: 4 }}>
-                    {importToast}
-                </Alert>
-            </Snackbar>
+                severity={importToast?.severity}
+                duration={importToast?.severity === "warning" ? 12000 : 5000}
+                onClose={() => setImportToast(null)}>
+                {importToast?.text}
+            </Toast>
 
-            {/* Export result toast */}
-            <Snackbar
-                open={!!exportToast}
-                autoHideDuration={
-                    exportToast?.severity === "warning" ? 12000 : 6000
-                }
-                onClose={(e, reason) => {
-                    if (reason !== "clickaway") setExportToast(null)
-                }}
-                anchorOrigin={{ vertical: "top", horizontal: "center" }}>
-                <Alert
-                    severity={exportToast?.severity ?? "success"}
-                    variant="filled"
-                    onClose={() => setExportToast(null)}
-                    sx={{ boxShadow: 4 }}>
-                    {exportToast?.text}
-                </Alert>
-            </Snackbar>
+            <ExportToast />
 
             {/* Empty-package notice - floating toast, not a banner */}
-            <Snackbar
+            <Toast
                 open={packageEmpty}
-                autoHideDuration={6000}
-                onClose={(e, reason) => {
-                    if (reason !== "clickaway") setPackageEmpty(false)
-                }}
-                anchorOrigin={{ vertical: "top", horizontal: "center" }}>
-                <Alert
-                    severity="warning"
-                    variant="filled"
-                    onClose={() => setPackageEmpty(false)}
-                    sx={{ boxShadow: 4 }}>
-                    This package has no items or signages!
-                </Alert>
-            </Snackbar>
+                severity="warning"
+                duration={6000}
+                onClose={() => setPackageEmpty(false)}>
+                This package has no items or signages!
+            </Toast>
         </Box>
     )
 }

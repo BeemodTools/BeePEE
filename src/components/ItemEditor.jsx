@@ -48,6 +48,9 @@ import { instancesWithUnsaved } from "../utils/instancesWithUnsaved"
 function ItemEditor() {
     const { item, reloadItem } = useItemContext()
     const [tabValue, setTabValue] = useState(0)
+    // The tabs shown so far: each is built when it's first shown, then kept
+    // (building them all held the editor up when it opened)
+    const [shownTabs, setShownTabs] = useState(() => new Set([0]))
     const [saveError, setSaveError] = useState(null)
     const [showSaveSuccess, setShowSaveSuccess] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
@@ -242,6 +245,28 @@ function ItemEditor() {
             // while a save is writing it: only the latest one's data is used
             const run = ++itemLoads.current
 
+            // What comes with the item, shown straight away; the rest is
+            // loaded below. What hasn't been saved yet stays as it is.
+            setFormData((prev) => {
+                const unsaved = prev._modified
+                return {
+                    ...prev,
+                    ...(!unsaved.basicInfo && {
+                        name: item.name || "",
+                        author: item.details?.Authors || "",
+                        description: description,
+                        descriptionSource,
+                        sharedDescription,
+                        movementHandle:
+                            item.movementHandle || "HANDLE_4_DIRECTIONS",
+                    }),
+                    instances: unsaved.instances
+                        ? instancesWithUnsaved(item.instances, prev.instances)
+                        : item.instances || {},
+                    ...(!unsaved.other && { other: item.other || {} }),
+                }
+            })
+
             // Load inputs, outputs, variables, and conditions
             const loadData = async () => {
                 let loaded
@@ -304,20 +329,8 @@ function ItemEditor() {
                     const unsaved = prev._modified
                     return {
                         ...prev,
-                        ...(!unsaved.basicInfo && {
-                            name: item.name || "",
-                            author: item.details?.Authors || "",
-                            description: description,
-                            descriptionSource,
-                            sharedDescription,
-                            movementHandle:
-                                item.movementHandle || "HANDLE_4_DIRECTIONS",
-                        }),
                         ...(!unsaved.inputs && { inputs: loaded.inputs }),
                         ...(!unsaved.outputs && { outputs: loaded.outputs }),
-                        instances: unsaved.instances
-                            ? instancesWithUnsaved(item.instances, prev.instances)
-                            : item.instances || {},
                         ...(!unsaved.variables && {
                             variables: loaded.variables,
                         }),
@@ -325,12 +338,10 @@ function ItemEditor() {
                             blocks: loaded.blocks,
                             conditionsError: loaded.conditionsError,
                         }),
-                        ...(!unsaved.other && {
-                            ...("modelName" in loaded && {
+                        ...(!unsaved.other &&
+                            "modelName" in loaded && {
                                 modelName: loaded.modelName,
                             }),
-                            other: item.other || {},
-                        }),
                     }
                 })
             }
@@ -401,6 +412,9 @@ function ItemEditor() {
 
     const handleTabChange = (event, newValue) => {
         setTabValue(newValue)
+        setShownTabs((shown) =>
+            shown.has(newValue) ? shown : new Set(shown).add(newValue),
+        )
     }
 
     const updateFormData = (field, value, section = "basicInfo") => {
@@ -1270,65 +1284,79 @@ function ItemEditor() {
 
                 {/* Tab Content */}
                 <Box sx={{ flex: 1, p: 2, overflow: "auto" }}>
-                    <Box sx={{ display: tabValue === 0 ? "block" : "none" }}>
-                        <Info
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            hideWarnings={hideWarnings}
-                            showId={showItemIds}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 1 ? "block" : "none" }}>
-                        <Instances
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            onUpdateInstances={updateInstancesData}
-                            editingNames={editingNames}
-                            setEditingNames={setEditingNames}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 2 ? "block" : "none" }}>
-                        <Inputs
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            onUpdateInputs={updateInputsData}
-                            onUpdateOutputs={updateOutputsData}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 3 ? "block" : "none" }}>
-                        <Variables
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            onUpdateVariables={updateVariablesData}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 4 ? "block" : "none" }}>
-                        <Conditions
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            onUpdateConditions={updateConditionsData}
-                            editingNames={editingNames}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 5 ? "block" : "none" }}>
-                        <Other
-                            item={item}
-                            formData={formData}
-                            onUpdate={updateFormData}
-                            onUpdateOther={updateOtherData}
-                            onModelGenerationStart={handleModelGenerationStart}
-                            onModelGenerationComplete={handleModelGenerationComplete}
-                            onBeforeMakeModel={saveBeforeMakeModel}
-                        />
-                    </Box>
-                    <Box sx={{ display: tabValue === 6 ? "block" : "none" }}>
-                        <Metadata item={item} />
-                    </Box>
+                    {shownTabs.has(0) && (
+                        <Box sx={{ display: tabValue === 0 ? "block" : "none" }}>
+                            <Info
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                hideWarnings={hideWarnings}
+                                showId={showItemIds}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(1) && (
+                        <Box sx={{ display: tabValue === 1 ? "block" : "none" }}>
+                            <Instances
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                onUpdateInstances={updateInstancesData}
+                                editingNames={editingNames}
+                                setEditingNames={setEditingNames}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(2) && (
+                        <Box sx={{ display: tabValue === 2 ? "block" : "none" }}>
+                            <Inputs
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                onUpdateInputs={updateInputsData}
+                                onUpdateOutputs={updateOutputsData}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(3) && (
+                        <Box sx={{ display: tabValue === 3 ? "block" : "none" }}>
+                            <Variables
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                onUpdateVariables={updateVariablesData}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(4) && (
+                        <Box sx={{ display: tabValue === 4 ? "block" : "none" }}>
+                            <Conditions
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                onUpdateConditions={updateConditionsData}
+                                editingNames={editingNames}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(5) && (
+                        <Box sx={{ display: tabValue === 5 ? "block" : "none" }}>
+                            <Other
+                                item={item}
+                                formData={formData}
+                                onUpdate={updateFormData}
+                                onUpdateOther={updateOtherData}
+                                onModelGenerationStart={handleModelGenerationStart}
+                                onModelGenerationComplete={handleModelGenerationComplete}
+                                onBeforeMakeModel={saveBeforeMakeModel}
+                            />
+                        </Box>
+                    )}
+                    {shownTabs.has(6) && (
+                        <Box sx={{ display: tabValue === 6 ? "block" : "none" }}>
+                            <Metadata item={item} />
+                        </Box>
+                    )}
                 </Box>
             </Box>
 

@@ -347,6 +347,13 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("show-model-preview", { objPath, mtlPath, title, segments }),
     listModelSegments: (itemId) =>
         ipcRenderer.invoke("list-model-segments", { itemId }),
+    // The Puzzle Maker's rotation handle, and the item's editor model
+    getHandlePreview: (itemId, handle, withModel = true) =>
+        ipcRenderer.invoke("get-handle-preview", {
+            itemId,
+            handle,
+            withModel,
+        }),
 
     // ========================================
     // PORTAL 2 DETECTION
@@ -401,14 +408,19 @@ contextBridge.exposeInMainWorld("package", {
             )
         }
     },
-    // Fired at the MAIN window after an export: what the package's editor
-    // models take of Portal 2's model cache (for the toast)
+    // Fired at the MAIN window after an export: the file, and what the
+    // package's editor models take of Portal 2's model cache (for the toast)
     onPackageExported: (callback) => {
         ipcRenderer.removeAllListeners("package-exported")
         if (callback) {
             ipcRenderer.on("package-exported", (event, data) => callback(data))
         }
     },
+    // The toast's Fix: makes an item's editor models lighter
+    fixItemModel: (itemId) => ipcRenderer.invoke("fix-item-model", { itemId }),
+    undoFixItemModel: (itemId) =>
+        ipcRenderer.invoke("undo-fix-item-model", { itemId }),
+    exportAgain: () => ipcRenderer.invoke("export-again"),
 
     // ========================================
     // PACKAGE LOADING PROGRESS

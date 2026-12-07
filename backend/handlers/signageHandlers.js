@@ -17,6 +17,7 @@ const {
 const { generateSignageMaterial } = require("../utils/signageMaterial")
 const { getSetting, setSetting } = require("../utils/settings")
 const { logger } = require("../utils/logger")
+const { sendTo } = require("../utils/windowSafe")
 
 /**
  * Where a signage style's editable design (.bpsign) is: Clean's is
@@ -412,7 +413,7 @@ function register(ipcMain, mainWindow) {
                 global.titleManager?.setUnsavedChanges(true)
 
                 // Refresh browser UI
-                mainWindow.webContents.send("package:loaded", {
+                sendTo(mainWindow, "package:loaded", {
                     items: packages
                         .flatMap((p) => p.items)
                         .map((i) => i.toJSONWithExistence()),
@@ -558,7 +559,7 @@ function register(ipcMain, mainWindow) {
                 global.titleManager?.setUnsavedChanges(true)
 
                 // Refresh browser UI
-                mainWindow.webContents.send("package:loaded", {
+                sendTo(mainWindow, "package:loaded", {
                     items: packages
                         .flatMap((p) => p.items)
                         .map((i) => i.toJSONWithExistence()),
@@ -835,7 +836,7 @@ function register(ipcMain, mainWindow) {
                             global.titleManager?.setUnsavedChanges(true)
 
                             // Also update browser
-                            mainWindow.webContents.send("package:loaded", {
+                            sendTo(mainWindow, "package:loaded", {
                                 items: packages
                                     .flatMap((p) => p.items)
                                     .map((i) => i.toJSONWithExistence()),

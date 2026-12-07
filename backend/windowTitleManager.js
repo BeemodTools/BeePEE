@@ -28,6 +28,8 @@ class WindowTitleManager {
             title = `*${title}`
         }
 
+        // Gone when it's closed with an item editor still open
+        if (this.mainWindow.isDestroyed()) return
         this.mainWindow.setTitle(title)
     }
 

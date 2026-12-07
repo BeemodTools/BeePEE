@@ -8,10 +8,11 @@ import {
     Alert,
     CircularProgress,
     Divider,
+    IconButton,
     InputAdornment,
     Tooltip,
 } from "@mui/material"
-import { CheckCircle, Close, LockOutlined } from "@mui/icons-material"
+import { CheckCircle, Close, Edit, LockOutlined } from "@mui/icons-material"
 import BeePmFields from "../components/BeePmFields"
 import {
     beePmName,
@@ -22,9 +23,10 @@ import {
     savedBeePmFields,
     versionProblem,
 } from "../utils/beePm"
+import { packageIdProblem, typedPackageId } from "../utils/packageId"
 
 /** A field that's set when the package is made */
-function LockedField({ label, value, monospace = false, helperText, sx }) {
+function LockedField({ label, value, helperText, sx }) {
     return (
         <TextField
             label={label}
@@ -35,7 +37,6 @@ function LockedField({ label, value, monospace = false, helperText, sx }) {
             sx={sx}
             slotProps={{
                 input: {
-                    sx: monospace ? { fontFamily: "monospace" } : undefined,
                     endAdornment: (
                         <InputAdornment position="end">
                             <Tooltip title="Set when the package was made">
@@ -53,6 +54,9 @@ function PackageInformationPage() {
     const [name, setName] = useState("")
     const [description, setDescription] = useState("")
     const [packageId, setPackageId] = useState("")
+    // The ID it has, and whether it's being changed (it's locked until then)
+    const [savedId, setSavedId] = useState("")
+    const [editingId, setEditingId] = useState(false)
     const [author, setAuthor] = useState("")
     // Whether it has an author: then it's locked, else it can be typed once
     const [authorSet, setAuthorSet] = useState(true)
@@ -62,6 +66,8 @@ function PackageInformationPage() {
     // The highest version BeePM has of it, when it has it: the version has to
     // be newer
     const [publishedVersion, setPublishedVersion] = useState(null)
+    // Its name on BeePM, when BeePM has it (with the ID it has)
+    const [publishedName, setPublishedName] = useState(null)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState(null)
@@ -76,6 +82,7 @@ function PackageInformationPage() {
 
                 if (result.success) {
                     setPackageId(result.info.id || "")
+                    setSavedId(result.info.id || "")
                     setName(result.info.name || "")
                     setDescription(result.info.description || "")
                     setAuthorSet(!!result.authorSet)
@@ -103,13 +110,16 @@ function PackageInformationPage() {
     // When BeePM has it already, the version goes past BeePM's, like BeePM
     // picks it when publishing (1.0.1 there -> 1.0.2)
     useEffect(() => {
-        if (!packageId) return
+        if (!savedId) return
         let cancelled = false
         window.package
-            ?.getBeePmPublished?.(packageId)
+            ?.getBeePmPublished?.(savedId)
             .then((result) => {
-                const version = result?.success ? result.published?.version : null
-                if (cancelled || !version) return
+                const published = result?.success ? result.published : null
+                if (cancelled) return
+                setPublishedName(published?.name ?? null)
+                const version = published?.version
+                if (!version) return
                 setPublishedVersion(version)
                 setBeePm((fields) =>
                     compareVersions(fields.version, version) > 0
@@ -123,7 +133,12 @@ function PackageInformationPage() {
         return () => {
             cancelled = true
         }
-    }, [packageId])
+    }, [savedId])
+
+    const idChanged = packageId !== savedId
+    const idError = idChanged ? packageIdProblem(packageId) : null
+    // With another ID, it's another package to BeePM
+    const versionToBeat = idChanged ? null : publishedVersion
 
     const handleNameChange = (newName) => {
         // Without a bee-package.json, the BeePM name follows the package's
@@ -141,6 +156,7 @@ function PackageInformationPage() {
 
         try {
             const result = await window.electron.invoke("update-package-info", {
+                id: idChanged ? packageId : undefined,
                 name,
                 description,
                 // Only when it has none yet
@@ -229,7 +245,51 @@ function PackageInformationPage() {
                         </Alert>
                     )}
 
-                    <LockedField label="Package ID" value={packageId} monospace />
+                    <TextField
+                        label="Package ID"
+                        value={packageId}
+                        onChange={(e) =>
+                            setPackageId(typedPackageId(e.target.value))
+                        }
+                        fullWidth
+                        disabled={!editingId || saving}
+                        error={!!idError}
+                        helperText={
+                            idError ??
+                            (editingId
+                                ? "Packages that need this one find it by its ID"
+                                : undefined)
+                        }
+                        slotProps={{
+                            htmlInput: { maxLength: 128, spellCheck: false },
+                            input: {
+                                sx: { fontFamily: "monospace" },
+                                endAdornment: editingId ? undefined : (
+                                    <InputAdornment position="end">
+                                        <Tooltip title="Change ID">
+                                            <IconButton
+                                                size="small"
+                                                edge="end"
+                                                aria-label="Change ID"
+                                                disabled={saving}
+                                                onClick={() =>
+                                                    setEditingId(true)
+                                                }>
+                                                <Edit fontSize="small" />
+                                            </IconButton>
+                                        </Tooltip>
+                                    </InputAdornment>
+                                ),
+                            },
+                        }}
+                    />
+
+                    {idChanged && publishedName && (
+                        <Alert severity="warning">
+                            BeePM knows this package as {savedId}. To publish it
+                            with a new ID, change its BeePM name too.
+                        </Alert>
+                    )}
 
                     <Stack direction="row" spacing={2}>
                         <TextField
@@ -291,7 +351,7 @@ function PackageInformationPage() {
                         onChange={(fields) => setBeePm(fields)}
                         disabled={saving}
                         packageId={packageId}
-                        publishedVersion={publishedVersion}
+                        publishedVersion={versionToBeat}
                     />
                 </Stack>
             </Box>
@@ -320,8 +380,9 @@ function PackageInformationPage() {
                         disabled={
                             saving ||
                             !name.trim() ||
+                            !!idError ||
                             !!nameProblem(beePm.name) ||
-                            !!versionProblem(beePm.version, publishedVersion)
+                            !!versionProblem(beePm.version, versionToBeat)
                         }
                         startIcon={<CheckCircle />}
                         sx={{ minWidth: 120 }}>

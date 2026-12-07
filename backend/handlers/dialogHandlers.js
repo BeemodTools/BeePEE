@@ -14,6 +14,7 @@ const { instanceModel, findItem } = require("./iconHandlers")
 const { Item } = require("../models/items")
 const { createIconPreviewWindow, loadOriginalItemJSON } = require("./shared")
 const { logger } = require("../utils/logger")
+const { sendTo, dialogParent } = require("../utils/windowSafe")
 
 /**
  * The OBJs in a models folder that Make Model writes for another one: its
@@ -304,20 +305,23 @@ function register(ipcMain, mainWindow) {
     // Register icon file browse handler (for staging)
     ipcMain.handle("browse-for-icon-file", async (event) => {
         try {
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select Icon File",
-                properties: ["openFile"],
-                filters: [
-                    {
-                        name: "Image Files",
-                        extensions: ["png", "jpg", "jpeg", "tga", "vtf"],
-                    },
-                    {
-                        name: "All Files",
-                        extensions: ["*"],
-                    },
-                ],
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select Icon File",
+                    properties: ["openFile"],
+                    filters: [
+                        {
+                            name: "Image Files",
+                            extensions: ["png", "jpg", "jpeg", "tga", "vtf"],
+                        },
+                        {
+                            name: "All Files",
+                            extensions: ["*"],
+                        },
+                    ],
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: false, canceled: true }
@@ -355,20 +359,23 @@ function register(ipcMain, mainWindow) {
                 throw new Error("Item not found")
             }
 
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select Icon File",
-                properties: ["openFile"],
-                filters: [
-                    {
-                        name: "Image Files",
-                        extensions: ["png", "jpg", "jpeg", "tga", "vtf"],
-                    },
-                    {
-                        name: "All Files",
-                        extensions: ["*"],
-                    },
-                ],
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select Icon File",
+                    properties: ["openFile"],
+                    filters: [
+                        {
+                            name: "Image Files",
+                            extensions: ["png", "jpg", "jpeg", "tga", "vtf"],
+                        },
+                        {
+                            name: "All Files",
+                            extensions: ["*"],
+                        },
+                    ],
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: false, canceled: true }
@@ -482,7 +489,7 @@ function register(ipcMain, mainWindow) {
             })
             const updatedItem = updatedItemInstance.toJSON()
 
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return { success: true, iconPath: targetIconPath }

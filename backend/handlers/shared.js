@@ -15,6 +15,7 @@ const {
 const { sendItemUpdateToEditor } = require("../items/itemEditor")
 const { logger } = require("../utils/logger")
 const { imageDataUrl } = require("../utils/imageDataUrl")
+const { sendTo } = require("../utils/windowSafe")
 
 // Track open preview windows to prevent duplicates
 const openPreviewWindows = new Map()
@@ -166,7 +167,8 @@ async function handleItemSave(item, event, mainWindow) {
 
             // Find the current item instance in memory to get the most up-to-date data
             const packagePath =
-                item.packagePath || path.dirname(path.dirname(item.fullItemPath))
+                item.packagePath ||
+                path.dirname(path.dirname(item.fullItemPath))
 
             // Try to find the existing item instance first
             let updatedItemInstance = packages
@@ -219,7 +221,7 @@ async function handleItemSave(item, event, mainWindow) {
 
             // Send the updated item data to both windows
             event.sender.send("item-updated", updatedItem) // Send to editor window
-            mainWindow.webContents.send("item-updated", updatedItem) // Send to main window
+            sendTo(mainWindow, "item-updated", updatedItem) // Send to main window
 
             // Also notify the editor window through the dedicated function
             sendItemUpdateToEditor(item.id, updatedItem)

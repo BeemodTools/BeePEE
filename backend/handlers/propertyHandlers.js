@@ -6,6 +6,7 @@ const { dialog } = require("electron")
 const { packages } = require("../packageManager")
 const { findPortal2Resources } = require("../data")
 const { sendItemUpdateToEditor } = require("../items/itemEditor")
+const { sendTo } = require("../utils/windowSafe")
 
 function register(ipcMain, mainWindow) {
     // Input management handlers
@@ -260,7 +261,7 @@ function register(ipcMain, mainWindow) {
 
             // Send updated item data to frontend
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return { success: true }

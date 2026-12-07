@@ -16,6 +16,7 @@ const { app, dialog, BrowserWindow } = require("electron")
 const path = require("path")
 const fs = require("fs")
 const { exec } = require("child_process")
+const { isAlive, sendTo, dialogParent } = require("./utils/windowSafe")
 
 // Helper to kill BEE2.exe process if running
 function killBeemod() {
@@ -252,9 +253,18 @@ async function authorFitsBeePmLogin(win, currentPackageDir) {
     return response === 0
 }
 
+// The menu item of the last export
+let lastExportId = "export-package"
+
+// Export the package the way it was last exported
+function exportAgain() {
+    Menu.getApplicationMenu()?.getMenuItemById(lastExportId)?.click()
+}
+
 // Export the package as a .bee_pack and open it in BeePM's Publish, where
 // the author reviews it and publishes it. Without BeePM, offers its GitHub.
 async function exportToBeePm(win) {
+    lastExportId = "export-beepm"
     const currentPackageDir = getCurrentPackageDir()
     if (!currentPackageDir) return
 
@@ -318,7 +328,7 @@ function createMainMenu(mainWindow) {
                             if (!proceed) return
                             try {
                                 await closePackage()
-                                mainWindow.webContents.send("package:closed")
+                                sendTo(mainWindow, "package:closed")
                             } catch (error) {
                                 console.error(
                                     "Failed to close the package:",
@@ -339,15 +349,18 @@ function createMainMenu(mainWindow) {
                     label: "Load Package...",
                     accelerator: "Ctrl+O",
                     click: async () => {
-                        const result = await dialog.showOpenDialog(mainWindow, {
-                            properties: ["openFile"],
-                            filters: [
-                                {
-                                    name: "BeePEE Package",
-                                    extensions: ["bpee"],
-                                },
-                            ],
-                        })
+                        const result = await dialog.showOpenDialog(
+                            dialogParent(mainWindow),
+                            {
+                                properties: ["openFile"],
+                                filters: [
+                                    {
+                                        name: "BeePEE Package",
+                                        extensions: ["bpee"],
+                                    },
+                                ],
+                            },
+                        )
                         if (result.canceled) return null
                         const proceed = await confirmUnsavedChanges(
                             mainWindow,
@@ -360,7 +373,7 @@ function createMainMenu(mainWindow) {
 
                             const pkg = await loadPackage(result.filePaths[0])
                             // currentPackageDir is now managed in packageManager.js
-                            mainWindow.webContents.send("package:loaded", {
+                            sendTo(mainWindow, "package:loaded", {
                                 items: pkg.items,
                                 signages: pkg.signages,
                             })
@@ -382,15 +395,18 @@ function createMainMenu(mainWindow) {
                     label: "Import Package...",
                     accelerator: "Ctrl+I",
                     click: async () => {
-                        const result = await dialog.showOpenDialog(mainWindow, {
-                            properties: ["openFile"],
-                            filters: [
-                                {
-                                    name: "BEEmod Package",
-                                    extensions: ["bee_pack", "zip"],
-                                },
-                            ],
-                        })
+                        const result = await dialog.showOpenDialog(
+                            dialogParent(mainWindow),
+                            {
+                                properties: ["openFile"],
+                                filters: [
+                                    {
+                                        name: "BEEmod Package",
+                                        extensions: ["bee_pack", "zip"],
+                                    },
+                                ],
+                            },
+                        )
                         if (result.canceled) return null
                         const proceed = await confirmUnsavedChanges(
                             mainWindow,
@@ -400,13 +416,10 @@ function createMainMenu(mainWindow) {
                         try {
                             await importPackage(result.filePaths[0])
                             // Continue progress from import (70%) to load (80%)
-                            mainWindow.webContents.send(
-                                "package-loading-progress",
-                                {
-                                    progress: 80,
-                                    message: "Loading imported package...",
-                                },
-                            )
+                            sendTo(mainWindow, "package-loading-progress", {
+                                progress: 80,
+                                message: "Loading imported package...",
+                            })
                             // Skip progress reset AND re-extraction - the
                             // import above already extracted and converted
                             const pkg = await loadPackage(
@@ -417,16 +430,13 @@ function createMainMenu(mainWindow) {
                             // currentPackageDir is now managed in packageManager.js
 
                             // Send final completion message
-                            mainWindow.webContents.send(
-                                "package-loading-progress",
-                                {
-                                    progress: 100,
-                                    message:
-                                        "Package imported and loaded successfully!",
-                                },
-                            )
+                            sendTo(mainWindow, "package-loading-progress", {
+                                progress: 100,
+                                message:
+                                    "Package imported and loaded successfully!",
+                            })
 
-                            mainWindow.webContents.send("package:loaded", {
+                            sendTo(mainWindow, "package:loaded", {
                                 items: pkg.items,
                                 signages: pkg.signages,
                             })
@@ -450,14 +460,20 @@ function createMainMenu(mainWindow) {
                         } catch {
                             /* picker still opens at its default location */
                         }
-                        const result = await dialog.showOpenDialog(mainWindow, {
-                            title: "Restore Package Backup",
-                            defaultPath: backupsDir,
-                            properties: ["openFile"],
-                            filters: [
-                                { name: "BeePEE Package", extensions: ["bpee"] },
-                            ],
-                        })
+                        const result = await dialog.showOpenDialog(
+                            dialogParent(mainWindow),
+                            {
+                                title: "Restore Package Backup",
+                                defaultPath: backupsDir,
+                                properties: ["openFile"],
+                                filters: [
+                                    {
+                                        name: "BeePEE Package",
+                                        extensions: ["bpee"],
+                                    },
+                                ],
+                            },
+                        )
                         if (result.canceled || !result.filePaths.length) return
                         const backupPath = result.filePaths[0]
 
@@ -468,16 +484,22 @@ function createMainMenu(mainWindow) {
                             .basename(backupPath, ".bpee")
                             // strip the -<ISO timestamp> suffix backups carry
                             .replace(/-\d{4}-\d{2}-\d{2}T[\d-]+Z$/, "")
-                        const saveTo = await dialog.showSaveDialog(mainWindow, {
-                            title: "Save Restored Package As",
-                            defaultPath: path.join(
-                                app.getPath("documents"),
-                                `${baseName} (restored).bpee`,
-                            ),
-                            filters: [
-                                { name: "BeePEE Package", extensions: ["bpee"] },
-                            ],
-                        })
+                        const saveTo = await dialog.showSaveDialog(
+                            dialogParent(mainWindow),
+                            {
+                                title: "Save Restored Package As",
+                                defaultPath: path.join(
+                                    app.getPath("documents"),
+                                    `${baseName} (restored).bpee`,
+                                ),
+                                filters: [
+                                    {
+                                        name: "BeePEE Package",
+                                        extensions: ["bpee"],
+                                    },
+                                ],
+                            },
+                        )
                         if (saveTo.canceled || !saveTo.filePath) return
                         const proceed = await confirmUnsavedChanges(
                             mainWindow,
@@ -490,7 +512,7 @@ function createMainMenu(mainWindow) {
                             const pkg = await loadPackage(saveTo.filePath)
                             // Future saves target the restored copy
                             setLastSavedBpeePath(saveTo.filePath)
-                            mainWindow.webContents.send("package:loaded", {
+                            sendTo(mainWindow, "package:loaded", {
                                 items: pkg.items,
                                 signages: pkg.signages,
                             })
@@ -520,7 +542,7 @@ function createMainMenu(mainWindow) {
                         if (!proceed) return
                         try {
                             await closePackage()
-                            mainWindow.webContents.send("package:closed")
+                            sendTo(mainWindow, "package:closed")
                         } catch (error) {
                             console.error("Failed to close the package:", error)
                             dialog.showErrorBox(
@@ -539,10 +561,13 @@ function createMainMenu(mainWindow) {
                         try {
                             const saved = await saveCurrentPackage(mainWindow)
                             if (saved) {
-                                dialog.showMessageBox(mainWindow, {
-                                    message: `Package saved to: ${getLastSavedBpeePath()}`,
-                                    type: "info",
-                                })
+                                dialog.showMessageBox(
+                                    dialogParent(mainWindow),
+                                    {
+                                        message: `Package saved to: ${getLastSavedBpeePath()}`,
+                                        type: "info",
+                                    },
+                                )
                             }
                         } catch (err) {
                             console.error("Failed to save the package:", err)
@@ -560,23 +585,26 @@ function createMainMenu(mainWindow) {
                             if (!currentPackageDir)
                                 throw new Error("No package loaded")
                             const { canceled, filePath } =
-                                await dialog.showSaveDialog(mainWindow, {
-                                    title: "Save Package As",
-                                    defaultPath:
-                                        getCurrentPackageName() + ".bpee",
-                                    filters: [
-                                        {
-                                            name: "BeePEE Package",
-                                            extensions: ["bpee"],
-                                        },
-                                    ],
-                                })
+                                await dialog.showSaveDialog(
+                                    dialogParent(mainWindow),
+                                    {
+                                        title: "Save Package As",
+                                        defaultPath:
+                                            getCurrentPackageName() + ".bpee",
+                                        filters: [
+                                            {
+                                                name: "BeePEE Package",
+                                                extensions: ["bpee"],
+                                            },
+                                        ],
+                                    },
+                                )
                             if (canceled || !filePath) return
                             await savePackageAsBpee(currentPackageDir, filePath)
                             setLastSavedBpeePath(filePath)
                             // The .bpee now matches the working package
                             global.titleManager?.setUnsavedChanges(false)
-                            dialog.showMessageBox(mainWindow, {
+                            dialog.showMessageBox(dialogParent(mainWindow), {
                                 message: `Package saved to: ${filePath}`,
                                 type: "info",
                             })
@@ -592,6 +620,7 @@ function createMainMenu(mainWindow) {
                     label: "Export Package...",
                     accelerator: "Ctrl+E",
                     click: async () => {
+                        lastExportId = "export-package"
                         try {
                             const currentPackageDir = getCurrentPackageDir()
                             if (!currentPackageDir)
@@ -636,13 +665,18 @@ function createMainMenu(mainWindow) {
                                 ]
                                 if (exportFormat === "zip") formatFilters.reverse()
 
-                                const result = await dialog.showSaveDialog(mainWindow, {
-                                    title: "Export Package",
-                                    defaultPath:
-                                        getCurrentPackageName() +
-                                        (exportFormat === "zip" ? ".zip" : ".bee_pack"),
-                                    filters: formatFilters,
-                                })
+                                const result = await dialog.showSaveDialog(
+                                    dialogParent(mainWindow),
+                                    {
+                                        title: "Export Package",
+                                        defaultPath:
+                                            getCurrentPackageName() +
+                                            (exportFormat === "zip"
+                                                ? ".zip"
+                                                : ".bee_pack"),
+                                        filters: formatFilters,
+                                    },
+                                )
                                 if (result.canceled || !result.filePath) return
                                 filePath = result.filePath
                             }
@@ -667,15 +701,13 @@ function createMainMenu(mainWindow) {
                                         `Failed to launch BEEMod: ${bee2Exe} doesn't exist`,
                                     )
                                 }
-                                dialog.showMessageBox(mainWindow, {
-                                    message: "Package exported to BEEMod packages folder!",
-                                    type: "info",
-                                })
                             } else if (openFolder) {
                                 shell.showItemInFolder(filePath)
-                            } else {
-                                dialog.showMessageBox(mainWindow, {
-                                    message: `Package exported to: ${filePath}`,
+                            }
+                            // The main window's toast says it's exported
+                            if (!isAlive(mainWindow)) {
+                                dialog.showMessageBox(dialogParent(mainWindow), {
+                                    message: `Exported to ${filePath}`,
                                     type: "info",
                                 })
                             }
@@ -727,7 +759,7 @@ function createMainMenu(mainWindow) {
                     click: () => {
                         const currentPackageDir = getCurrentPackageDir()
                         if (!currentPackageDir) {
-                            dialog.showMessageBox(mainWindow, {
+                            dialog.showMessageBox(dialogParent(mainWindow), {
                                 type: "info",
                                 message: "No package is currently open",
                                 detail: "Please open or create a package first",
@@ -863,14 +895,17 @@ function createMainMenu(mainWindow) {
                             try {
                                 // Close any open packages first
                                 await closePackage()
-                                mainWindow.webContents.send("package:closed")
+                                sendTo(mainWindow, "package:closed")
 
                                 // Then clear the directory
                                 await clearPackagesDirectory()
-                                dialog.showMessageBox(mainWindow, {
-                                    message: "Packages directory cleared.",
-                                    type: "info",
-                                })
+                                dialog.showMessageBox(
+                                    dialogParent(mainWindow),
+                                    {
+                                        message: "Packages directory cleared.",
+                                        type: "info",
+                                    },
+                                )
                             } catch (err) {
                                 console.error(
                                     "Failed to clear the packages folder:",
@@ -892,6 +927,7 @@ function createMainMenu(mainWindow) {
 }
 
 module.exports = {
+    exportAgain,
     createMainMenu,
     updateMenuState,
     rebuildMenu,

@@ -8,6 +8,7 @@ const path = require("path")
 const { packages } = require("../packageManager")
 const { sendItemUpdateToEditor } = require("../items/itemEditor")
 const { handleItemSave } = require("./shared")
+const { sendTo } = require("../utils/windowSafe")
 
 /**
  * The item's editoritems as they are now, with what Make Model made: its
@@ -87,7 +88,7 @@ function register(ipcMain, mainWindow) {
             }
 
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             return { success: true }
@@ -127,7 +128,7 @@ function register(ipcMain, mainWindow) {
                 const success = item.updateMetadata(metadata)
                 if (success) {
                     const updatedItem = item.toJSONWithExistence()
-                    mainWindow.webContents.send("item-updated", updatedItem)
+                    sendTo(mainWindow, "item-updated", updatedItem)
                     sendItemUpdateToEditor(itemId, updatedItem)
                 }
 
@@ -201,7 +202,7 @@ function register(ipcMain, mainWindow) {
             }
 
             const updatedItem = item.toJSONWithExistence()
-            mainWindow.webContents.send("item-updated", updatedItem)
+            sendTo(mainWindow, "item-updated", updatedItem)
             sendItemUpdateToEditor(itemId, updatedItem)
 
             console.log(`Saved the staged editoritems of "${item.name}"`)

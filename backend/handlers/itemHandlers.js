@@ -24,6 +24,7 @@ const { APP_VERSION } = require("../utils/keyvalues")
 const { vmfStatsCache } = require("../utils/vmfParser")
 const { Instance } = require("../items/Instance")
 const { instanceFiles, removeUnusedFiles } = require("../utils/packageFiles")
+const { sendTo } = require("../utils/windowSafe")
 
 /** "1 instance", "3 instances" */
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -332,7 +333,7 @@ function register(ipcMain, mainWindow) {
                 global.titleManager?.setUnsavedChanges(true)
 
                 // Send package loaded event to refresh UI
-                mainWindow.webContents.send("package:loaded", {
+                sendTo(mainWindow, "package:loaded", {
                     items: packages
                         .flatMap((p) => p.items)
                         .map((i) => i.toJSONWithExistence()),
@@ -491,7 +492,7 @@ function register(ipcMain, mainWindow) {
                 global.titleManager?.setUnsavedChanges(true)
 
                 // Send update
-                mainWindow.webContents.send("package:loaded", {
+                sendTo(mainWindow, "package:loaded", {
                     items: packages
                         .flatMap((p) => p.items)
                         .map((i) => i.toJSONWithExistence()),
@@ -617,7 +618,7 @@ function register(ipcMain, mainWindow) {
             global.titleManager?.setUnsavedChanges(true)
 
             // Send update
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: packages
                     .flatMap((p) => p.items)
                     .map((i) => i.toJSONWithExistence()),

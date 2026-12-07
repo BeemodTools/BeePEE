@@ -30,6 +30,12 @@ const {
 } = require("../utils/beePackage")
 const { beePmHandle } = require("../utils/beePmApp")
 const { hasAuthor } = require("../utils/packageAuthor")
+const {
+    changePackageId,
+    packageIdOf,
+    packageIdProblem,
+} = require("../utils/packageId")
+const { sendTo, dialogParent } = require("../utils/windowSafe")
 
 function register(ipcMain, mainWindow) {
     // Open create package window
@@ -46,14 +52,17 @@ function register(ipcMain, mainWindow) {
     // Confirm close for new package
     ipcMain.handle("confirm-close-for-new-package", async () => {
         try {
-            const result = await dialog.showMessageBox(mainWindow, {
-                type: "question",
-                buttons: ["Cancel", "Discard Changes"],
-                defaultId: 0,
-                title: "Unsaved Changes",
-                message:
-                    "You have unsaved changes. Are you sure you want to create a new package?",
-            })
+            const result = await dialog.showMessageBox(
+                dialogParent(mainWindow),
+                {
+                    type: "question",
+                    buttons: ["Cancel", "Discard Changes"],
+                    defaultId: 0,
+                    title: "Unsaved Changes",
+                    message:
+                        "You have unsaved changes. Are you sure you want to create a new package?",
+                },
+            )
             return { confirmed: result.response === 1 }
         } catch (error) {
             return { confirmed: false, error: error.message }
@@ -123,7 +132,7 @@ function register(ipcMain, mainWindow) {
                 const pkg = await loadPackage(infoPath)
 
                 // Send to frontend
-                mainWindow.webContents.send("package:loaded", {
+                sendTo(mainWindow, "package:loaded", {
                     items: pkg.items.map((item) => item.toJSONWithExistence()),
                     signages: pkg.signages,
                 })
@@ -170,7 +179,7 @@ function register(ipcMain, mainWindow) {
             return {
                 success: true,
                 info: {
-                    id: packageInfo.ID,
+                    id: packageIdOf(packageInfo),
                     name: packageInfo.Name,
                     description: packageInfo.Desc,
                     author: packageInfo.Author,
@@ -188,9 +197,10 @@ function register(ipcMain, mainWindow) {
 
     // Update package info, and its bee-package.json with beePackage. The
     // author is set once: when the package is made, or here when it has none.
+    // A new id is also changed where the package's files mention it.
     ipcMain.handle(
         "update-package-info",
-        async (event, { name, description, author, beePackage }) => {
+        async (event, { id, name, description, author, beePackage }) => {
             try {
                 const currentPackageDir = getCurrentPackageDir()
                 if (!currentPackageDir) {
@@ -207,9 +217,28 @@ function register(ipcMain, mainWindow) {
                     return { success: false, error: beePackageProblem }
                 }
 
-                const packageInfo = JSON.parse(
-                    fs.readFileSync(infoPath, "utf-8"),
-                )
+                const readInfo = () =>
+                    JSON.parse(fs.readFileSync(infoPath, "utf-8"))
+                const oldId = packageIdOf(readInfo())
+                if (id !== undefined && id !== oldId) {
+                    const idProblem = packageIdProblem(id)
+                    if (idProblem) return { success: false, error: idProblem }
+                    // (Windows' paths can differ in case)
+                    const changed = changePackageId(currentPackageDir, id).map(
+                        (file) => file.toLowerCase(),
+                    )
+                    // The loaded items' meta.json, so they don't write back
+                    // what it had
+                    for (const item of packages.flatMap((p) => p.items)) {
+                        if (changed.includes(item.paths?.meta?.toLowerCase())) {
+                            item.metadata = item.loadMetadata()
+                        }
+                    }
+                    console.log(
+                        `Changed the package's ID from ${oldId} to ${id}`,
+                    )
+                }
+                const packageInfo = readInfo()
 
                 // Update fields
                 if (name !== undefined) packageInfo.Name = name
@@ -236,7 +265,7 @@ function register(ipcMain, mainWindow) {
 
     // Import package dialog handler
     ipcMain.handle("import-package-dialog", async () => {
-        const result = await dialog.showOpenDialog(mainWindow, {
+        const result = await dialog.showOpenDialog(dialogParent(mainWindow), {
             properties: ["openFile"],
             filters: [
                 {
@@ -297,19 +326,19 @@ function register(ipcMain, mainWindow) {
             const extractedPackageDir = packageDirs[0]
             const infoPath = path.join(extractedPackageDir, "info.json")
 
-            mainWindow.webContents.send("package-loading-progress", {
+            sendTo(mainWindow, "package-loading-progress", {
                 progress: 80,
                 message: "Loading imported package...",
             })
 
             const pkg = await loadPackage(infoPath)
 
-            mainWindow.webContents.send("package-loading-progress", {
+            sendTo(mainWindow, "package-loading-progress", {
                 progress: 100,
                 message: "Package imported and loaded successfully!",
             })
 
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: pkg.items.map((item) => item.toJSONWithExistence()),
                 signages: pkg.signages,
             })

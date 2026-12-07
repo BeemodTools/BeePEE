@@ -108,6 +108,10 @@ describe("importing items from a package", () => {
                     ID: "OTHER_ITEM",
                     Version: { Styles: { BEE2_CLEAN: "other" } },
                 },
+                {
+                    ID: "LIGHT_STRIP",
+                    Version: { Styles: { BEE2_CLEAN: "light_strip" } },
+                },
             ],
             ConfigGroup: [COLOR_GROUP, SPEED_GROUP, UNUSED_GROUP],
             BrushTemplate: [
@@ -201,6 +205,56 @@ describe("importing items from a package", () => {
             '"VertexLitGeneric" { "$basetexture" "models/custom/lamp_tex" }',
         )
         write(src("resources/materials/models/custom/lamp_tex.vtf"))
+        // An editoritems with several Item blocks, like BEEmod's light
+        // strip (the item, then a legacy item), so its Item is an array. One
+        // instance is from another package.
+        write(src("items/light_strip/editoritems.json"), {
+            Item: [
+                {
+                    Type: "LIGHT_STRIP",
+                    Exporting: {
+                        Instances: {
+                            0: {
+                                Name: "instances/BEE2/clean/items/light_strip/common.vmf",
+                            },
+                            bee2_cool:
+                                "instances/BEE2/clean/items/light_strip/cool.vmf",
+                            1: {
+                                Name: "instances/BEE2/other_package/elsewhere.vmf",
+                            },
+                        },
+                    },
+                },
+                {
+                    Type: "LIGHT_STRIP_WARM",
+                    Exporting: {
+                        Instances: {
+                            0: {
+                                Name: "instances/BEE2/clean/items/light_strip_warm.vmf",
+                            },
+                        },
+                    },
+                },
+            ],
+        })
+        write(src("items/light_strip/properties.json"), { Properties: {} })
+        write(
+            src("resources/instances/clean/items/light_strip/common.vmf"),
+            vmf(["custom/strip"]),
+        )
+        write(
+            src("resources/instances/clean/items/light_strip/cool.vmf"),
+            vmf(["metal/base"]),
+        )
+        write(
+            src("resources/instances/clean/items/light_strip_warm.vmf"),
+            vmf(["metal/base"]),
+        )
+        write(
+            src("resources/materials/custom/strip.vmt"),
+            '"LightmappedGeneric" { "$basetexture" "custom/strip_tex" }',
+        )
+        write(src("resources/materials/custom/strip_tex.vtf"))
         // What BeePEE keeps for the item
         write(src(".bpee/color_item/models/preview.obj"), "o lamp")
 
@@ -218,6 +272,32 @@ describe("importing items from a package", () => {
     afterAll(() => {
         fs.rmSync(root, { recursive: true, force: true })
     })
+
+    /** Import these items; the result, and what the main window was sent */
+    async function importItems(itemIds) {
+        const handlers = {}
+        const mainWindow = {
+            webContents: { send: jest.fn() },
+            isDestroyed: () => false,
+            focus: () => {},
+        }
+        register(
+            { handle: (name, handler) => (handlers[name] = handler) },
+            mainWindow,
+        )
+        const tmpdir = jest.spyOn(os, "tmpdir").mockReturnValue(root)
+        try {
+            await startImportFlow(mainWindow)
+            await handlers["import-items-manifest"]()
+            const result = await handlers["import-items-execute"](
+                {},
+                { itemIds, signageIds: [] },
+            )
+            return { result, send: mainWindow.webContents.send }
+        } finally {
+            tmpdir.mockRestore()
+        }
+    }
 
     test("brings the files their instances and conditions use, and their config groups", async () => {
         const handlers = {}
@@ -241,6 +321,7 @@ describe("importing items from a package", () => {
             expect(manifest.items.map((item) => item.id)).toEqual([
                 "COLOR_ITEM",
                 "OTHER_ITEM",
+                "LIGHT_STRIP",
             ])
             result = await handlers["import-items-execute"](
                 {},
@@ -301,5 +382,33 @@ describe("importing items from a package", () => {
             File: "color_frame.vmf",
         })
         expect(info.Item.map((item) => item.ID)).toEqual(["COLOR_ITEM"])
+    })
+
+    test("brings the instances of every Item block, and names the ones the package doesn't have", async () => {
+        const { result, send } = await importItems(["LIGHT_STRIP"])
+        expect(result.success).toBe(true)
+
+        const exists = (file) => fs.existsSync(path.join(mockTarget, file))
+        for (const file of [
+            "instances/clean/items/light_strip/common.vmf",
+            "instances/clean/items/light_strip/cool.vmf",
+            // The second Item block's
+            "instances/clean/items/light_strip_warm.vmf",
+            // What the instances use
+            "materials/custom/strip.vmt",
+            "materials/custom/strip_tex.vtf",
+        ]) {
+            expect(exists(`resources/${file}`)).toBe(true)
+        }
+
+        const done = send.mock.calls.find(
+            ([channel]) => channel === "import-items:done",
+        )[1]
+        expect(done.missingInstances).toEqual([
+            {
+                item: "LIGHT_STRIP",
+                name: "instances/BEE2/other_package/elsewhere.vmf",
+            },
+        ])
     })
 })

@@ -5,6 +5,7 @@
 const { dialog, app, BrowserWindow } = require("electron")
 const fs = require("fs")
 const { packages, loadPackage, getCurrentPackageDir } = require("../packageManager")
+const { sendTo } = require("../utils/windowSafe")
 
 function register(ipcMain, mainWindow) {
     // Show open dialog - resolves Electron's { canceled, filePaths }. It's
@@ -54,7 +55,7 @@ function register(ipcMain, mainWindow) {
             const pkg = await loadPackage(infoPath)
 
             // Send updated items and signages to main window
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: pkg.items.map((item) => item.toJSONWithExistence()),
                 signages: pkg.signages,
             })

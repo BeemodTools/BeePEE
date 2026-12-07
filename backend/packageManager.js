@@ -10,6 +10,7 @@ const { logger } = require("./utils/logger")
 const { vmfStatsCache } = require("./utils/vmfParser")
 const { getPackagesDir, ensurePackagesDir } = require("./utils/packagesDir")
 const {
+    heavyModels,
     packageEditorModels,
     MAX_VERTICES,
     MODEL_CACHE_BYTES,
@@ -20,6 +21,7 @@ const {
     toObject,
     vdfToken,
 } = require("./utils/keyvalues")
+const { sendTo, dialogParent } = require("./utils/windowSafe")
 
 /** "1 item", "3 items" */
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`
@@ -107,7 +109,7 @@ let currentPackageSourcePath = null // .bpee/.zip the package was opened from
 // Helper function to send progress updates
 function sendProgressUpdate(progress, message, error = null, failureId = null) {
     if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send("package-loading-progress", {
+        sendTo(mainWindow, "package-loading-progress", {
             progress,
             message,
             error,
@@ -1045,6 +1047,15 @@ const unloadPackage = async (packageName, remove = false) => {
 }
 
 const extractPackage = async (pathToPackage, packageDir) => {
+    const emptyPackage = () =>
+        new Error(
+            `[package : ${path.basename(pathToPackage)}]: The file is empty or isn't a package, as there was nothing in it to extract. If it's a package you saved, File > Restore Backup... may have an earlier copy of it.`,
+        )
+    // 7-Zip can't open a 0-byte file as an archive, which says less
+    if (fs.existsSync(pathToPackage) && fs.statSync(pathToPackage).size === 0) {
+        throw emptyPackage()
+    }
+
     const stream = extractFull(pathToPackage, packageDir, {
         $bin: path7za,
         recursive: true,
@@ -1085,6 +1096,9 @@ const extractPackage = async (pathToPackage, packageDir) => {
     console.log(
         `Extracted ${extractedCount} files and folders to ${packageDir}`,
     )
+    // An empty file, or a zip with nothing in it: say so, rather than what
+    // loading it would (a missing info.json)
+    if (extractedCount === 0) throw emptyPackage()
 }
 
 const importPackage = async (pathToPackage) => {
@@ -1311,7 +1325,7 @@ const loadPackage = async (
                 await closePackage()
                 currentPackageDir = null
                 lastSavedBpeePath = null
-                mainWindow.webContents.send("package:closed")
+                sendTo(mainWindow, "package:closed")
             }
             const samePackage =
                 currentPackageDir &&
@@ -1360,7 +1374,7 @@ const loadPackage = async (
             if (skipped.length > 0 && mainWindow && !mainWindow.isDestroyed()) {
                 const were = skipped.length === 1 ? "was" : "were"
                 dialog
-                    .showMessageBox(mainWindow, {
+                    .showMessageBox(dialogParent(mainWindow), {
                         type: "warning",
                         title: "Some Items Weren't Loaded",
                         message: `${plural(skipped.length, "item")} of "${pkg.name}" couldn't be read and ${were} left out.`,
@@ -1442,7 +1456,7 @@ const reg_loadPackagePopup = () => {
 
         // Send package loaded event to main window
         if (mainWindow) {
-            mainWindow.webContents.send("package:loaded", {
+            sendTo(mainWindow, "package:loaded", {
                 items: pkg.items.map((item) => item.toJSONWithExistence()),
                 signages: pkg.signages,
             })
@@ -1463,16 +1477,35 @@ function savePackageAsBpee(packageDir, outputBpeePath) {
         return new Promise((resolve, reject) => {
             const fs = require("fs")
             const path = require("path")
+            // Nothing to save: an empty .bpee would replace the package
+            if (!fs.existsSync(path.join(packageDir, "info.json"))) {
+                reject(
+                    new Error(
+                        `The package's files aren't there anymore (no info.json in ${packageDir}), so it wasn't saved, and ${path.basename(outputBpeePath)} is as it was`,
+                    ),
+                )
+                return
+            }
+
             // Ensure output directory exists
             const outDir = path.dirname(outputBpeePath)
             if (!fs.existsSync(outDir)) {
                 fs.mkdirSync(outDir, { recursive: true })
             }
 
-            // Delete existing file if it exists
-            if (fs.existsSync(outputBpeePath)) {
-                fs.unlinkSync(outputBpeePath)
+            // Zipped next to it first, and only then put in its place: a
+            // save that fails leaves the old .bpee as it was (deleting it
+            // first lost the package when the save failed)
+            const partial = `${outputBpeePath}.saving`
+            const removePartial = () => {
+                try {
+                    fs.rmSync(partial, { force: true })
+                } catch {
+                    /* gone already */
+                }
             }
+            // 7-Zip adds to an archive that's there
+            removePartial()
 
             // Use 7z command directly to create ZIP format
             // Command: 7za a -tzip output.bpee packageDir\*
@@ -1480,7 +1513,7 @@ function savePackageAsBpee(packageDir, outputBpeePath) {
                 "a", // add to archive
                 "-tzip", // use ZIP format
                 "-r", // recursive
-                outputBpeePath,
+                partial,
                 path.join(packageDir, "*"),
             ]
 
@@ -1492,18 +1525,33 @@ function savePackageAsBpee(packageDir, outputBpeePath) {
             })
 
             process.on("close", (code) => {
-                if (code === 0) {
-                    resolve()
-                } else {
+                if (code !== 0) {
+                    removePartial()
                     reject(
                         new Error(
                             `7zip failed with code ${code}: ${errorOutput}`,
+                        ),
+                    )
+                    return
+                }
+                try {
+                    if (!fs.existsSync(partial) || !fs.statSync(partial).size) {
+                        throw new Error("7-Zip made an empty package")
+                    }
+                    fs.renameSync(partial, outputBpeePath)
+                    resolve()
+                } catch (error) {
+                    removePartial()
+                    reject(
+                        new Error(
+                            `Couldn't save ${path.basename(outputBpeePath)}, which is as it was: ${error.message}`,
                         ),
                     )
                 }
             })
 
             process.on("error", (error) => {
+                removePartial()
                 reject(error)
             })
         })
@@ -1517,41 +1565,61 @@ function savePackageAsBpee(packageDir, outputBpeePath) {
 const HAMMER_BACKUP = /\.vmx$/i
 
 /**
- * Say how much of Portal 2's model cache the package's editor models take
- * (the Puzzle Maker loads every exported item's editor model into its 256
- * MB), and which are over the vertex cap of editor models. The main window
- * shows it after an export.
+ * The items of the open package with an editor model that's too detailed,
+ * the most detailed first
+ * @param {object[]} models - packageEditorModels'
+ * @returns {{id: string, name: string, icon: string, vertices: number}[]}
  */
-function reportEditorModels(packageDir) {
+function heavyItems(models) {
+    return packages
+        .flatMap((pkg) => pkg.items ?? [])
+        .map((item) => ({
+            id: item.id,
+            name: item.name,
+            icon: item.icon,
+            vertices: Math.max(
+                0,
+                ...heavyModels(models, item).map((model) => model.vertices),
+            ),
+        }))
+        .filter((item) => item.vertices > 0)
+        .sort((a, b) => b.vertices - a.vertices)
+}
+
+/**
+ * Tell the main window the package was exported, with how much of Portal 2's
+ * model cache its editor models take (the Puzzle Maker loads every exported
+ * item's editor model into its 256 MB), and which are over the vertex cap of
+ * editor models
+ */
+function reportExport(packageDir, file) {
+    let bytes = 0
+    let heavy = []
     try {
-        const { models, bytes } = packageEditorModels(packageDir)
-        const over = models.filter((model) => model.vertices > MAX_VERTICES)
-        const megabytes = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`
+        const measured = packageEditorModels(packageDir)
+        bytes = measured.bytes
+        heavy = heavyItems(measured.models)
         console.log(
-            `Editor models: ${models.length}, ${megabytes(bytes)} of the ${MODEL_CACHE_BYTES / 1024 / 1024} MB Portal 2 has for all of them`,
+            `Editor models: ${measured.models.length}, ${(bytes / 1024 / 1024).toFixed(1)} MB of the ${MODEL_CACHE_BYTES / 1024 / 1024} MB Portal 2 has for all of them`,
         )
-        for (const model of over) {
+        for (const model of measured.models) {
+            if (model.vertices <= MAX_VERTICES) continue
             console.warn(
                 `${model.path} (${model.items.join(", ")}) has ${model.vertices.toLocaleString("en-US")} vertices, over the ${MAX_VERTICES.toLocaleString("en-US")} cap`,
             )
-        }
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send("package-exported", {
-                models: models.length,
-                bytes,
-                cacheBytes: MODEL_CACHE_BYTES,
-                cap: MAX_VERTICES,
-                overCap: over.map((model) => ({
-                    vertices: model.vertices,
-                    items: model.items,
-                })),
-            })
         }
     } catch (error) {
         console.warn(
             `Couldn't measure the package's editor models: ${error.message}`,
         )
     }
+    sendTo(mainWindow, "package-exported", {
+        file,
+        bytes,
+        cacheBytes: MODEL_CACHE_BYTES,
+        cap: MAX_VERTICES,
+        heavy,
+    })
 }
 
 /**
@@ -1691,7 +1759,7 @@ async function exportPackageAsBeePack(packageDir, outputBeePackPath) {
             await cleanupWithRetry(tempExportDir)
 
             sendProgressUpdate(100, "Package exported successfully!")
-            reportEditorModels(packageDir)
+            reportExport(packageDir, outputBeePackPath)
         } catch (error) {
             console.error("Failed to export package:", error)
 

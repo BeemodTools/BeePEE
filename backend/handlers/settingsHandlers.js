@@ -9,6 +9,7 @@ const { dialog } = require("electron")
 const { loadSettings, saveSettings, getSetting, setSetting, deleteAllSettings } = require("../utils/settings")
 const { findPortal2Dir } = require("../data")
 const { closeSetupWindow, closeSettingsWindow } = require("../items/itemEditor")
+const { dialogParent } = require("../utils/windowSafe")
 
 // Some settings affect the running app immediately, not just future reads
 function applySettingSideEffects(key, value) {
@@ -214,11 +215,14 @@ function register(ipcMain, mainWindow) {
     // Browse for Portal 2 directory
     ipcMain.handle("browse-portal2-path", async () => {
         try {
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select Portal 2 Installation Directory",
-                properties: ["openDirectory"],
-                buttonLabel: "Select Portal 2 Folder"
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select Portal 2 Installation Directory",
+                    properties: ["openDirectory"],
+                    buttonLabel: "Select Portal 2 Folder",
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: true, path: null, canceled: true }
@@ -244,11 +248,14 @@ function register(ipcMain, mainWindow) {
     // Browse for BEEMod directory
     ipcMain.handle("browse-beemod-path", async () => {
         try {
-            const result = await dialog.showOpenDialog(mainWindow, {
-                title: "Select BEEMod Installation Directory",
-                properties: ["openDirectory"],
-                buttonLabel: "Select BEEMod Folder"
-            })
+            const result = await dialog.showOpenDialog(
+                dialogParent(mainWindow),
+                {
+                    title: "Select BEEMod Installation Directory",
+                    properties: ["openDirectory"],
+                    buttonLabel: "Select BEEMod Folder",
+                },
+            )
 
             if (result.canceled || result.filePaths.length === 0) {
                 return { success: true, path: null, canceled: true }
