@@ -1,5 +1,4 @@
 const { submitCrashReport } = require("../utils/crashReporter")
-const { getCrashReportEndpoint } = require("../utils/crashReportConfig")
 const { reportFailedPackage } = require("../packageManager")
 
 /**
@@ -27,11 +26,6 @@ function register(ipcMain, mainWindow) {
     // Report in the loading popup, for a package that failed to open
     ipcMain.handle("report-failed-package", async (event, failureId) => {
         return { success: reportFailedPackage(failureId) }
-    })
-
-    ipcMain.handle("get-crash-report-status", async () => {
-        const endpoint = getCrashReportEndpoint()
-        return { configured: !!endpoint }
     })
 
     ipcMain.handle("is-update-available", async () => {

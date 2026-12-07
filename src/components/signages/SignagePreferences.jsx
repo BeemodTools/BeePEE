@@ -326,7 +326,7 @@ export function SignagePreferencesForm({ values, onChange }) {
                 </FormControl>
                 <Box sx={{ px: 1 }}>
                     <Typography variant="caption" color="text.secondary">
-                        Glow intensity · {v("signageGlowIntensity")}% (100%
+                        Glow intensity: {v("signageGlowIntensity")}% (100%
                         matches the stock signs)
                     </Typography>
                     <Slider
@@ -343,7 +343,7 @@ export function SignagePreferencesForm({ values, onChange }) {
                 </Box>
                 <Box sx={{ px: 1 }}>
                     <Typography variant="caption" color="text.secondary">
-                        Texture resolution · {v("signageTextureSize")} px (stock
+                        Texture resolution: {v("signageTextureSize")} px (stock
                         signs are 128. Higher looks crisper up close but takes
                         up more space)
                     </Typography>

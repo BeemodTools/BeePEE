@@ -19,6 +19,7 @@ class AutoUpdater {
         this.updateCheckInterval = null
         this.autoUpdater = getAutoUpdater()
         this.updateAvailableVersion = null // Set when an update is found
+        this.checkAsked = false // Whether the user asked for the last check
 
         // Configure auto-updater. It logs its own steps and errors (with
         // their stacks) through our logger, so the listeners don't repeat them
@@ -60,6 +61,7 @@ class AutoUpdater {
             this.updateAvailableVersion = null
             this.sendStatusToWindow("update-not-available", {
                 version: info.version,
+                asked: this.checkAsked,
             })
         })
 
@@ -278,6 +280,7 @@ class AutoUpdater {
             return
         }
 
+        this.checkAsked = !silent
         try {
             await logger.section(
                 `Checking for updates (current ${this.autoUpdater.currentVersion}, ${isBeta() ? "beta" : "stable"} channel)`,
@@ -288,7 +291,7 @@ class AutoUpdater {
             if (!silent) {
                 const errorInfo = this.parseUpdateError(error)
                 const troubleshootingText = errorInfo.troubleshooting.length
-                    ? `\n\nWhat to try:\n${errorInfo.troubleshooting.map((tip) => `• ${tip}`).join("\n")}`
+                    ? `\n\nWhat to try:\n${errorInfo.troubleshooting.map((tip) => `- ${tip}`).join("\n")}`
                     : ""
 
                 dialog.showMessageBox(dialogParent(this.mainWindow), {

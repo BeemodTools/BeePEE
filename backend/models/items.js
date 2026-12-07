@@ -834,10 +834,6 @@ class Item {
         return instance
     }
 
-    getAvailableInstances() {
-        return Object.keys(this.instances)
-    }
-
     // Check if an instance file actually exists
     instanceExists(index) {
         const instanceData = this.instances[index]
@@ -853,19 +849,6 @@ class Item {
         )
 
         return fs.existsSync(fullInstancePath)
-    }
-
-    // Get only valid instances (files exist)
-    getValidInstances() {
-        const validInstances = {}
-
-        for (const [index, instanceData] of Object.entries(this.instances)) {
-            if (this.instanceExists(index)) {
-                validInstances[index] = instanceData
-            }
-        }
-
-        return validInstances
     }
 
     // Get instances with VMF stats and metadata
@@ -1490,26 +1473,6 @@ class Item {
         return inputName
     }
 
-    // Utility function to get a specific input
-    getInput(inputName) {
-        if (!inputName || typeof inputName !== "string") {
-            throw new Error("Input name must be a non-empty string")
-        }
-
-        const inputs = this.getInputs()
-        return inputs[inputName] || null
-    }
-
-    // Utility function to check if an input exists
-    hasInput(inputName) {
-        if (!inputName || typeof inputName !== "string") {
-            throw new Error("Input name must be a non-empty string")
-        }
-
-        const inputs = this.getInputs()
-        return inputName in inputs
-    }
-
     // Output management functions
     getOutputs() {
         const editoritems = this.getEditorItems()
@@ -1596,26 +1559,6 @@ class Item {
 
         this.saveEditorItems(editoritems)
         return outputName
-    }
-
-    // Utility function to get a specific output
-    getOutput(outputName) {
-        if (!outputName || typeof outputName !== "string") {
-            throw new Error("Output name must be a non-empty string")
-        }
-
-        const outputs = this.getOutputs()
-        return outputs[outputName] || null
-    }
-
-    // Utility function to check if an output exists
-    hasOutput(outputName) {
-        if (!outputName || typeof outputName !== "string") {
-            throw new Error("Output name must be a non-empty string")
-        }
-
-        const outputs = this.getOutputs()
-        return outputName in outputs
     }
 
     // Variables management functions
@@ -3130,39 +3073,6 @@ class Item {
             `Fixed the conditions of "${this.name}": its Else ran on every other instance in the map`,
         )
         return true
-    }
-
-    // Convert blocks to VBSP format
-    convertBlocksToVbsp(blockList) {
-        const vbspConditions = {
-            Conditions: {},
-        }
-        const objects = this.blockConditions(blockList)
-        const conditions = []
-        blockList.forEach((block, index) => {
-            if (objects[index]) {
-                conditions.push(objects[index])
-                return
-            }
-            // A raw block's condition, as a JS object
-            for (const [key, value] of Object.entries(rawBlockObject(block))) {
-                if (key.toLowerCase() === "condition") {
-                    conditions.push(...[value].flat())
-                } else {
-                    vbspConditions.Conditions[key] = value
-                }
-            }
-        })
-
-        // If there's only one condition, use a single object
-        // If there are multiple conditions, use an array
-        if (conditions.length === 1) {
-            vbspConditions.Conditions.Condition = conditions[0]
-        } else if (conditions.length > 1) {
-            vbspConditions.Conditions.Condition = conditions
-        }
-
-        return vbspConditions
     }
 
     exists() {

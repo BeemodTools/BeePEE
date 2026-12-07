@@ -24,6 +24,7 @@ import {
 import { ExpandLess, ExpandMore, RestartAlt, Save } from "@mui/icons-material"
 import { buildObjModel, disposeModel } from "../../utils/objModel"
 import GroundShadow from "./GroundShadow"
+import ModelOptions from "./ModelOptions"
 import { ColorPickerButton } from "../ColorPicker"
 
 /** The palette icons' grayish white background (RGB 229, 233, 233) */
@@ -93,6 +94,10 @@ const MODEL_ANGLES = ["Pitch", "Yaw", "Roll"]
 function wrapAngle(angle) {
     return angle - 360 * Math.ceil((angle - 180) / 360)
 }
+
+/** An instance's model made with some model options, as a key */
+const modelKey = (instanceKey, options) =>
+    JSON.stringify([instanceKey, options])
 
 const radians = THREE.MathUtils.degToRad
 const degrees = THREE.MathUtils.radToDeg
@@ -608,6 +613,8 @@ export default function IconMaker({ item, onClose, onIconMade }) {
     const [instances, setInstances] = useState(null)
     const [leftOut, setLeftOut] = useState([])
     const [instanceKey, setInstanceKey] = useState(null)
+    // How the models are made (see ModelOptions): null until the backend says
+    const [modelOptions, setModelOptions] = useState(null)
     const [model, setModel] = useState(null)
     const [loading, setLoading] = useState(false)
     const [generatingAll, setGeneratingAll] = useState(false)
@@ -633,9 +640,10 @@ export default function IconMaker({ item, onClose, onIconMade }) {
     const rigRef = useRef(null)
     // Whether the camera has been lined up on a model since the window opened
     const framedRef = useRef(false)
-    // The instances' models, so switching back to one is instant
+    // The models by modelKey, so switching back to one is instant
     const modelsRef = useRef(new Map())
-    const generatedAllRef = useRef(false)
+    // The options all the instances' models were generated with
+    const generatedAllRef = useRef(null)
 
     useEffect(() => {
         if (!item?.id) return
@@ -654,6 +662,7 @@ export default function IconMaker({ item, onClose, onIconMade }) {
                     })),
                 )
                 setLeftOut(result.leftOut ?? [])
+                setModelOptions(result.options ?? {})
             })
             .catch((err) => {
                 if (cancelled) return
@@ -710,12 +719,14 @@ export default function IconMaker({ item, onClose, onIconMade }) {
     }, [])
 
     // Show the instance's model: kept from before, or generated (the
-    // backend keeps it too, until the instance's VMF changes)
+    // backend keeps it too, until the instance's VMF or the options change)
     useEffect(() => {
-        if (instanceKey === null) return
-        const kept = modelsRef.current.get(instanceKey)
+        if (instanceKey === null || !modelOptions) return
+        const key = modelKey(instanceKey, modelOptions)
+        const kept = modelsRef.current.get(key)
         if (kept) {
             setModel(kept)
+            setLoading(false)
             setError(null)
             return
         }
@@ -723,12 +734,16 @@ export default function IconMaker({ item, onClose, onIconMade }) {
         setLoading(true)
         setError(null)
         window.package
-            .generateIconModel(item.id, instanceKey)
+            .generateIconModel(item.id, instanceKey, modelOptions)
             .then((result) => {
                 if (!result?.success)
                     throw new Error(result?.error ?? "No model")
-                const built = buildObjModel(result)
-                modelsRef.current.set(instanceKey, built)
+                const built = buildObjModel({
+                    ...result,
+                    // See-through from behind, as in the Puzzle Maker
+                    frontOnly: modelOptions.insideOnly,
+                })
+                modelsRef.current.set(key, built)
                 if (!cancelled) setModel(built)
             })
             .catch((err) => {
@@ -744,13 +759,16 @@ export default function IconMaker({ item, onClose, onIconMade }) {
         return () => {
             cancelled = true
         }
-    }, [instanceKey, item])
+    }, [instanceKey, item, modelOptions])
 
     // Once a model shows, make the other instances' models in the
     // background, so picking one doesn't wait for it to be generated
     useEffect(() => {
-        if (!model || generatedAllRef.current) return
-        generatedAllRef.current = true
+        if (!model || generatedAllRef.current === modelOptions) return
+        // Still the one made with the options before
+        const key = modelKey(instanceKey, modelOptions)
+        if (modelsRef.current.get(key) !== model) return
+        generatedAllRef.current = modelOptions
         if (!instances || instances.length < 2) return
         setGeneratingAll(true)
         window.package
@@ -770,8 +788,12 @@ export default function IconMaker({ item, onClose, onIconMade }) {
                     err,
                 ),
             )
-            .finally(() => setGeneratingAll(false))
-    }, [model, instances, item])
+            .finally(() => {
+                // Unless they're being made with other options by now
+                if (generatedAllRef.current === modelOptions)
+                    setGeneratingAll(false)
+            })
+    }, [model, instances, instanceKey, item, modelOptions])
 
     const handleUse = async () => {
         if (!captureRef.current) return
@@ -987,7 +1009,7 @@ export default function IconMaker({ item, onClose, onIconMade }) {
                         variant="caption"
                         color="text.secondary"
                         sx={{ mt: 0.5 }}>
-                        Left-drag: rotate • Right-drag: move • Wheel: zoom
+                        Left-drag to rotate, right-drag to move, scroll to zoom
                     </Typography>
                 </Box>
 
@@ -1045,6 +1067,14 @@ export default function IconMaker({ item, onClose, onIconMade }) {
                                     sx={{ display: "block" }}>
                                     Generating the other instances' models...
                                 </Typography>
+                            )}
+                            {modelOptions && (
+                                <ModelOptions
+                                    options={modelOptions}
+                                    onChange={setModelOptions}
+                                    disabled={loading}
+                                    sx={{ mt: 1.5, gap: 0.5 }}
+                                />
                             )}
                         </Box>
                     )}

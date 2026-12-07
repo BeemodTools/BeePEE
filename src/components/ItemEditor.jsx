@@ -20,7 +20,6 @@ import {
     Info as InfoIcon,
     Input,
     ViewInAr,
-    Code,
     Save,
     Close,
     Construction,
@@ -28,7 +27,6 @@ import {
     Description,
     Undo,
     Redo,
-    Functions,
     DataObject,
     Rule,
     Delete,
@@ -534,20 +532,6 @@ function ItemEditor() {
         }))
     }
 
-    const updateOtherData = (other) => {
-        // Add to undo stack before making changes
-        addToUndoStack("other", "Update other data")
-
-        setFormData((prev) => ({
-            ...prev,
-            other,
-            _modified: {
-                ...prev._modified,
-                other: true,
-            },
-        }))
-    }
-
     const handleSave = async () => {
         try {
             setIsSaving(true)
@@ -953,7 +937,6 @@ function ItemEditor() {
             // Save other data if modified (including modelName)
             if (formData._modified.other) {
                 try {
-                    await window.package.saveOther?.(item.id, formData.other)
                     // Save model name
                     await window.package
                         ?.saveModelName?.(item.id, formData.modelName)
@@ -1392,7 +1375,6 @@ function ItemEditor() {
                                 item={item}
                                 formData={formData}
                                 onUpdate={updateFormData}
-                                onUpdateOther={updateOtherData}
                                 onModelGenerationStart={
                                     handleModelGenerationStart
                                 }

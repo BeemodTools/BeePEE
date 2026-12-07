@@ -4,8 +4,6 @@ const path = require("path")
 const { exec } = require("child_process")
 const { convertObjFileTo3ds } = require("./objTo3ds")
 const { promisify } = require("util")
-const { app } = require("electron")
-const sharp = require("sharp")
 const { findPortal2Resources } = require("../data")
 const { convertImageToVTF } = require("./vtfConverter")
 const { isDev } = require("./isDev.js")
@@ -16,6 +14,7 @@ const {
     modelSize,
     MAX_VERTICES,
     EDITOR_SUFFIX,
+    seeThroughMaterials,
 } = require("./editorModel")
 
 const execAsync = promisify(exec)
@@ -113,23 +112,6 @@ const grouped = (n) => n.toLocaleString("en-US")
 
 /** "0.7 MB" */
 const megabytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
-
-/**
- * The materials of an MTL that what's behind them shows through (marked by
- * the VMF2OBJ converter)
- */
-function seeThroughMaterials(mtl) {
-    const materials = new Set()
-    let material = null
-    for (const line of mtl.split(/\r?\n/)) {
-        if (line.startsWith("newmtl ")) {
-            material = line.slice("newmtl ".length).trim()
-        } else if (material && line.startsWith("# beepee:")) {
-            materials.add(material)
-        }
-    }
-    return materials
-}
 
 /**
  * Make the editor model of a converted OBJ (see editorModel.js) and write it

@@ -1,5 +1,4 @@
 const fs = require("fs")
-const path = require("path")
 
 /**
  * Parse a VMF file and extract statistics
@@ -170,14 +169,6 @@ class VMFStatsCache {
     clearCache(vmfPath) {
         this.cache.delete(vmfPath)
         this.fileMtimes.delete(vmfPath)
-    }
-
-    /**
-     * Clear entire cache
-     */
-    clearAllCache() {
-        this.cache.clear()
-        this.fileMtimes.clear()
     }
 }
 

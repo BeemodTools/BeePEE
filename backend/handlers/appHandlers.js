@@ -3,7 +3,6 @@
  */
 
 const { dialog, app, BrowserWindow } = require("electron")
-const fs = require("fs")
 const {
     packages,
     loadPackage,
@@ -20,31 +19,9 @@ function register(ipcMain, mainWindow) {
         return dialog.showOpenDialog(win, options)
     })
 
-    // Check if file exists
-    // Note: Frontend may pass filePath directly or wrapped in object
-    ipcMain.handle("check-file-exists", async (event, arg) => {
-        try {
-            // Support both formats: direct filePath string or { filePath } object
-            const filePath = typeof arg === "string" ? arg : arg?.filePath
-            return fs.existsSync(filePath)
-        } catch (error) {
-            console.error("Failed to check whether a file exists:", error)
-            return false
-        }
-    })
-
     // Get app version
     ipcMain.handle("get-app-version", () => {
         return app.getVersion()
-    })
-
-    // Set unsaved changes indicator
-    // Note: Frontend passes hasChanges directly (not wrapped in object)
-    ipcMain.handle("set-unsaved-changes", async (event, hasChanges) => {
-        if (global.titleManager) {
-            global.titleManager.setUnsavedChanges(hasChanges)
-        }
-        return { success: true }
     })
 
     // Reload package from disk

@@ -2009,7 +2009,7 @@ function SignageDesigner({
                                     borderTopRightRadius: 0,
                                     borderBottomRightRadius: 0,
                                 }}>
-                                Snap {snap ? `· ${gridN}×${gridN}` : "· off"}
+                                Snap: {snap ? `${gridN}×${gridN}` : "off"}
                             </Button>
                             <Button
                                 size="small"
@@ -2653,14 +2653,11 @@ function SignageDesigner({
                         color="text.disabled"
                         sx={{ mt: 1.5 }}>
                         {layers.length} layer{layers.length === 1 ? "" : "s"}
-                        {selIds.length > 1
-                            ? ` · ${selIds.length} selected`
-                            : ""}{" "}
-                        ·{" "}
+                        {selIds.length > 1 ? `, ${selIds.length} selected` : ""}
                         {snap
-                            ? `snapping to ${gridN}×${gridN} grid`
-                            : "free placement"}
-                        {zoom !== 1 ? ` · ${Math.round(zoom * 100)}%` : ""}
+                            ? `, snapping to ${gridN}×${gridN} grid`
+                            : ", free placement"}
+                        {zoom !== 1 ? `, ${Math.round(zoom * 100)}% zoom` : ""}
                     </Typography>
                 </Box>
 
@@ -2712,7 +2709,7 @@ function SignageDesigner({
                                 <Typography
                                     variant="subtitle2"
                                     fontWeight={600}>
-                                    Transform ·{" "}
+                                    Transform:{" "}
                                     {selLayer.name ||
                                         (isTextLayer(selLayer)
                                             ? "Text"
@@ -3052,7 +3049,7 @@ function SignageDesigner({
                                                             : "inherit",
                                                     }}>
                                                     Outline
-                                                    {outlineOn ? " · on" : ""}
+                                                    {outlineOn ? " (on)" : ""}
                                                 </Typography>
                                                 <ExpandMore
                                                     sx={{

@@ -29,14 +29,14 @@ function CreateItemPage() {
                 name: itemName.trim(),
             })
 
-            if (result.success) {
-                // Automatically open the item editor
-                await window.electron.invoke("open-item-editor", result.item)
-                // Window will be closed by the backend
-                console.log(
-                    `Created item "${itemName.trim()}" (${result.itemId})`,
-                )
+            if (!result?.success) {
+                throw new Error(result?.error || "Failed to create item")
             }
+
+            // Automatically open the item editor
+            await window.electron.invoke("open-item-editor", result.item)
+            // Window will be closed by the backend
+            console.log(`Created item "${itemName.trim()}" (${result.itemId})`)
         } catch (err) {
             setError(err.message || "Failed to create item")
         } finally {

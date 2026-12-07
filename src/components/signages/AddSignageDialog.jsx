@@ -242,7 +242,7 @@ export function AddSignageFlow({ onClose, onCreated }) {
                             <Typography
                                 variant="caption"
                                 color="text.secondary">
-                                Selected file · {ready.fileName}
+                                Selected file: {ready.fileName}
                             </Typography>
                             <TextField
                                 label="Name"

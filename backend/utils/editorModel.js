@@ -418,6 +418,23 @@ function writeObj(mesh, turn, mtllib) {
 }
 
 /**
+ * The materials of an MTL that what's behind them shows through (marked by
+ * the VMF2OBJ converter)
+ */
+function seeThroughMaterials(mtl) {
+    const materials = new Set()
+    let material = null
+    for (const line of mtl.split(/\r?\n/)) {
+        if (line.startsWith("newmtl ")) {
+            material = line.slice("newmtl ".length).trim()
+        } else if (material && line.startsWith("# beepee:")) {
+            materials.add(material)
+        }
+    }
+    return materials
+}
+
+/**
  * Make an editor model of one of BeePEE's OBJs
  * @param {string} objText - The OBJ (Three.js frame)
  * @param {{mtllib?: string, maxVertices?: number, maxError?: number, insideOnly?: boolean, isSeeThrough?: (material: string) => boolean}} [options]
@@ -574,6 +591,7 @@ const heavyModels = (models, item) =>
     )
 
 module.exports = {
+    seeThroughMaterials,
     MAX_VERTICES,
     MAX_ERROR,
     MODEL_CACHE_BYTES,

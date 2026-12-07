@@ -2,7 +2,7 @@
  * Model name, metadata, and save handlers
  */
 
-const { dialog, BrowserWindow } = require("electron")
+const { dialog } = require("electron")
 const fs = require("fs")
 const path = require("path")
 const { packages } = require("../packageManager")
@@ -116,52 +116,6 @@ function register(ipcMain, mainWindow) {
             return { success: false, error: error.message }
         }
     })
-
-    ipcMain.handle(
-        "update-item-metadata",
-        async (event, { itemId, metadata }) => {
-            try {
-                const item = packages
-                    .flatMap((p) => p.items)
-                    .find((i) => i.id === itemId)
-                if (!item) throw new Error("Item not found")
-
-                const success = item.updateMetadata(metadata)
-                if (success) {
-                    const updatedItem = item.toJSONWithExistence()
-                    sendTo(mainWindow, "item-updated", updatedItem)
-                    sendItemUpdateToEditor(itemId, updatedItem)
-                }
-
-                return { success }
-            } catch (error) {
-                console.error(
-                    `Failed to update the metadata of item ${itemId}:`,
-                    error,
-                )
-                dialog.showErrorBox("Failed to Update Metadata", error.message)
-                return { success: false, error: error.message }
-            }
-        },
-    )
-
-    // Instance metadata handler
-    ipcMain.handle(
-        "get-instance-metadata",
-        async (event, { itemId, instanceIndex }) => {
-            try {
-                const item = packages
-                    .flatMap((p) => p.items)
-                    .find((i) => i.id === itemId)
-                if (!item) throw new Error("Item not found")
-
-                const metadata = item.getInstanceMetadata(instanceIndex)
-                return { success: true, metadata }
-            } catch (error) {
-                return { success: false, error: error.message }
-            }
-        },
-    )
 
     // Save staged editoritems (from model generation)
     ipcMain.handle(

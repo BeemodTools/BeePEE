@@ -2,7 +2,7 @@
  * Instance management handlers - add, remove, edit instances
  */
 
-const { app, dialog, BrowserWindow } = require("electron")
+const { dialog, BrowserWindow } = require("electron")
 const { spawn } = require("child_process")
 const fs = require("fs")
 const path = require("path")
@@ -38,45 +38,6 @@ function fixInstancePath(instancePath) {
         return normalizedPath.replace("instances/bee2/", "instances/")
     }
     return normalizedPath
-}
-
-/**
- * Helper function to fix all instances in an item
- */
-function fixItemInstances(item) {
-    let hasChanges = false
-
-    for (const [index, instanceData] of Object.entries(item.instances)) {
-        const oldPath = instanceData.Name
-        const newPath = fixInstancePath(oldPath)
-
-        if (oldPath !== newPath) {
-            console.log(
-                `Fixed an instance path of "${item.name}": ${oldPath} -> ${newPath}`,
-            )
-            instanceData.Name = newPath
-            hasChanges = true
-        }
-    }
-
-    if (hasChanges) {
-        const editoritems = item.getEditorItems()
-        if (editoritems.Item?.Exporting?.Instances) {
-            for (const [index, instanceData] of Object.entries(
-                editoritems.Item.Exporting.Instances,
-            )) {
-                const oldPath = instanceData.Name
-                const newPath = fixInstancePath(oldPath)
-
-                if (oldPath !== newPath) {
-                    instanceData.Name = newPath
-                }
-            }
-            item.saveEditorItems(editoritems)
-        }
-    }
-
-    return hasChanges
 }
 
 /**
@@ -122,36 +83,6 @@ function uniqueInstanceFileName(item, fileName, alsoTaken = []) {
 }
 
 function register(ipcMain, mainWindow) {
-    // Add instance
-    ipcMain.handle("add-instance", async (event, { itemId, instanceName }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-            if (!item) {
-                throw new Error("Item not found")
-            }
-
-            const newIndex = item.addInstance(instanceName)
-            console.log(
-                `Added instance ${newIndex} (${instanceName}) to "${item.name}"`,
-            )
-
-            const updatedItem = item.toJSONWithExistence()
-            sendTo(mainWindow, "item-updated", updatedItem)
-            sendItemUpdateToEditor(itemId, updatedItem)
-
-            return { success: true, index: newIndex }
-        } catch (error) {
-            console.error(`Failed to add instance ${instanceName}:`, error)
-            dialog.showErrorBox(
-                "Failed to Add Instance",
-                `Could not add instance: ${error.message}`,
-            )
-            return { success: false, error: error.message }
-        }
-    })
-
     // Add instance from file path (for buffered save)
     // instanceName: the path picked for it; displayName: the instance's name,
     // which its file is named after (the VMF's own name by default)
@@ -319,92 +250,6 @@ function register(ipcMain, mainWindow) {
             dialog.showErrorBox(
                 "Failed to Select Instance File",
                 `Could not select instance file: ${error.message}`,
-            )
-            return { success: false, error: error.message }
-        }
-    })
-
-    // Add instance with file dialog (legacy)
-    ipcMain.handle("add-instance-file-dialog", async (event, { itemId }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-            if (!item) {
-                throw new Error("Item not found")
-            }
-
-            const result = await dialog.showOpenDialog(
-                dialogParent(mainWindow),
-                {
-                    title: "Select VMF Instance File",
-                    properties: ["openFile"],
-                    filters: [
-                        {
-                            name: "VMF Files",
-                            extensions: ["vmf"],
-                        },
-                        {
-                            name: "All Files",
-                            extensions: ["*"],
-                        },
-                    ],
-                },
-            )
-
-            if (result.canceled || result.filePaths.length === 0) {
-                return { success: false, canceled: true }
-            }
-
-            const selectedFilePath = result.filePaths[0]
-            const originalFileName = path.basename(selectedFilePath)
-
-            if (!originalFileName.toLowerCase().endsWith(".vmf")) {
-                throw new Error("Selected file must be a VMF file")
-            }
-
-            const instanceFileName = uniqueInstanceFileName(
-                item,
-                originalFileName,
-            )
-            const instanceName = `instances/BEE2/bpee/${item.id}/${instanceFileName}`
-
-            const actualFilePath = fixInstancePath(instanceName)
-            const targetPath = path.join(
-                item.packagePath,
-                "resources",
-                actualFilePath,
-            )
-            const targetDir = path.dirname(targetPath)
-
-            if (!fs.existsSync(targetDir)) {
-                fs.mkdirSync(targetDir, { recursive: true })
-            }
-
-            fs.copyFileSync(selectedFilePath, targetPath)
-
-            const newIndex = item.addInstance(instanceName)
-
-            const displayName = path.basename(instanceName, ".vmf")
-            item.setInstanceName(newIndex, displayName)
-            console.log(
-                `Added instance ${newIndex} (${instanceName}) to "${item.name}"`,
-            )
-
-            const updatedItem = item.toJSONWithExistence()
-            sendTo(mainWindow, "item-updated", updatedItem)
-            sendItemUpdateToEditor(itemId, updatedItem)
-
-            return {
-                success: true,
-                index: newIndex,
-                instanceName: instanceName,
-            }
-        } catch (error) {
-            console.error("Failed to add an instance:", error)
-            dialog.showErrorBox(
-                "Failed to Add Instance",
-                `Could not add instance: ${error.message}`,
             )
             return { success: false, error: error.message }
         }
@@ -772,21 +617,6 @@ function register(ipcMain, mainWindow) {
         },
     )
 
-    // Get valid instances only (for UI filtering)
-    ipcMain.handle("get-valid-instances", async (event, { itemId }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-            if (!item) throw new Error("Item not found")
-
-            const validInstances = item.getValidInstances()
-            return { success: true, instances: validInstances }
-        } catch (error) {
-            return { success: false, error: error.message }
-        }
-    })
-
     // Edit instance in Hammer
     ipcMain.handle(
         "edit-instance",
@@ -841,31 +671,6 @@ function register(ipcMain, mainWindow) {
                 const errorMessage = `Could not open instance in Hammer: ${error.message}`
                 dialog.showErrorBox("Failed to Launch Hammer", errorMessage)
                 return { success: false, error: errorMessage }
-            }
-        },
-    )
-
-    // Instance naming handlers
-    ipcMain.handle(
-        "get-instance-name",
-        async (event, { itemId, instanceIndex }) => {
-            try {
-                const item = packages
-                    .flatMap((p) => p.items)
-                    .find((i) => i.id === itemId)
-
-                if (!item) {
-                    throw new Error(`Item ${itemId} not found`)
-                }
-
-                const name = item.getInstanceName(instanceIndex)
-                return { success: true, name }
-            } catch (error) {
-                console.error(
-                    `Failed to get the name of instance ${instanceIndex}:`,
-                    error,
-                )
-                return { success: false, error: error.message }
             }
         },
     )
@@ -1059,7 +864,6 @@ function register(ipcMain, mainWindow) {
 module.exports = {
     register,
     fixInstancePath,
-    fixItemInstances,
     instanceFileStem,
     uniqueInstanceFileName,
 }

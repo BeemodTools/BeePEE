@@ -10,7 +10,6 @@ import {
     List,
     ListItem,
     ListItemText,
-    IconButton,
 } from "@mui/material"
 import DownloadIcon from "@mui/icons-material/Download"
 import UpdateIcon from "@mui/icons-material/Update"
@@ -34,7 +33,9 @@ export default function UpdateNotification() {
                 data.status === "update-available" ||
                 data.status === "update-downloaded" ||
                 data.status === "update-error" ||
-                data.status === "download-progress"
+                data.status === "download-progress" ||
+                // Only when the user asked (Help > Check for Updates)
+                (data.status === "update-not-available" && data.data.asked)
             ) {
                 setOpen(true)
             }
@@ -258,10 +259,7 @@ export default function UpdateNotification() {
                         severity="success"
                         icon={<UpdateIcon />}>
                         <Typography variant="body2" fontWeight="bold">
-                            You're up to date! 🎉
-                        </Typography>
-                        <Typography variant="caption" sx={{ opacity: 0.8 }}>
-                            No updates available at this time
+                            You're up to date
                         </Typography>
                     </Alert>
                 </Snackbar>
@@ -311,7 +309,7 @@ export default function UpdateNotification() {
                                                 (tip, index) => (
                                                     <ListItem key={index}>
                                                         <ListItemText
-                                                            primary={`• ${tip}`}
+                                                            primary={tip}
                                                             primaryTypographyProps={{
                                                                 variant:
                                                                     "caption",

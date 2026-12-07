@@ -1,10 +1,6 @@
 const fs = require("fs")
 const path = require("path")
-const {
-    convertImageToVTF,
-    getVTFPathFromImagePath,
-    updateEditorItemsWithVTF,
-} = require("./utils/vtfConverter")
+const { convertImageToVTF } = require("./utils/vtfConverter")
 const { syncPaletteName } = require("./models/items")
 const { APP_VERSION } = require("./utils/keyvalues")
 

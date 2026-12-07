@@ -13,8 +13,4 @@ function isBeta() {
     return /-(beta|alpha|rc)(\.|\d|$)/i.test(packageJson.version)
 }
 
-function getVersion() {
-    return packageJson.version
-}
-
-module.exports = { isBeta, getVersion }
+module.exports = { isBeta }

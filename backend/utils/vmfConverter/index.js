@@ -266,7 +266,7 @@ function assertHasGeometry(result, vmfPath) {
     if (stats.skippedModels > 0) {
         reasons.push(`${stats.skippedModels} model(s) couldn't be loaded.`)
     }
-    const warnings = result.warnings.slice(0, 8).map((w) => `• ${w}`)
+    const warnings = result.warnings.slice(0, 8).map((w) => `- ${w}`)
     const error = new Error(
         [
             `No geometry was generated from ${path.basename(vmfPath)}, so no model was made.`,

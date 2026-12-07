@@ -1,4 +1,4 @@
-import { Button, Box, Tooltip, Typography } from "@mui/material"
+import { Button, Box, Tooltip } from "@mui/material"
 import { Edit, Warning } from "@mui/icons-material"
 import { useState, useEffect, useMemo } from "react"
 import missingIcon from "../assets/missing.png"

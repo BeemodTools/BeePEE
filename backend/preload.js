@@ -15,18 +15,6 @@ contextBridge.exposeInMainWorld("electron", {
     log: (level, text) => ipcRenderer.send("renderer:log", level, text),
 })
 
-// Expose general event API for progress updates, etc.
-contextBridge.exposeInMainWorld("api", {
-    on: (channel, callback) => {
-        const subscription = (event, ...args) => callback(event, ...args)
-        ipcRenderer.on(channel, subscription)
-        return subscription
-    },
-    off: (channel, callback) => {
-        ipcRenderer.removeListener(channel, callback)
-    },
-})
-
 contextBridge.exposeInMainWorld("package", {
     // ========================================
     // PACKAGE MANAGEMENT FUNCTIONS
@@ -65,17 +53,18 @@ contextBridge.exposeInMainWorld("package", {
     editorReady: () => ipcRenderer.send("editor-ready"),
     showIconPreview: (iconPath, itemName) =>
         ipcRenderer.invoke("show-icon-preview", { iconPath, itemName }),
-    browseForIcon: (itemId) =>
-        ipcRenderer.invoke("browse-for-icon", { itemId }),
     browseForIconFile: () => ipcRenderer.invoke("browse-for-icon-file"),
     // Icon maker (src/components/items/IconMaker.jsx)
-    generateIconModel: (itemId, instanceKey) =>
+    // options: the model options (src/components/items/ModelOptions.jsx)
+    generateIconModel: (itemId, instanceKey, options) =>
         ipcRenderer.invoke("icon-maker-generate-model", {
             itemId,
             instanceKey,
+            options,
         }),
     // The instances the icon maker can show: { instances, leftOut } of
-    // { instanceKey, name } (leftOut: missing or empty VMFs, with problem)
+    // { instanceKey, name } (leftOut: missing or empty VMFs, with problem),
+    // and the options their models are made with
     listIconInstances: (itemId) =>
         ipcRenderer.invoke("icon-maker-list-instances", { itemId }),
     // Makes the models of all the item's instances not made yet
@@ -204,8 +193,6 @@ contextBridge.exposeInMainWorld("package", {
     // ========================================
     editInstance: (instancePath) =>
         ipcRenderer.invoke("edit-instance", instancePath),
-    addInstance: (itemId, instanceName) =>
-        ipcRenderer.invoke("add-instance", { itemId, instanceName }),
     // displayName: the instance's name, which its file is named after
     addInstanceFromFile: (itemId, filePath, instanceName, displayName) =>
         ipcRenderer.invoke("add-instance-from-file", {
@@ -214,8 +201,6 @@ contextBridge.exposeInMainWorld("package", {
             instanceName,
             displayName,
         }),
-    addInstanceFileDialog: (itemId) =>
-        ipcRenderer.invoke("add-instance-file-dialog", { itemId }),
     selectInstanceFile: (itemId) =>
         ipcRenderer.invoke("select-instance-file", { itemId }),
     replaceInstanceFileDialog: (itemId, instanceIndex) =>
@@ -242,8 +227,6 @@ contextBridge.exposeInMainWorld("package", {
     // has (names), and VMFs it adds but hasn't saved yet (files)
     getInstanceFixups: (itemId, names, files) =>
         ipcRenderer.invoke("get-instance-fixups", { itemId, names, files }),
-    getInstanceMetadata: (itemId, instanceIndex) =>
-        ipcRenderer.invoke("get-instance-metadata", { itemId, instanceIndex }),
     checkVmfExternalAssets: (vmfPath) =>
         ipcRenderer.invoke("check-vmf-external-assets", { vmfPath }),
     // What a VMF has behind the item's surface: { success, behindSurface }
@@ -266,19 +249,12 @@ contextBridge.exposeInMainWorld("package", {
             title,
         }),
 
-    // ========================================
-    // INSTANCE NAMING FUNCTIONS
-    // ========================================
-    getInstanceName: (itemId, instanceIndex) =>
-        ipcRenderer.invoke("get-instance-name", { itemId, instanceIndex }),
     setInstanceName: (itemId, instanceIndex, name) =>
         ipcRenderer.invoke("set-instance-name", {
             itemId,
             instanceIndex,
             name,
         }),
-    getInstanceNames: (itemId) =>
-        ipcRenderer.invoke("get-instance-names", { itemId }),
     removeInstanceName: (itemId, instanceIndex) =>
         ipcRenderer.invoke("remove-instance-name", { itemId, instanceIndex }),
 
@@ -334,23 +310,12 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("save-conditions", { itemId, conditions }),
     getVbspPrefabs: () => ipcRenderer.invoke("get-vbsp-prefabs"),
 
-    // ========================================
-    // VMF2OBJ CONVERSION
-    // ========================================
-    convertVmfToObj: (vmfPath, outputDir) =>
-        ipcRenderer.invoke("convert-vmf-to-obj", { vmfPath, outputDir }),
     convertInstanceToObj: (itemId, instanceKey, options = {}) =>
         ipcRenderer.invoke("convert-instance-to-obj", {
             itemId,
             instanceKey,
             options,
         }),
-    setExtraResourcePaths: (paths) =>
-        ipcRenderer.invoke("set-extra-resource-paths", { paths }),
-    getExtraResourcePaths: () => ipcRenderer.invoke("get-extra-resource-paths"),
-    findPortal2Resources: () => ipcRenderer.invoke("find-portal2-resources"),
-    getFileStats: (filePath) =>
-        ipcRenderer.invoke("get-file-stats", { filePath }),
     showItemInFolder: (filePath) =>
         ipcRenderer.invoke("show-item-in-folder", { filePath }),
     showModelPreview: (objPath, mtlPath, title, segments = null) =>
@@ -362,8 +327,6 @@ contextBridge.exposeInMainWorld("package", {
         }),
     listModelSegments: (itemId) =>
         ipcRenderer.invoke("list-model-segments", { itemId }),
-    // The item's editor model (the Info tab's preview)
-    getItemModel: (itemId) => ipcRenderer.invoke("get-item-model", { itemId }),
 
     // ========================================
     // PORTAL 2 DETECTION
@@ -377,8 +340,6 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("get-item-entities", { itemId }),
     fixEntityNames: (itemId) =>
         ipcRenderer.invoke("fix-entity-names", { itemId }),
-    getValidInstances: (itemId) =>
-        ipcRenderer.invoke("get-valid-instances", { itemId }),
     getFgdData: () => ipcRenderer.invoke("get-fgd-data"),
 
     // ========================================
@@ -388,14 +349,6 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.invoke("get-item-metadata", { itemId }),
     // The item as the item editor has it: { success, item }
     getItem: (itemId) => ipcRenderer.invoke("get-item", { itemId }),
-    updateItemMetadata: (itemId, metadata) =>
-        ipcRenderer.invoke("update-item-metadata", { itemId, metadata }),
-
-    // ========================================
-    // WINDOW TITLE MANAGEMENT
-    // ========================================
-    setUnsavedChanges: (hasChanges) =>
-        ipcRenderer.invoke("set-unsaved-changes", hasChanges),
 
     // ========================================
     // PACKAGE MANAGEMENT FUNCTIONS
@@ -446,10 +399,6 @@ contextBridge.exposeInMainWorld("package", {
         ipcRenderer.on("model-preview-data", (event, data) => callback(data))
     },
 
-    // ========================================
-    // AUTO-UPDATER FUNCTIONS
-    // ========================================
-    checkForUpdates: () => ipcRenderer.invoke("check-for-updates"),
     downloadUpdate: () => ipcRenderer.invoke("download-update"),
     quitAndInstall: () => ipcRenderer.invoke("quit-and-install"),
     onUpdateStatus: (callback) => {
@@ -466,7 +415,6 @@ contextBridge.exposeInMainWorld("package", {
             errorDetails,
             contact,
         }),
-    getCrashReportStatus: () => ipcRenderer.invoke("get-crash-report-status"),
     reportFailedPackage: (failureId) =>
         ipcRenderer.invoke("report-failed-package", failureId),
     onCrashReportData: (callback) => {
@@ -490,7 +438,6 @@ contextBridge.exposeInMainWorld("package", {
     // SETTINGS FUNCTIONS
     // ========================================
     getSettings: () => ipcRenderer.invoke("get-settings"),
-    saveSettings: (settings) => ipcRenderer.invoke("save-settings", settings),
     getSetting: (key, defaultValue) =>
         ipcRenderer.invoke("get-setting", { key, defaultValue }),
     setSetting: (key, value) =>

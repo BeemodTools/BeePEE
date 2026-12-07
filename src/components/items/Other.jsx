@@ -14,11 +14,10 @@ import {
     Autocomplete,
     Collapse,
     Divider,
-    Checkbox,
-    FormControlLabel,
 } from "@mui/material"
 import { Preview, Warning } from "@mui/icons-material"
 import { useState, useEffect, useCallback, useRef } from "react"
+import ModelOptions from "./ModelOptions"
 
 // Predefined model options
 const predefinedModels = [
@@ -50,29 +49,11 @@ const predefinedModels = [
     { category: "Other", label: "Generate", value: "Generate" },
 ]
 
-/** The Model Generator's checkboxes */
-const MODEL_OPTIONS = [
-    {
-        key: "originalTextures",
-        label: "Original textures",
-        tip: "Textures stay as they are in the game, instead of getting the Puzzle Maker's simple look.",
-    },
-    {
-        key: "devTextures",
-        label: "Dev textures",
-        tip: "Brush faces with dev textures are part of the model. They are left out otherwise.",
-    },
-    {
-        key: "insideOnly",
-        label: "See-through from outside",
-        tip: "Faces that can't be seen from inside the chamber are left out, so a wall or ceiling doesn't block the view in the Puzzle Maker.",
-    },
-    {
-        key: "fullDetail",
-        label: "Full-detail props",
-        tip: "Props use their most detailed version. The model still gets simplified if it has over 10,000 vertices.",
-    },
-]
+/** The Model Generator's own tips for its options */
+const OPTION_TIPS = {
+    fullDetail:
+        "Props use their most detailed version. The model still gets simplified if it has over 10,000 vertices.",
+}
 
 /**
  * Model Chooser option for a model the icon maker made (Info tab > Make
@@ -126,18 +107,16 @@ function Other({
     item,
     formData,
     onUpdate,
-    onUpdateOther,
     onModelGenerationStart,
     onModelGenerationComplete,
     onBeforeMakeModel,
 }) {
     const [selectedInstanceKey, setSelectedInstanceKey] = useState("")
     const [isConverting, setIsConverting] = useState(false)
-    const [conversionProgress, setConversionProgress] = useState("")
     const [vbspVariables, setVbspVariables] = useState([])
     const [portal2Status, setPortal2Status] = useState(null)
     const [objFileExists, setObjFileExists] = useState(false)
-    // The Model Generator's checkboxes (see MODEL_OPTIONS), as the item's
+    // The Model Generator's checkboxes (see ModelOptions), as the item's
     // models were last made
     const [modelOptions, setModelOptions] = useState({})
     // The models the icon maker has made for the item: [{ instanceKey, name }]
@@ -236,31 +215,6 @@ function Other({
         })
     }, [vbspVariables])
 
-    // Listen for conversion progress updates from backend
-    useEffect(() => {
-        const handleProgress = (event, progressData) => {
-            const { stage, message, detail } = progressData
-
-            // Update progress message based on stage
-            const stageMessages = {
-                vmf2obj: "🔄 Converting to OBJ...",
-                mdl: "🔨 Converting to MDL...",
-            }
-
-            setConversionProgress(
-                stageMessages[stage] || message || "Converting...",
-            )
-        }
-
-        // Register listener
-        window.api?.on?.("conversion-progress", handleProgress)
-
-        // Cleanup
-        return () => {
-            window.api?.off?.("conversion-progress", handleProgress)
-        }
-    }, [])
-
     // Check if OBJ files exist for preview using listModelSegments
     useEffect(() => {
         const checkObjExists = async () => {
@@ -319,25 +273,6 @@ function Other({
     useEffect(() => {
         setNotice(null)
     }, [item])
-
-    // Get the expected OBJ file path for the model
-    // Models are stored persistently in .bpee/{itemName}/models/
-    const getObjPath = () => {
-        if (!item?.id || !item?.packagePath) return null
-
-        const itemName = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
-        const modelsDir = `${item.packagePath}/.bpee/${itemName}/models`
-
-        // Return directory path - backend will find OBJ files
-        return modelsDir
-    }
-
-    // Get the expected MTL file path for the model
-    const getMtlPath = () => {
-        const objPath = getObjPath()
-        if (!objPath) return null
-        return objPath.replace(/\.obj$/i, ".mtl")
-    }
 
     // Get display name for the current selection
     const getInstanceDisplayName = () => {
@@ -398,7 +333,6 @@ function Other({
         if (onBeforeMakeModel && !(await onBeforeMakeModel())) return
 
         setIsConverting(true)
-        setConversionProgress("🚀 Starting conversion...")
         setNotice(null)
 
         // Notify parent that generation is starting
@@ -502,7 +436,6 @@ function Other({
             onModelGenerationComplete?.(null)
         } finally {
             setIsConverting(false)
-            setConversionProgress("")
         }
     }
 
@@ -828,47 +761,19 @@ function Other({
                                 </Select>
                             </FormControl>
                         </Box>
-                        <Box
+                        <ModelOptions
+                            options={modelOptions}
+                            onChange={setModelOptions}
+                            disabled={isConverting}
+                            tips={OPTION_TIPS}
                             sx={{
                                 mt: 1.5,
-                                display: "grid",
                                 gridTemplateColumns: {
                                     xs: "1fr",
                                     sm: "1fr 1fr",
                                 },
-                                gap: 1,
-                                justifyItems: "start",
-                            }}>
-                            {MODEL_OPTIONS.map(({ key, label, tip }) => (
-                                <Tooltip key={key} title={tip} describeChild>
-                                    <FormControlLabel
-                                        control={
-                                            <Checkbox
-                                                checked={!!modelOptions[key]}
-                                                disabled={isConverting}
-                                                onChange={(e) => {
-                                                    const { checked } = e.target
-                                                    setModelOptions((now) => ({
-                                                        ...now,
-                                                        [key]: checked,
-                                                    }))
-                                                }}
-                                                size="small"
-                                                sx={{ py: 0, pl: 0.5 }}
-                                            />
-                                        }
-                                        label={
-                                            <Typography
-                                                variant="body2"
-                                                color="text.secondary">
-                                                {label}
-                                            </Typography>
-                                        }
-                                        sx={{ m: 0, ml: -0.5 }}
-                                    />
-                                </Tooltip>
-                            ))}
-                        </Box>
+                            }}
+                        />
                         <Stack
                             direction="row"
                             spacing={1}

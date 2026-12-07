@@ -27,8 +27,3 @@ module.exports = {
         return _isDev
     },
 }
-
-// Also export a function for explicit calls
-module.exports.getIsDev = function () {
-    return module.exports.isDev
-}

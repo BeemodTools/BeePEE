@@ -1,6 +1,4 @@
-import { HashRouter, Routes, Route } from "react-router-dom"
 import { useState, useEffect } from "react"
-import ItemBrowser from "./components/ItemBrowser"
 import MainTabs from "./components/MainTabs"
 import ItemEditor from "./components/ItemEditor"
 import CreateItemPage from "./pages/CreateItemPage"
@@ -117,36 +115,7 @@ function App() {
         <ItemProvider>
             {showEditor ? (
                 // Show ItemEditor directly for production editor windows
-                <>
-                    <ItemEditor />
-                    <LoadingPopup
-                        open={loadingState.open}
-                        progress={loadingState.progress}
-                        message={loadingState.message}
-                        error={loadingState.error}
-                        onClose={() =>
-                            setLoadingState((prev) => ({
-                                ...prev,
-                                open: false,
-                                error: null,
-                            }))
-                        }
-                        onReport={
-                            loadingState.failureId
-                                ? () => {
-                                      window.package.reportFailedPackage?.(
-                                          loadingState.failureId,
-                                      )
-                                      setLoadingState((prev) => ({
-                                          ...prev,
-                                          open: false,
-                                          error: null,
-                                      }))
-                                  }
-                                : undefined
-                        }
-                    />
-                </>
+                <ItemEditor />
             ) : showCreateItem ? (
                 // Show CreateItemPage directly for production create windows
                 <CreateItemPage />
@@ -200,67 +169,9 @@ function App() {
                 // Setup not complete - show setup page
                 <SetupPage onSetupComplete={() => setSetupComplete(true)} />
             ) : (
-                // Use normal routing for main window and development
+                // The main window
                 <>
-                    <HashRouter>
-                        <Routes>
-                            <Route
-                                path="/"
-                                element={
-                                    packageLoaded ? (
-                                        <MainTabs />
-                                    ) : (
-                                        <WelcomePage />
-                                    )
-                                }
-                            />
-                            <Route path="/editor" element={<ItemEditor />} />
-                            <Route
-                                path="/create-item"
-                                element={<CreateItemPage />}
-                            />
-                            <Route
-                                path="/create-package"
-                                element={<CreatePackagePage />}
-                            />
-                            <Route
-                                path="/package-information"
-                                element={<PackageInformationPage />}
-                            />
-                            <Route
-                                path="/changelog"
-                                element={<ChangelogPage />}
-                            />
-                            <Route
-                                path="/model-preview"
-                                element={<ModelPreviewPage />}
-                            />
-                            <Route
-                                path="/crash-report"
-                                element={<CrashReportPage />}
-                            />
-                            <Route
-                                path="/signage-editor"
-                                element={
-                                    <SignageProvider>
-                                        <SignageEditor />
-                                    </SignageProvider>
-                                }
-                            />
-                            <Route
-                                path="/signage-designer"
-                                element={<SignageDesignerPage />}
-                            />
-                            <Route
-                                path="/import-items"
-                                element={<ImportItemsPage />}
-                            />
-                            <Route
-                                path="/settings"
-                                element={<SettingsPage />}
-                            />
-                        </Routes>
-                    </HashRouter>
+                    {packageLoaded ? <MainTabs /> : <WelcomePage />}
                     <LoadingPopup
                         open={loadingState.open}
                         progress={loadingState.progress}

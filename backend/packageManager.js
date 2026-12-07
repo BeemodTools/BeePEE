@@ -4,7 +4,6 @@ const fs = require("fs")
 const path = require("path")
 let path7za = require("7zip-bin").path7za
 const { extractFull } = require("node-7z")
-const { add } = require("node-7z")
 const { spawn } = require("child_process")
 const { logger } = require("./utils/logger")
 const { vmfStatsCache } = require("./utils/vmfParser")
@@ -407,53 +406,6 @@ async function clearAllWindowCaches() {
 }
 
 var packages = []
-
-// Helper function to check if a file is a VDF file
-function isVdfFile(filePath) {
-    try {
-        const content = fs.readFileSync(filePath, "utf-8")
-        const lines = content.split("\n")
-
-        // Check if the file contains VDF-like content
-        // VDF files typically start with a key and have opening/closing braces
-        let hasVdfStructure = false
-        let braceCount = 0
-
-        for (const line of lines) {
-            const trimmedLine = line.trim()
-
-            // Skip empty lines and comments
-            if (!trimmedLine || trimmedLine.startsWith("//")) {
-                continue
-            }
-
-            // Count braces to check for VDF structure
-            if (trimmedLine.includes("{")) {
-                braceCount++
-                hasVdfStructure = true
-            }
-            if (trimmedLine.includes("}")) {
-                braceCount--
-            }
-
-            // If we find a line that looks like a VDF key (no spaces around =, or just a key)
-            if (
-                trimmedLine.includes("=") ||
-                (trimmedLine &&
-                    !trimmedLine.includes(" ") &&
-                    !trimmedLine.includes("\t"))
-            ) {
-                hasVdfStructure = true
-            }
-        }
-
-        // File is VDF if it has VDF structure and balanced braces
-        return hasVdfStructure && braceCount === 0
-    } catch (error) {
-        // If we can't read the file, assume it's not a VDF file
-        return false
-    }
-}
 
 // Helper function to remove UUIDs from VBSP blocks for export
 function removeUuidsFromVbspConditions(data) {
@@ -1404,7 +1356,7 @@ const loadPackage = async (
                         type: "warning",
                         title: "Some Items Weren't Loaded",
                         message: `${plural(skipped.length, "item")} of "${pkg.name}" couldn't be read and ${were} left out.`,
-                        detail: `${skipped.map(({ reason }) => `• ${reason}`).join("\n")}\n\nTheir files stay in the package, so saving and exporting keep them.`,
+                        detail: `${skipped.map(({ reason }) => `- ${reason}`).join("\n")}\n\nTheir files stay in the package, so saving and exporting keep them.`,
                         buttons: ["OK", "Report"],
                         defaultId: 0,
                         cancelId: 0,

@@ -6,18 +6,14 @@ const { dialog } = require("electron")
 const fs = require("fs")
 const path = require("path")
 const { packages } = require("../packageManager")
-const {
-    sendItemUpdateToEditor,
-    createModelPreviewWindow,
-} = require("../items/itemEditor")
+const { createModelPreviewWindow } = require("../items/itemEditor")
 const { Instance } = require("../items/Instance")
 const { behindSurfaceParts } = require("../utils/behindSurface")
 const { convertVmfToObj } = require("../utils/vmf2obj")
-const { instanceModel, findItem } = require("./iconHandlers")
-const { Item } = require("../models/items")
-const { createIconPreviewWindow, loadOriginalItemJSON } = require("./shared")
+const { instanceModel, iconOptions, findItem } = require("./iconHandlers")
+const { createIconPreviewWindow } = require("./shared")
 const { logger } = require("../utils/logger")
-const { sendTo, dialogParent } = require("../utils/windowSafe")
+const { dialogParent } = require("../utils/windowSafe")
 
 /**
  * The OBJs in a models folder that Make Model writes for another one: its
@@ -77,8 +73,17 @@ async function showBehindSurface({ itemId, instanceKey, vmfPath, title }) {
     let model = null
     let modelError = null
     try {
-        if (vmf) {
-            // Made now, in the item's staging folder
+        if (!vmf) {
+            const instance = item.instances?.[instanceKey]
+            if (!instance?.Name) throw new Error("Instance not found")
+            vmf = Instance.getCleanPath(item.packagePath, instance.Name)
+        }
+        if (!vmfPath && !iconOptions(item).insideOnly) {
+            // The icon maker's (kept until the VMF changes)
+            model = await instanceModel(item, instanceKey)
+        } else {
+            // Made now, in the item's staging folder: not saved yet, or the
+            // icon maker's leaves out what's behind the surface
             const safeId = item.id.replace(/[^a-zA-Z0-9_-]/g, "_").toLowerCase()
             const folder = path.join(
                 item.packagePath,
@@ -91,12 +96,6 @@ async function showBehindSurface({ itemId, instanceKey, vmfPath, title }) {
                 outputDir: folder,
                 textureStyle: "cartoon",
             })
-        } else {
-            const instance = item.instances?.[instanceKey]
-            if (!instance?.Name) throw new Error("Instance not found")
-            vmf = Instance.getCleanPath(item.packagePath, instance.Name)
-            // The icon maker's (kept until the VMF changes)
-            model = await instanceModel(item, instanceKey)
         }
     } catch (error) {
         if (!vmf || !fs.existsSync(vmf)) throw error
@@ -370,185 +369,6 @@ function register(ipcMain, mainWindow) {
             }
         } catch (error) {
             console.error("Failed to browse for icon file:", error)
-            return { success: false, error: error.message }
-        }
-    })
-
-    // Register icon browse handler (with immediate save)
-    ipcMain.handle("browse-for-icon", async (event, { itemId }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-            if (!item) {
-                throw new Error("Item not found")
-            }
-
-            const result = await dialog.showOpenDialog(
-                dialogParent(mainWindow),
-                {
-                    title: "Select Icon File",
-                    properties: ["openFile"],
-                    filters: [
-                        {
-                            name: "Image Files",
-                            extensions: ["png", "jpg", "jpeg", "tga", "vtf"],
-                        },
-                        {
-                            name: "All Files",
-                            extensions: ["*"],
-                        },
-                    ],
-                },
-            )
-
-            if (result.canceled || result.filePaths.length === 0) {
-                return { success: false, canceled: true }
-            }
-
-            const selectedFilePath = result.filePaths[0]
-            const fileName = path.basename(selectedFilePath)
-            const fileExt = path.extname(fileName).toLowerCase()
-
-            const validExtensions = [".png", ".jpg", ".jpeg", ".tga", ".vtf"]
-            if (!validExtensions.includes(fileExt)) {
-                throw new Error(
-                    "Selected file must be an image file (PNG, JPG, TGA, or VTF)",
-                )
-            }
-
-            // Get the current icon path or create a new one
-            let targetIconPath
-            if (item.icon && fs.existsSync(item.icon)) {
-                const currentDir = path.dirname(item.icon)
-                const currentBaseName = path.basename(
-                    item.icon,
-                    path.extname(item.icon),
-                )
-                targetIconPath = path.join(
-                    currentDir,
-                    currentBaseName + fileExt,
-                )
-
-                if (item.icon !== targetIconPath && fs.existsSync(item.icon)) {
-                    fs.unlinkSync(item.icon)
-                }
-            } else {
-                const iconDir = path.join(
-                    item.packagePath,
-                    "resources",
-                    "BEE2",
-                    "items",
-                    "beepkg",
-                )
-                if (!fs.existsSync(iconDir)) {
-                    fs.mkdirSync(iconDir, { recursive: true })
-                }
-                const safeItemName = item.name
-                    .replace(/[^a-zA-Z0-9_-]/g, "_")
-                    .toLowerCase()
-                targetIconPath = path.join(iconDir, safeItemName + fileExt)
-            }
-
-            fs.copyFileSync(selectedFilePath, targetIconPath)
-
-            // Convert icon to VTF using item ID for unique path
-            const { convertImageToVTF } = require("../utils/vtfConverter")
-            const vtfPath = path.join(
-                item.packagePath,
-                `resources/materials/models/props_map_editor/palette/bpee/${item.id}`,
-                `${item.id}.vtf`,
-            )
-            try {
-                await convertImageToVTF(selectedFilePath, vtfPath, {
-                    format: "DXT5",
-                    generateMipmaps: true,
-                })
-                console.log(
-                    `Converted ${fileName} to VTF for the icon of "${item.name}"`,
-                )
-            } catch (error) {
-                console.error(
-                    `Failed to convert the icon of "${item.name}" to VTF:`,
-                    error,
-                )
-            }
-
-            // Update the item's icon path in the properties file
-            const propertiesPath = path.join(
-                item.fullItemPath,
-                "properties.json",
-            )
-            if (fs.existsSync(propertiesPath)) {
-                const properties = JSON.parse(
-                    fs.readFileSync(propertiesPath, "utf-8"),
-                )
-                const bee2ItemsPath = path.join(
-                    item.packagePath,
-                    "resources",
-                    "BEE2",
-                    "items",
-                )
-                const relativePath = path.relative(
-                    bee2ItemsPath,
-                    targetIconPath,
-                )
-
-                if (!properties.Properties) properties.Properties = {}
-                if (!properties.Properties.Icon) properties.Properties.Icon = {}
-                properties.Properties.Icon["0"] = relativePath.replace(
-                    /\\/g,
-                    "/",
-                )
-
-                fs.writeFileSync(
-                    propertiesPath,
-                    JSON.stringify(properties, null, 2),
-                )
-            }
-
-            // Update editoritems.json to use item-specific palette path
-            const editorItemsPath = path.join(
-                item.fullItemPath,
-                "editoritems.json",
-            )
-            if (fs.existsSync(editorItemsPath)) {
-                const editorItems = JSON.parse(
-                    fs.readFileSync(editorItemsPath, "utf-8"),
-                )
-                const editor = editorItems.Item?.Editor
-                if (editor?.SubType) {
-                    const subType = Array.isArray(editor.SubType)
-                        ? editor.SubType[0]
-                        : editor.SubType
-
-                    if (!subType.Palette) subType.Palette = {}
-                    subType.Palette.Image = `palette/bpee/${item.id}/${item.id}`
-
-                    fs.writeFileSync(
-                        editorItemsPath,
-                        JSON.stringify(editorItems, null, 2),
-                    )
-                }
-            }
-
-            // Reload the item to get updated data
-            const updatedItemInstance = new Item({
-                packagePath: item.packagePath,
-                itemJSON: loadOriginalItemJSON(item.packagePath, item.id),
-            })
-            const updatedItem = updatedItemInstance.toJSON()
-
-            sendTo(mainWindow, "item-updated", updatedItem)
-            sendItemUpdateToEditor(itemId, updatedItem)
-
-            return { success: true, iconPath: targetIconPath }
-        } catch (error) {
-            console.error(`Failed to set the icon of item ${itemId}:`, error)
-            dialog.showErrorBox(
-                "Failed to Set Icon",
-                `Could not set icon: ${error.message}`,
-            )
             return { success: false, error: error.message }
         }
     })

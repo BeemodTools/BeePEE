@@ -17,6 +17,7 @@ jest.mock("../items/itemEditor", () => ({
 jest.mock("../handlers/iconHandlers", () => ({
     findItem: jest.fn(),
     instanceModel: jest.fn(),
+    keptInstanceModel: jest.fn(() => null),
 }))
 jest.mock("../utils/mdlConverter", () => ({ convertAndInstallMDL: jest.fn() }))
 

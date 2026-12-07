@@ -1,6 +1,11 @@
 import { useEffect, useState, useRef, Suspense, useMemo } from "react"
 import { Canvas, useThree } from "@react-three/fiber"
-import { OrbitControls } from "@react-three/drei"
+import {
+    GizmoHelper,
+    GizmoViewport,
+    Line,
+    OrbitControls,
+} from "@react-three/drei"
 import * as THREE from "three"
 import {
     Alert,
@@ -34,6 +39,49 @@ function SimpleGrid({ size = 20480, position = [0, -64, 0] }) {
             <primitive object={subGrid} />
             <primitive object={mainGrid} />
         </group>
+    )
+}
+
+// Hammer's axis colors: X red, Y green, Z blue
+const AXIS_COLORS = ["#e0453a", "#3fa34d", "#3a6fe0"]
+// Where they point in the scene: Hammer's Y is its -z, and Z its y
+const AXIS_ENDS = [
+    [40, 0, 0],
+    [0, 0, -40],
+    [0, 40, 0],
+]
+
+/**
+ * Hammer's axes: on the floor in the middle of the item's square, showing
+ * through its model, and named in the corner
+ */
+function Axes() {
+    return (
+        <>
+            {AXIS_ENDS.map((end, i) => (
+                <Line
+                    key={i}
+                    position={[0, -64, 0]}
+                    points={[[0, 0, 0], end]}
+                    color={AXIS_COLORS[i]}
+                    lineWidth={3}
+                    depthTest={false}
+                    transparent
+                    renderOrder={1}
+                />
+            ))}
+            <GizmoHelper alignment="bottom-left" margin={[60, 60]}>
+                {/* Turned so its Y and Z are Hammer's. Clicking an axis would
+                    turn the view by the unturned ones. */}
+                <GizmoViewport
+                    rotation={[-Math.PI / 2, 0, 0]}
+                    axisColors={AXIS_COLORS}
+                    labelColor="#ffffff"
+                    hideNegativeAxes
+                    disabled
+                />
+            </GizmoHelper>
+        </>
     )
 }
 
@@ -652,6 +700,8 @@ function Scene({
                 />
             )}
 
+            {!behind && <Axes />}
+
             {behind && (
                 <BehindSurface
                     behind={behind}
@@ -806,9 +856,7 @@ export default function ModelPreviewPage() {
     const handleLoad = (object) => {
         setLoading(false)
         setLoadedModel(object)
-        setInfoText(
-            "Model loaded! Left-drag: orbit • Right-drag: pan • Wheel: zoom",
-        )
+        setInfoText("Left-drag to rotate, right-drag to move, scroll to zoom")
     }
 
     const handleError = (err) => {
@@ -919,7 +967,7 @@ export default function ModelPreviewPage() {
                         variant="caption"
                         color="text.secondary"
                         sx={{ mt: 0.5 }}>
-                        Left-drag: rotate • Right-drag: move • Wheel: zoom
+                        Left-drag to rotate, right-drag to move, scroll to zoom
                     </Typography>
                 </Box>
                 <BehindPanel behind={behind} error={error} />

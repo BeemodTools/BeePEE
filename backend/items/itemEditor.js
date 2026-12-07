@@ -171,7 +171,7 @@ function createIconMakerWindow(item) {
     const window = new BrowserWindow({
         // The 512px view with the settings beside it, and the buttons
         width: 880,
-        height: 660,
+        height: 700,
         useContentSize: true,
         minWidth: 480,
         minHeight: 360,
@@ -1157,13 +1157,9 @@ module.exports = {
     createPackageCreationWindow,
     getCreatePackageWindow: () => createPackageWindow,
     createPackageInformationWindow,
-    getPackageInformationWindow: () => packageInformationWindow,
     createPackageConfigWindow,
-    getPackageConfigWindow: () => packageConfigWindow,
     createChangelogWindow,
-    getChangelogWindow: () => changelogWindow,
     createCrashReportWindow,
-    getCrashReportWindow: () => crashReportWindow,
     createModelPreviewWindow,
     closeAllModelPreviewWindows,
     closeAllEditorWindows,
@@ -1171,10 +1167,8 @@ module.exports = {
     openModelPreviewWindows,
     createSetupWindow,
     closeSetupWindow,
-    getSetupWindow: () => setupWindow,
     createSettingsWindow,
     closeSettingsWindow,
-    getSettingsWindow: () => settingsWindow,
     createImportItemsWindow,
     closeImportItemsWindow,
 }

@@ -7,9 +7,10 @@
  * (saveItem.js).
  *
  * Each instance's model is kept in .bpee/<item>/icon/models/<instance>/ with
- * a stamp of the VMF it was made from, so it's only made again when the VMF
- * changes. The models Make Model makes are kept there too (keepMadeModels).
- * The Model Chooser can use these models as the item's model too.
+ * a stamp of the VMF and the options it was made with, so it's only made
+ * again when those change. The models Make Model makes are kept there too
+ * (keepMadeModels). The Model Chooser can use these models as the item's
+ * model too.
  */
 
 const fs = require("fs")
@@ -19,6 +20,7 @@ const { Instance } = require("../items/Instance")
 const { convertVmfToObj, MODEL_FORMAT } = require("../utils/vmf2obj")
 const { parseVmf } = require("../utils/vmfConverter/vmf")
 const { hasDrawableContent } = require("../utils/vmfConverter")
+const { makeEditorModel, seeThroughMaterials } = require("../utils/editorModel")
 const { logger } = require("../utils/logger")
 const {
     createIconMakerWindow,
@@ -33,6 +35,37 @@ const IMAGE_TYPES = {
 
 /** What a kept model was made from (next to its OBJ) */
 const STAMP = "source.json"
+
+/** The model options, as all of them checked or not */
+function readOptions(options) {
+    return {
+        originalTextures: !!options?.originalTextures,
+        devTextures: !!options?.devTextures,
+        insideOnly: !!options?.insideOnly,
+        fullDetail: !!options?.fullDetail,
+    }
+}
+
+/**
+ * How an item's icon models are made: as the icon maker's were last, or else
+ * as Make Model's, but with full-detail props
+ */
+function iconOptions(item) {
+    const { iconOptions, modelOptions } = item.metadata ?? {}
+    return readOptions(iconOptions ?? { ...modelOptions, fullDetail: true })
+}
+
+const sameOptions = (a, b) =>
+    Object.keys(a).every((option) => a[option] === b[option])
+
+/** The options an icon model is asked for with, kept for the item's next */
+function optionsToUse(item, options) {
+    const kept = iconOptions(item)
+    if (!options) return kept
+    const read = readOptions(options)
+    if (!sameOptions(read, kept)) item.updateMetadata({ iconOptions: read })
+    return read
+}
 
 /** The icon maker's folder for an item, in the package's staging folder */
 function iconFolder(item) {
@@ -69,9 +102,10 @@ function instanceSource(item, instanceKey) {
 /**
  * The kept model of an instance, if it was made from the VMF as it is now
  * (by the converter as it is now: MODEL_FORMAT)
+ * @param {Object} [options] - Only if it was made with these (readOptions')
  * @returns {{folder: string, objPath: string, mtlPath: string} | null}
  */
-function keptInstanceModel(item, instanceKey) {
+function keptInstanceModel(item, instanceKey, options) {
     const folder = instanceModelFolder(item, instanceKey)
     let stamp
     try {
@@ -89,10 +123,55 @@ function keptInstanceModel(item, instanceKey) {
     ) {
         return null
     }
+    // Stamps used to have no options, only Make Model's texture style
+    const madeWith = stamp.options ?? {
+        originalTextures: stamp.textureStyle === "raw",
+        fullDetail: true,
+    }
+    if (options && !sameOptions(options, readOptions(madeWith))) return null
     const objPath = path.join(folder, stamp.obj)
     const mtlPath = path.join(folder, stamp.mtl)
     if (!fs.existsSync(objPath) || !fs.existsSync(mtlPath)) return null
     return { folder, objPath, mtlPath }
+}
+
+/**
+ * Convert an instance's VMF to its icon model
+ * @returns {Promise<{objPath: string, mtlPath: string}>}
+ */
+async function makeIconModel(vmf, folder, options) {
+    const { objPath, mtlPath, lowDetailObjPath, lowDetailMtlPath } =
+        await convertVmfToObj(vmf, {
+            outputDir: folder,
+            textureStyle: options.originalTextures ? "raw" : "cartoon",
+            devTextures: options.devTextures,
+            lowDetail: !options.fullDetail,
+        })
+    // The low-detail one takes the model's place (there's none when no prop
+    // has a lower detail)
+    if (lowDetailObjPath && lowDetailMtlPath) {
+        const obj = fs.readFileSync(lowDetailObjPath, "utf8")
+        fs.writeFileSync(
+            objPath,
+            obj.replace(/^mtllib .*$/m, `mtllib ${path.basename(mtlPath)}`),
+        )
+        fs.renameSync(lowDetailMtlPath, mtlPath)
+        fs.rmSync(lowDetailObjPath)
+    }
+    if (options.insideOnly) {
+        const seeThrough = seeThroughMaterials(fs.readFileSync(mtlPath, "utf8"))
+        const { previewObj } = await makeEditorModel(
+            fs.readFileSync(objPath, "utf8"),
+            {
+                insideOnly: true,
+                isSeeThrough: (material) => seeThrough.has(material),
+                // An icon's model can be as heavy as it is
+                maxVertices: Infinity,
+            },
+        )
+        fs.writeFileSync(objPath, previewObj)
+    }
+    return { objPath, mtlPath }
 }
 
 // Models being made, by folder: asking for one that's being made waits for
@@ -101,43 +180,45 @@ const making = new Map()
 
 /**
  * An instance's model: the kept one, or made (and kept) now
+ * @param {Object} [options] - readOptions'
  * @returns {Promise<{folder: string, objPath: string, mtlPath: string, made: boolean}>}
  */
-function instanceModel(item, instanceKey) {
-    const kept = keptInstanceModel(item, instanceKey)
+function instanceModel(item, instanceKey, options = iconOptions(item)) {
+    const kept = keptInstanceModel(item, instanceKey, options)
     if (kept) return Promise.resolve({ ...kept, made: false })
     const folder = instanceModelFolder(item, instanceKey)
-    if (!making.has(folder)) {
-        const make = async () => {
-            const source = instanceSource(item, instanceKey)
-            // A clean folder: only this instance's textures
-            fs.rmSync(folder, { recursive: true, force: true })
-            const result = await convertVmfToObj(source.vmf, {
-                outputDir: folder,
-                textureStyle: "cartoon",
-            })
-            fs.writeFileSync(
-                path.join(folder, STAMP),
-                JSON.stringify({
-                    ...source,
-                    format: MODEL_FORMAT,
-                    obj: path.basename(result.objPath),
-                    mtl: path.basename(result.mtlPath),
-                }),
-            )
-            return {
-                folder,
-                objPath: result.objPath,
-                mtlPath: result.mtlPath,
-                made: true,
-            }
-        }
-        making.set(
+    const current = making.get(folder)
+    if (current && sameOptions(current.options, options)) return current.model
+
+    const make = async () => {
+        // One with other options is being made in the folder
+        await current?.model.catch(() => {})
+        const source = instanceSource(item, instanceKey)
+        // A clean folder: only this instance's textures
+        fs.rmSync(folder, { recursive: true, force: true })
+        const { objPath, mtlPath } = await makeIconModel(
+            source.vmf,
             folder,
-            make().finally(() => making.delete(folder)),
+            options,
         )
+        fs.writeFileSync(
+            path.join(folder, STAMP),
+            JSON.stringify({
+                ...source,
+                format: MODEL_FORMAT,
+                options,
+                obj: path.basename(objPath),
+                mtl: path.basename(mtlPath),
+            }),
+        )
+        return { folder, objPath, mtlPath, made: true }
     }
-    return making.get(folder)
+    const started = { options }
+    making.set(folder, started)
+    started.model = make().finally(() => {
+        if (making.get(folder) === started) making.delete(folder)
+    })
+    return started.model
 }
 
 /** Whether two paths are the same file (Windows' paths are in any case) */
@@ -151,7 +232,7 @@ function samePath(a, b) {
  * their textures. Copied: Make Model's folder is shared by the item's
  * models, and its next ones replace files in it.
  */
-function keepMadeModel(item, instanceKey, { objPath, mtlPath }, textureStyle) {
+function keepMadeModel(item, instanceKey, { objPath, mtlPath }, options) {
     const folder = instanceModelFolder(item, instanceKey)
     // Being made by the icon maker right now: it keeps its own
     if (making.has(folder)) return false
@@ -192,7 +273,7 @@ function keepMadeModel(item, instanceKey, { objPath, mtlPath }, textureStyle) {
         JSON.stringify({
             ...source,
             format: MODEL_FORMAT,
-            textureStyle,
+            options,
             obj: path.basename(objPath),
             mtl: path.basename(mtlPath),
         }),
@@ -202,19 +283,26 @@ function keepMadeModel(item, instanceKey, { objPath, mtlPath }, textureStyle) {
 
 /**
  * Keep the models Make Model made ({ vmfPath, objPath, mtlPath }) for each of
- * the item's instances with their VMF (see keepMadeModel). Make Model goes
- * on when one can't be kept.
+ * the item's instances with their VMF (see keepMadeModel), unless the icon
+ * maker makes them another way. Make Model goes on when one can't be kept.
+ * @param {{textureStyle: string, devTextures: boolean}} options - The OBJs'
  */
-function keepMadeModels(item, models, textureStyle) {
+function keepMadeModels(item, models, { textureStyle, devTextures }) {
+    const options = readOptions({
+        originalTextures: textureStyle === "raw",
+        devTextures,
+        // Only its editor models are made otherwise
+        insideOnly: false,
+        fullDetail: true,
+    })
+    if (!sameOptions(options, iconOptions(item))) return
     let kept = 0
     for (const { vmfPath, objPath, mtlPath } of models) {
         if (!vmfPath || !objPath || !mtlPath) continue
         for (const key of instanceKeys(item)) {
             try {
                 if (!samePath(instanceSource(item, key).vmf, vmfPath)) continue
-                if (
-                    keepMadeModel(item, key, { objPath, mtlPath }, textureStyle)
-                ) {
+                if (keepMadeModel(item, key, { objPath, mtlPath }, options)) {
                     kept++
                 }
             } catch (error) {
@@ -291,12 +379,13 @@ function usableInstanceKeys(item) {
 
 function register(ipcMain) {
     // The model of one of the item's instances (kept from before when its
-    // VMF hasn't changed)
+    // VMF and the options haven't changed)
     ipcMain.handle(
         "icon-maker-generate-model",
-        async (event, { itemId, instanceKey }) => {
+        async (event, { itemId, instanceKey, options: asked }) => {
             try {
                 const item = findItem(itemId)
+                const options = optionsToUse(item, asked)
                 const problem = instanceProblem(item, instanceKey)
                 if (problem === "missing") {
                     throw new Error("The instance's VMF file doesn't exist")
@@ -304,13 +393,15 @@ function register(ipcMain) {
                 if (problem === "empty") {
                     throw new Error("The instance's VMF has nothing to draw")
                 }
-                const kept = keptInstanceModel(item, instanceKey)
+                const kept = keptInstanceModel(item, instanceKey, options)
                 if (kept) return { success: true, ...readModel(kept) }
                 return await logger.section(
                     `Making the icon model of "${item.name}" (instance ${instanceKey})`,
                     async () => ({
                         success: true,
-                        ...readModel(await instanceModel(item, instanceKey)),
+                        ...readModel(
+                            await instanceModel(item, instanceKey, options),
+                        ),
                     }),
                 )
             } catch (error) {
@@ -325,7 +416,7 @@ function register(ipcMain) {
         try {
             const item = findItem(itemId)
             const missing = usableInstanceKeys(item).filter(
-                (key) => !keptInstanceModel(item, key),
+                (key) => !keptInstanceModel(item, key, iconOptions(item)),
             )
             const failed = {}
             if (missing.length > 0) {
@@ -356,7 +447,8 @@ function register(ipcMain) {
     })
 
     // The instances the icon maker shows: those whose VMF exists and has
-    // something to draw (leftOut: the others, and why)
+    // something to draw (leftOut: the others, and why), and the options their
+    // models are made with
     ipcMain.handle("icon-maker-list-instances", async (event, { itemId }) => {
         try {
             const item = findItem(itemId)
@@ -368,7 +460,12 @@ function register(ipcMain) {
                 if (problem) leftOut.push({ instanceKey: key, name, problem })
                 else instances.push({ instanceKey: key, name })
             }
-            return { success: true, instances, leftOut }
+            return {
+                success: true,
+                instances,
+                leftOut,
+                options: iconOptions(item),
+            }
         } catch (error) {
             return { success: false, error: error.message }
         }
@@ -441,6 +538,7 @@ function register(ipcMain) {
 module.exports = {
     register,
     iconFolder,
+    iconOptions,
     instanceModel,
     keptInstanceModel,
     keepMadeModels,

@@ -8,9 +8,13 @@ const path = require("path")
 const { packages } = require("../packageManager")
 const { convertVmfToObj, convertVmfsToObj } = require("../utils/vmf2obj")
 const { Instance } = require("../items/Instance")
-const { fixInstancePath } = require("./instanceHandlers")
 const { closeAllModelPreviewWindows } = require("../items/itemEditor")
-const { instanceModel, keepMadeModels, findItem } = require("./iconHandlers")
+const {
+    instanceModel,
+    keptInstanceModel,
+    keepMadeModels,
+    findItem,
+} = require("./iconHandlers")
 const { logger } = require("../utils/logger")
 
 /** "1 model", "3 models" */
@@ -46,35 +50,6 @@ async function mkdirWithRetry(dirPath, maxAttempts = 5) {
 }
 
 function register(ipcMain, mainWindow) {
-    // VMF2OBJ conversion handler (direct)
-    ipcMain.handle(
-        "convert-vmf-to-obj",
-        async (event, { vmfPath, outputDir }) => {
-            try {
-                const result = await convertVmfToObj(vmfPath, { outputDir })
-                return { success: true, ...result }
-            } catch (error) {
-                const details = [
-                    error.message,
-                    error.stack && !error.userFacing
-                        ? `stack:\n${error.stack}`
-                        : null,
-                    error.cmd ? `cmd: ${error.cmd}` : null,
-                    error.cwd ? `cwd: ${error.cwd}` : null,
-                ]
-                    .filter(Boolean)
-                    .join("\n")
-                dialog.showErrorBox("VMF to OBJ Conversion Failed", details)
-                return {
-                    success: false,
-                    error: error.message,
-                    cmd: error.cmd,
-                    cwd: error.cwd,
-                }
-            }
-        },
-    )
-
     // VMF2OBJ conversion by instance key (resolves VMF path server-side)
     ipcMain.handle(
         "convert-instance-to-obj",
@@ -156,15 +131,6 @@ function readModelOptions(options) {
 }
 
 /**
- * Keep the models Make Model made for the icon maker, unless they have what
- * its own don't
- */
-function keepForIcons(item, models, options) {
-    if (options.devTextures) return
-    keepMadeModels(item, models, options.textureStyle)
-}
-
-/**
  * Make the item's model from the icon maker's model of one of its instances:
  * the kept one, or made now when it's missing or out of date
  * @returns {Promise<Object>} { success, objPath, mtlPath, mdlResult } like
@@ -174,9 +140,13 @@ async function convertIconModel(item, instanceKey) {
     // Close any open model preview windows to release file handles
     await closeAllModelPreviewWindows()
 
-    const { objPath, mtlPath, made } = await instanceModel(item, instanceKey)
-    if (!made)
-        console.log(`Using the model the icon maker made before: ${objPath}`)
+    const kept = keptInstanceModel(item, instanceKey)
+    if (kept)
+        console.log(
+            `Using the model the icon maker made before: ${kept.objPath}`,
+        )
+    const { objPath, mtlPath } =
+        kept ?? (await instanceModel(item, instanceKey))
 
     const mdlResult = await makeModel(item, objPath, {})
     if (!mdlResult.success || !mdlResult.stagedEditorItems) {
@@ -239,7 +209,7 @@ async function convertInstance(event, item, instanceKey, options) {
     const objPath = path.join(tempDir, `${fileBase}.obj`)
     const mtlPath = path.join(tempDir, `${fileBase}.mtl`)
     // The icon maker uses it too
-    keepForIcons(item, [{ vmfPath, objPath, mtlPath }], options)
+    keepMadeModels(item, [{ vmfPath, objPath, mtlPath }], options)
 
     // Convert OBJ to MDL
     const mdlResult = await makeModel(item, objPath, {
@@ -400,7 +370,7 @@ async function handleDefaultConversion(event, item, options) {
     const objPath = path.join(tempDir, `${fileBase}.obj`)
     const mtlPath = path.join(tempDir, `${fileBase}.mtl`)
     // The icon maker uses it too
-    keepForIcons(item, [{ vmfPath, objPath, mtlPath }], options)
+    keepMadeModels(item, [{ vmfPath, objPath, mtlPath }], options)
 
     const mdlResult = await makeModel(item, objPath, {
         ...options,
@@ -460,11 +430,6 @@ async function handleAtlasConversion(
         return { success: false, error: "No valid VMF files found" }
     }
 
-    event.sender.send("conversion-progress", {
-        stage: "vmf2obj",
-        message: `Converting ${vmfFiles.length} models to OBJ...`,
-    })
-
     // Each instance is converted on its own (sharing one converter session),
     // so brushes, brush entities and props all stay in their own model
     const objResults = await convertVmfsToObj(
@@ -482,7 +447,7 @@ async function handleAtlasConversion(
     )
 
     // The icon maker uses them too
-    keepForIcons(
+    keepMadeModels(
         item,
         objResults.filter((result) => !result.error),
         options,
@@ -527,11 +492,6 @@ async function handleAtlasConversion(
     )
 
     // Convert each variant OBJ to MDL
-    event.sender.send("conversion-progress", {
-        stage: "mdl",
-        message: `Converting ${variantResults.length} models to MDL format...`,
-    })
-
     const compileModel = async (variant) => {
         const { instancePath } = variant
 
@@ -623,7 +583,7 @@ async function handleAtlasConversion(
     // so itself and opens their preview)
     if (failedResults.length > 0) {
         const failureDetail = failedResults
-            .map((r) => `• ${path.basename(r.instancePath)}: ${r.error}`)
+            .map((r) => `- ${path.basename(r.instancePath)}: ${r.error}`)
             .join("\n")
         dialog.showMessageBox({
             type: "warning",

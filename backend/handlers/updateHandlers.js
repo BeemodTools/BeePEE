@@ -5,19 +5,9 @@
 const { dialog, BrowserWindow, app } = require("electron")
 const fs = require("fs")
 const path = require("path")
-const { createChangelogWindow } = require("../items/itemEditor")
 const { isBeta } = require("../utils/betaInfo")
 
 function register(ipcMain, mainWindow) {
-    // Check for updates manually (triggered by user)
-    ipcMain.handle("check-for-updates", async () => {
-        if (global.updaterInstance) {
-            await global.updaterInstance.checkForUpdates(false)
-            return { success: true }
-        }
-        return { success: false, error: "Updater not initialized" }
-    })
-
     // Download update
     ipcMain.handle("download-update", async () => {
         if (global.updaterInstance) {
@@ -51,17 +41,6 @@ function register(ipcMain, mainWindow) {
         } catch (error) {
             console.error("Failed to show message box:", error)
             return { success: false, error: error.message }
-        }
-    })
-
-    // Open changelog window
-    ipcMain.handle("open-changelog-window", async () => {
-        try {
-            createChangelogWindow(mainWindow)
-            return { success: true }
-        } catch (error) {
-            console.error("Failed to open changelog window:", error)
-            throw error
         }
     })
 

@@ -11,22 +11,18 @@ import {
     ListItem,
     ListItemText,
     ListItemButton,
-    Card,
-    CardContent,
     TextField,
     IconButton,
     Chip,
     Stack,
-    Divider,
     Tooltip,
     Paper,
     Checkbox,
     Select,
     MenuItem,
     FormControl,
-    InputLabel,
 } from "@mui/material"
-import { Add, DragIndicator, Delete, Info, Code } from "@mui/icons-material"
+import { Add, DragIndicator, Delete, Code } from "@mui/icons-material"
 import {
     DndContext,
     closestCenter,
@@ -630,8 +626,7 @@ function Variables({ item, formData, onUpdateVariables }) {
                                                             {
                                                                 preset.defaultValue
                                                             }{" "}
-                                                            • Type:{" "}
-                                                            {preset.type}
+                                                            ({preset.type})
                                                         </Typography>
                                                     </Box>
                                                 }

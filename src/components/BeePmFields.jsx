@@ -158,7 +158,7 @@ function NeedsField({ dependencies, onChange, disabled, packageId }) {
                             noWrap
                             component="div">
                             {option.name}
-                            {option.latest ? ` · ${option.latest}` : ""}
+                            {option.latest ? ` (${option.latest})` : ""}
                         </Typography>
                     </Box>
                 </Box>

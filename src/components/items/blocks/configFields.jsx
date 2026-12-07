@@ -283,7 +283,7 @@ export function ConfigWidgetFields({ block, picker, onUpdateProperty }) {
                                         <Box
                                             component="span"
                                             sx={{ color: FAINT }}>
-                                            {` · ${option.type}`}
+                                            {` (${option.type})`}
                                         </Box>
                                     </>
                                 ) : (
@@ -451,7 +451,7 @@ export function ConfigValueField({
                                         <Box
                                             component="span"
                                             sx={{ color: FAINT }}>
-                                            {` · ${slot}`}
+                                            {` (${slot})`}
                                         </Box>
                                     )}
                                 </Box>

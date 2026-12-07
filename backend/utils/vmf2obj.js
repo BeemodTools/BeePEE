@@ -419,7 +419,7 @@ async function convertLowDetail(converter, vmfPath, outputBase, result) {
  *   lowDetail: also convert it with its props at their lowest detail (see
  *   convertLowDetail), for the editor model; devTextures: keep faces with dev
  *   textures
- * @returns {Promise<{objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, resourcePaths: string[], warnings: string[]}>}
+ * @returns {Promise<{objPath?: string, mtlPath?: string, lowDetailObjPath?: string|null, lowDetailMtlPath?: string|null, resourcePaths: string[], warnings: string[]}>}
  */
 async function convertVmfToObj(vmfPath, options = {}) {
     if (!vmfPath || !fs.existsSync(vmfPath)) {
@@ -480,6 +480,7 @@ async function convertOneVmf(vmfPath, options) {
         objPath: result.objPath,
         mtlPath: result.mtlPath,
         lowDetailObjPath: lowDetail?.objPath ?? null,
+        lowDetailMtlPath: lowDetail?.mtlPath ?? null,
         resourcePaths,
         warnings: result.warnings,
     }

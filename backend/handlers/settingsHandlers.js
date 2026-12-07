@@ -8,7 +8,6 @@ const path = require("path")
 const { dialog } = require("electron")
 const {
     loadSettings,
-    saveSettings,
     getSetting,
     setSetting,
     deleteAllSettings,
@@ -37,16 +36,6 @@ function register(ipcMain, mainWindow) {
         try {
             const settings = loadSettings()
             return { success: true, settings }
-        } catch (error) {
-            return { success: false, error: error.message }
-        }
-    })
-
-    // Save all settings
-    ipcMain.handle("save-settings", async (event, settings) => {
-        try {
-            const result = saveSettings(settings)
-            return { success: result }
         } catch (error) {
             return { success: false, error: error.message }
         }

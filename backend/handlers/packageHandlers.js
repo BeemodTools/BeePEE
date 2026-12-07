@@ -10,9 +10,7 @@ const {
     packages,
     loadPackage,
     importPackage,
-    Package,
     getCurrentPackageDir,
-    savePackageAsBpee,
     showPackageOpenError,
 } = require("../packageManager")
 const {
@@ -20,7 +18,6 @@ const {
     getCreatePackageWindow,
 } = require("../items/itemEditor")
 const { getPackagesDir } = require("../utils/packagesDir")
-const { getLastSavedBpeePath, setLastSavedBpeePath } = require("./shared")
 const {
     problemWith,
     readBeePackage,
@@ -347,56 +344,6 @@ function register(ipcMain, mainWindow) {
                 `Failed to import ${result.filePaths[0]}: ${error.message}`,
             )
             throw error
-        }
-    })
-
-    // Save package
-    ipcMain.on("save-package", async (event) => {
-        try {
-            const currentPackageDir = getCurrentPackageDir()
-            if (!currentPackageDir) throw new Error("No package loaded")
-
-            const lastPath = getLastSavedBpeePath()
-            if (!lastPath) {
-                // If no previous path, fall back to Save As
-                event.sender.send("request-save-package-as")
-                return
-            }
-
-            await savePackageAsBpee(currentPackageDir, lastPath)
-            event.sender.send("package-saved", { path: lastPath })
-
-            if (global.titleManager) {
-                global.titleManager.setUnsavedChanges(false)
-            }
-        } catch (err) {
-            dialog.showErrorBox("Save Failed", err.message)
-        }
-    })
-
-    // Save package as
-    ipcMain.on("save-package-as", async (event) => {
-        try {
-            const currentPackageDir = getCurrentPackageDir()
-            if (!currentPackageDir) throw new Error("No package loaded")
-
-            const { canceled, filePath } = await dialog.showSaveDialog({
-                title: "Save Package As",
-                defaultPath: "package.bpee",
-                filters: [{ name: "BeePEE Package", extensions: ["bpee"] }],
-            })
-
-            if (canceled || !filePath) return
-
-            await savePackageAsBpee(currentPackageDir, filePath)
-            setLastSavedBpeePath(filePath)
-            event.sender.send("package-saved", { path: filePath })
-
-            if (global.titleManager) {
-                global.titleManager.setUnsavedChanges(false)
-            }
-        } catch (err) {
-            dialog.showErrorBox("Save As Failed", err.message)
         }
     })
 

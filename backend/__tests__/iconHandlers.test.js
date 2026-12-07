@@ -116,6 +116,93 @@ describe("icon maker handlers", () => {
         expect(convertVmfToObj).toHaveBeenCalledTimes(2)
     })
 
+    test("makes a model again when its options change", async () => {
+        writeVmf(packagePath, "instances/my_item/item_0.vmf")
+        const item = mockItems[0]
+        item.updateMetadata = jest.fn((updates) => {
+            item.metadata = { ...item.metadata, ...updates }
+        })
+        const generate = (options) =>
+            handlers["icon-maker-generate-model"](null, {
+                itemId: "my_item",
+                instanceKey: "0",
+                options,
+            })
+        // The ones it has anyway
+        await generate({ fullDetail: true })
+        expect(item.updateMetadata).not.toHaveBeenCalled()
+        expect(convertVmfToObj.mock.lastCall[1]).toMatchObject({
+            textureStyle: "cartoon",
+            devTextures: false,
+            lowDetail: false,
+        })
+
+        const changed = { originalTextures: true, devTextures: true }
+        expect((await generate(changed)).success).toBe(true)
+        expect(convertVmfToObj.mock.lastCall[1]).toMatchObject({
+            textureStyle: "raw",
+            devTextures: true,
+            lowDetail: true,
+        })
+        // Its next models are made the same way
+        await generate(changed)
+        await handlers["icon-maker-generate-all"](null, { itemId: "my_item" })
+        expect(convertVmfToObj).toHaveBeenCalledTimes(2)
+        const { options } = await handlers["icon-maker-list-instances"](null, {
+            itemId: "my_item",
+        })
+        expect(options).toEqual({
+            ...changed,
+            insideOnly: false,
+            fullDetail: false,
+        })
+    })
+
+    test("makes a model with other options after the one being made", async () => {
+        writeVmf(packagePath, "instances/my_item/item_0.vmf")
+        mockItems[0].updateMetadata = () => {}
+        const results = await Promise.all(
+            [true, false].map((originalTextures) =>
+                handlers["icon-maker-generate-model"](null, {
+                    itemId: "my_item",
+                    instanceKey: "0",
+                    options: { originalTextures, fullDetail: true },
+                }),
+            ),
+        )
+        expect(results.at(-1).success).toBe(true)
+        expect(convertVmfToObj).toHaveBeenCalledTimes(2)
+        const stamp = JSON.parse(
+            fs.readFileSync(
+                path.join(
+                    packagePath,
+                    ".bpee/my_item/icon/models/0/source.json",
+                ),
+                "utf8",
+            ),
+        )
+        expect(stamp.options.originalTextures).toBe(false)
+    })
+
+    test("leaves the icon's model alone when Make Model made another kind", async () => {
+        const vmfPath = writeVmf(packagePath, "instances/my_item/item_0.vmf")
+        const generate = () =>
+            handlers["icon-maker-generate-model"](null, {
+                itemId: "my_item",
+                instanceKey: "0",
+            })
+        await generate()
+        const objPath = path.join(packagePath, "made.obj")
+        const mtlPath = path.join(packagePath, "made.mtl")
+        fs.writeFileSync(objPath, "mtllib made.mtl")
+        fs.writeFileSync(mtlPath, "")
+        keepMadeModels(mockItems[0], [{ vmfPath, objPath, mtlPath }], {
+            textureStyle: "raw",
+            devTextures: false,
+        })
+        expect((await generate()).obj).toContain("mtllib item_0.mtl")
+    })
+
     test("makes a model once when it's asked for twice at the same time", async () => {
         writeVmf(packagePath, "instances/my_item/item_0.vmf")
         const [first, second] = await Promise.all([
@@ -184,6 +271,12 @@ describe("icon maker handlers", () => {
             }),
         ).toEqual({
             success: true,
+            options: {
+                originalTextures: false,
+                devTextures: false,
+                insideOnly: false,
+                fullDetail: true,
+            },
             instances: [{ instanceKey: "0", name: "item_0.vmf" }],
             leftOut: [
                 { instanceKey: "1", name: "blank.vmf", problem: "empty" },
@@ -265,7 +358,10 @@ describe("icon maker handlers", () => {
             fs.writeFileSync(mtlPath, mtl)
             return { vmfPath, objPath, mtlPath }
         })
-        keepMadeModels(mockItems[0], models, "cartoon")
+        keepMadeModels(mockItems[0], models, {
+            textureStyle: "cartoon",
+            devTextures: false,
+        })
 
         const generate = (instanceKey) =>
             handlers["icon-maker-generate-model"](null, {

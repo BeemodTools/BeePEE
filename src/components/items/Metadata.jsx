@@ -140,13 +140,12 @@ const Metadata = ({ item }) => {
                         </Typography>
                         <Typography variant="body2">
                             {metadata.lastSavedVersion && (
-                                <Box component="span">
+                                <Box component="span" display="block">
                                     Last made in: {metadata.lastSavedVersion}
-                                    {metadata.createdVersion && " • "}
                                 </Box>
                             )}
                             {metadata.createdVersion && (
-                                <Box component="span">
+                                <Box component="span" display="block">
                                     Created in: {metadata.createdVersion}
                                 </Box>
                             )}

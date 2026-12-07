@@ -17,14 +17,12 @@ import {
     Visibility,
     Edit,
     FolderOpen,
-    Image,
     Warning,
     Lock,
     PhotoCamera,
 } from "@mui/icons-material"
 import ReactMarkdown from "react-markdown"
 import { useState, useEffect, useRef } from "react"
-import ItemModelPreview from "./ItemModelPreview"
 
 function Info({
     item,
@@ -34,7 +32,6 @@ function Info({
     showId = false,
 }) {
     const [iconSrc, setIconSrc] = useState(null)
-    const [iconError, setIconError] = useState(false)
     const [isPreview, setIsPreview] = useState(false)
 
     // Stage an icon (applied on Save), from a file or the icon maker
@@ -87,42 +84,12 @@ function Info({
                         `Failed to load the icon of item "${item?.name}":`,
                         error,
                     )
-                    setIconError(true)
                     setIconSrc(null)
                 })
         } else {
             setIconSrc(null)
-            setIconError(false)
         }
     }, [item, formData.stagedIconPath])
-
-    const handleIconError = () => {
-        setIconError(true)
-    }
-
-    // Get relative path from package root (show staged path if available)
-    const getRelativeIconPath = () => {
-        const iconPath = formData.stagedIconPath || item?.icon
-        if (!iconPath || !item?.packagePath) return ""
-
-        // If it's a staged icon, show just the filename
-        if (formData.stagedIconPath) {
-            const filename = formData.stagedIconPath.split(/[\\\/]/).pop()
-            return `${filename} (staged)`
-        }
-
-        // Remove the package path from the full icon path to get relative path
-        const fullIconPath = iconPath
-        const packagePath = item.packagePath
-
-        if (fullIconPath.startsWith(packagePath)) {
-            return fullIconPath
-                .substring(packagePath.length)
-                .replace(/^[\\\/]/, "")
-        }
-
-        return iconPath // fallback to full path if something goes wrong
-    }
 
     // Process markdown to handle single line breaks properly
     // Empty lines stay: like in BEE2, they split paragraphs
@@ -457,7 +424,6 @@ function Info({
                         </MenuItem>
                     </Select>
                 </FormControl>
-                <ItemModelPreview itemId={item?.id} />
             </Stack>
         </Box>
     )

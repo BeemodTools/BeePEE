@@ -69,16 +69,6 @@ class Instance {
     }
 
     /**
-     * Gets the raw instance path as stored in the package
-     * @param {string} packagePath - Path to the package directory
-     * @param {string} instanceName - Name of the instance from the package data
-     * @returns {string} Full path to the instance file
-     */
-    static getRawPath(packagePath, instanceName) {
-        return path.join(packagePath, "resources", instanceName)
-    }
-
-    /**
      * Gets the cleaned instance path (removes BEE2 prefix if present)
      * @param {string} packagePath - Path to the package directory
      * @param {string} instanceName - Name of the instance from the package data

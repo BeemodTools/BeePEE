@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import { Box, Grid } from "@mui/material"
-import { useNavigate } from "react-router-dom"
 import ItemIcon from "./ItemIcon"
 import AddButton from "./AddItem"
 import { useGridColumns } from "../utils/useGridColumns"
@@ -9,7 +8,6 @@ function ItemBrowser() {
     const [items, setItems] = useState([])
     // The empty cells fill the last row (and one more)
     const [gridRef, columns] = useGridColumns()
-    const navigate = useNavigate()
 
     useEffect(() => {
         // Fetch current items on mount (in case package was already loaded)
@@ -71,15 +69,6 @@ function ItemBrowser() {
         window.package.onPackageLoaded(handlePackageLoaded)
         window.package.onPackageClosed(handlePackageClosed)
         window.package.onItemUpdated(handleItemUpdated)
-
-        // Add a manual refresh function to window for debugging
-        window.refreshItemBrowser = () => {
-            console.log("Triggered a manual refresh of the item browser")
-            // Try to reload the current package
-            if (window.package && window.package.reloadPackage) {
-                window.package.reloadPackage()
-            }
-        }
 
         // Cleanup function - important for preventing duplicate listeners!
         return () => {

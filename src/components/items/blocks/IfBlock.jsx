@@ -70,7 +70,7 @@ function IfBlock({
                 {!hasElse && (
                     <Box sx={{ fontSize: 12, color: FAINT }}>
                         {kept > 0
-                            ? `Off · ${kept} ${kept === 1 ? "action" : "actions"} kept for later`
+                            ? `Off, ${kept} ${kept === 1 ? "action" : "actions"} kept for later`
                             : "Actions for when the test isn't true"}
                     </Box>
                 )}

@@ -34,7 +34,10 @@
         "files": [
             "dist/**/*",
             "backend/**/*",
+            "!backend/libs/**",
+            "!backend/__tests__/**",
             "node_modules/**/*",
+            "!node_modules/7zip-bin/{win,mac,linux}/**",
             "package.json",
             "changelog.json",
             "changelog-beta.json"
@@ -109,7 +112,7 @@
                 "from": "node_modules/7zip-bin",
                 "to": "extraResources/7zip-bin",
                 "filter": [
-                    "**/*"
+                    "${os}/${arch}/**"
                 ]
             },
             {
@@ -143,35 +146,25 @@
         "testEnvironment": "node"
     },
     "dependencies": {
+        "7zip-bin": "^5.2.0",
+        "electron-updater": "^6.6.2",
+        "meshoptimizer": "^0.25.0",
+        "node-7z": "^3.0.0",
+        "sharp": "^0.34.3",
+        "vdf-parser": "^1.2.1",
+        "winreg": "^1.2.5"
+    },
+    "devDependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
         "@dnd-kit/utilities": "^3.2.2",
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
+        "@eslint/js": "^9.30.1",
         "@mui/icons-material": "^7.2.0",
         "@mui/material": "^7.2.0",
         "@react-three/drei": "^10.6.1",
         "@react-three/fiber": "^9.3.0",
-        "7zip-bin": "^5.2.0",
-        "adm-zip": "^0.5.16",
-        "electron-updater": "^6.6.2",
-        "meshoptimizer": "^0.25.0",
-        "node-7z": "^3.0.0",
-        "p-limit": "^7.2.0",
-        "pica": "^8.0.0",
-        "react": "^19.1.0",
-        "react-dom": "^19.1.0",
-        "react-markdown": "^10.1.0",
-        "react-router-dom": "^7.7.0",
-        "sharp": "^0.34.3",
-        "three": "^0.179.1",
-        "vdf-parser": "^1.2.1",
-        "vmf-transpiler": "^1.0.0",
-        "vtf": "github:icewind1991/vtf.js",
-        "winreg": "^1.2.5"
-    },
-    "devDependencies": {
-        "@eslint/js": "^9.30.1",
         "@types/react": "^19.1.8",
         "@types/react-dom": "^19.1.6",
         "@vitejs/plugin-react": "^4.7.0",
@@ -187,6 +180,10 @@
         "globals": "^16.3.0",
         "jest": "^30.0.4",
         "prettier": "^3.6.2",
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0",
+        "react-markdown": "^10.1.0",
+        "three": "^0.179.1",
         "vite": "^6.4.1"
     }
 }

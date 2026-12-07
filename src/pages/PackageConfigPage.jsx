@@ -37,7 +37,6 @@ import ConfigValueField from "../components/ConfigValueField"
 import {
     INFINITE,
     NEW_DEFAULTS,
-    TIMER_VALUES,
     WIDGET_TYPES,
     configProblems,
     defaultOf,
@@ -776,7 +775,7 @@ export default function PackageConfigPage() {
                                     onClick={() => setSelected(i)}>
                                     <ListItemText
                                         primary={g.name || g.id || "(no name)"}
-                                        secondary={`${g.id} · ${g.widgets.length} widget${g.widgets.length === 1 ? "" : "s"}`}
+                                        secondary={`${g.id} (${g.widgets.length} widget${g.widgets.length === 1 ? "" : "s"})`}
                                         primaryTypographyProps={{
                                             noWrap: true,
                                             color: has.some(

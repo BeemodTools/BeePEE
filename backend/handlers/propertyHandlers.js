@@ -271,28 +271,6 @@ function register(ipcMain, mainWindow) {
         }
     })
 
-    // Instance names handlers
-    ipcMain.handle("get-instance-names", async (event, { itemId }) => {
-        try {
-            const item = packages
-                .flatMap((p) => p.items)
-                .find((i) => i.id === itemId)
-
-            if (!item) {
-                throw new Error(`Item ${itemId} not found`)
-            }
-
-            const names = item.getInstanceNames()
-            return { success: true, names }
-        } catch (error) {
-            console.error(
-                `Failed to get the instance names of item ${itemId}:`,
-                error,
-            )
-            return { success: false, error: error.message }
-        }
-    })
-
     // Ensure ConnectionPoints exist if item has I/O (called during save)
     ipcMain.handle("ensure-connection-points", async (event, { itemId }) => {
         try {

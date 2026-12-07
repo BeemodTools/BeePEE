@@ -21,9 +21,6 @@ import {
     AccordionSummary,
     AccordionDetails,
     MenuItem,
-    FormControlLabel,
-    Checkbox,
-    Divider,
     Card,
     CardContent,
     CircularProgress,
@@ -105,15 +102,13 @@ function InputOutputConfigDialog({
     const [secDisableMaxFires, setSecDisableMaxFires] = useState("-1")
 
     // Output states
-    // Note: outputs have no delay/max-fires - the editoritems output format
-    // is just "instance:entity;output", those settings only exist on inputs
+    // Note: outputs have no parameter/delay/max-fires - the editoritems output
+    // format is just "instance:entity;output", those only exist on inputs
     const [activateEntity, setActivateEntity] = useState("")
     const [activateOutput, setActivateOutput] = useState("")
-    const [activateParam, setActivateParam] = useState("")
 
     const [deactivateEntity, setDeactivateEntity] = useState("")
     const [deactivateOutput, setDeactivateOutput] = useState("")
-    const [deactivateParam, setDeactivateParam] = useState("")
 
     useEffect(() => {
         if (open && itemId) {
@@ -153,10 +148,8 @@ function InputOutputConfigDialog({
             setSecDisableParam("")
             setActivateEntity("")
             setActivateOutput("")
-            setActivateParam("")
             setDeactivateEntity("")
             setDeactivateOutput("")
-            setDeactivateParam("")
         }
     }, [JSON.stringify(item?.instances), open, itemId])
 
@@ -371,9 +364,8 @@ function InputOutputConfigDialog({
         return `${entity},${inputOutput},${param},${delay},${maxFires}`
     }
 
-    const buildOutputCommand = (entity, outputName, param = "") => {
+    const buildOutputCommand = (entity, outputName) => {
         if (!entity || !outputName) return ""
-        // For outputs, we might need parameters in the future, but for now keep the instance format
         return `instance:${entity};${outputName}`
     }
 
@@ -409,15 +401,10 @@ function InputOutputConfigDialog({
                 secDisableDelay,
                 secDisableMaxFires,
             ),
-            out_activate: buildOutputCommand(
-                activateEntity,
-                activateOutput,
-                activateParam,
-            ),
+            out_activate: buildOutputCommand(activateEntity, activateOutput),
             out_deactivate: buildOutputCommand(
                 deactivateEntity,
                 deactivateOutput,
-                deactivateParam,
             ),
         }))
     }, [
@@ -443,10 +430,8 @@ function InputOutputConfigDialog({
         secDisableMaxFires,
         activateEntity,
         activateOutput,
-        activateParam,
         deactivateEntity,
         deactivateOutput,
-        deactivateParam,
     ])
 
     const handleSave = () => {
@@ -510,12 +495,6 @@ function InputOutputConfigDialog({
         return input?.needsParam || false
     }
 
-    const outputNeedsParam = (entityName, outputName) => {
-        const outputs = getAvailableOutputsForEntity(entityName)
-        const output = outputs.find((out) => out.name === outputName)
-        return output?.needsParam || false
-    }
-
     // Validation functions
     const isValidInputConfig = () => {
         if (!isInput) return true // Not validating output here
@@ -546,13 +525,6 @@ function InputOutputConfigDialog({
         // Must have activate entity and output
         if (!activateEntity || !activateOutput) return false
 
-        // If output needs parameter, parameter must be provided
-        if (
-            outputNeedsParam(activateEntity, activateOutput) &&
-            !activateParam.trim()
-        )
-            return false
-
         // If there's a secondary enable config, it must be complete
         if (secEnableEntity || secEnableInput) {
             if (!secEnableEntity || !secEnableInput) return false
@@ -576,11 +548,6 @@ function InputOutputConfigDialog({
         // If there's a deactivate config, it must be complete
         if (deactivateEntity || deactivateOutput) {
             if (!deactivateEntity || !deactivateOutput) return false
-            if (
-                outputNeedsParam(deactivateEntity, deactivateOutput) &&
-                !deactivateParam.trim()
-            )
-                return false
         }
 
         return true
@@ -612,12 +579,6 @@ function InputOutputConfigDialog({
         } else {
             if (!activateEntity) return "Please select an activate entity"
             if (!activateOutput) return "Please select an activate output"
-            if (
-                outputNeedsParam(activateEntity, activateOutput) &&
-                !activateParam.trim()
-            ) {
-                return "This output requires a parameter"
-            }
             if (secEnableEntity && !secEnableInput)
                 return "Please select a secondary enable input"
             if (!secEnableEntity && secEnableInput)
@@ -646,14 +607,6 @@ function InputOutputConfigDialog({
                 return "Please select a deactivate output"
             if (!deactivateEntity && deactivateOutput)
                 return "Please select a deactivate entity"
-            if (
-                deactivateEntity &&
-                deactivateOutput &&
-                outputNeedsParam(deactivateEntity, deactivateOutput) &&
-                !deactivateParam.trim()
-            ) {
-                return "This deactivate output requires a parameter"
-            }
         }
         return ""
     }
@@ -2021,7 +1974,7 @@ function InputOutputConfigDialog({
                                                 sx={{
                                                     display: "grid",
                                                     gridTemplateColumns:
-                                                        "200px 180px 150px",
+                                                        "200px 180px",
                                                     gap: 2,
                                                     alignItems: "center",
                                                     minWidth: "max-content",
@@ -2123,29 +2076,7 @@ function InputOutputConfigDialog({
                                                                 value={
                                                                     output.name
                                                                 }>
-                                                                <Box
-                                                                    sx={{
-                                                                        display:
-                                                                            "flex",
-                                                                        alignItems:
-                                                                            "center",
-                                                                        justifyContent:
-                                                                            "space-between",
-                                                                        width: "100%",
-                                                                    }}>
-                                                                    {
-                                                                        output.name
-                                                                    }
-                                                                    {output.needsParam && (
-                                                                        <EditNote
-                                                                            sx={{
-                                                                                fontSize: 16,
-                                                                                opacity: 0.6,
-                                                                                color: "text.secondary",
-                                                                            }}
-                                                                        />
-                                                                    )}
-                                                                </Box>
+                                                                {output.name}
                                                             </MenuItem>
                                                         ))}
                                                     </TextField>
@@ -2169,41 +2100,6 @@ function InputOutputConfigDialog({
                                                         }}
                                                     />
                                                 )}
-
-                                                <Tooltip title="Additional parameter value to pass with the output (if required)">
-                                                    <TextField
-                                                        label="Parameter"
-                                                        value={activateParam}
-                                                        onChange={(e) =>
-                                                            setActivateParam(
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        placeholder={
-                                                            hasFgdData &&
-                                                            outputNeedsParam(
-                                                                activateEntity,
-                                                                activateOutput,
-                                                            )
-                                                                ? "param"
-                                                                : hasFgdData
-                                                                  ? "not required"
-                                                                  : "optional"
-                                                        }
-                                                        disabled={
-                                                            hasFgdData &&
-                                                            !outputNeedsParam(
-                                                                activateEntity,
-                                                                activateOutput,
-                                                            )
-                                                        }
-                                                        size="small"
-                                                        sx={{
-                                                            minWidth: "150px",
-                                                            height: "56px",
-                                                        }}
-                                                    />
-                                                </Tooltip>
                                             </Box>
                                         </Box>
                                     </CardContent>
@@ -2244,7 +2140,7 @@ function InputOutputConfigDialog({
                                                 sx={{
                                                     display: "grid",
                                                     gridTemplateColumns:
-                                                        "200px 180px 150px",
+                                                        "200px 180px",
                                                     gap: 2,
                                                     alignItems: "center",
                                                     minWidth: "max-content",
@@ -2346,29 +2242,7 @@ function InputOutputConfigDialog({
                                                                 value={
                                                                     output.name
                                                                 }>
-                                                                <Box
-                                                                    sx={{
-                                                                        display:
-                                                                            "flex",
-                                                                        alignItems:
-                                                                            "center",
-                                                                        justifyContent:
-                                                                            "space-between",
-                                                                        width: "100%",
-                                                                    }}>
-                                                                    {
-                                                                        output.name
-                                                                    }
-                                                                    {output.needsParam && (
-                                                                        <EditNote
-                                                                            sx={{
-                                                                                fontSize: 16,
-                                                                                opacity: 0.6,
-                                                                                color: "text.secondary",
-                                                                            }}
-                                                                        />
-                                                                    )}
-                                                                </Box>
+                                                                {output.name}
                                                             </MenuItem>
                                                         ))}
                                                     </TextField>
@@ -2392,41 +2266,6 @@ function InputOutputConfigDialog({
                                                         }}
                                                     />
                                                 )}
-
-                                                <Tooltip title="Additional parameter value to pass with the output (if required)">
-                                                    <TextField
-                                                        label="Parameter"
-                                                        value={deactivateParam}
-                                                        onChange={(e) =>
-                                                            setDeactivateParam(
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        placeholder={
-                                                            hasFgdData &&
-                                                            outputNeedsParam(
-                                                                deactivateEntity,
-                                                                deactivateOutput,
-                                                            )
-                                                                ? "param"
-                                                                : hasFgdData
-                                                                  ? "not required"
-                                                                  : "optional"
-                                                        }
-                                                        disabled={
-                                                            hasFgdData &&
-                                                            !outputNeedsParam(
-                                                                deactivateEntity,
-                                                                deactivateOutput,
-                                                            )
-                                                        }
-                                                        size="small"
-                                                        sx={{
-                                                            minWidth: "150px",
-                                                            height: "56px",
-                                                        }}
-                                                    />
-                                                </Tooltip>
                                             </Box>
                                         </Box>
                                     </CardContent>
